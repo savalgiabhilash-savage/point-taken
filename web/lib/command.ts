@@ -1,50 +1,70 @@
-// The command box ("type what you want"): where each request can go. Shared by the box (instant page
-// suggestions as you type) and /api/command (Claude picks a page, a task or a written answer).
+// App search (Ctrl+K, the search box at the top of the sidebar / the search icon on phones): finds features,
+// players and clubs by name and opens the right place. No AI: plain matching against this index, so it is
+// instant and free. Add a row here whenever a feature is added (blueprint: "App search").
 
-export type Dest = { key: string; href: string; label: string; desc: string; words: string };
+export type Feature = { href: string; label: string; where: string; desc: string; words: string; owner?: boolean };
 
-export const DESTS: Dest[] = [
-  { key: "team", href: "/team", label: "Live & squad", desc: "your squad, live points, rank, this week's to-do", words: "my team squad live points rank score gameweek this week bench lineup line-up" },
-  { key: "optimizer", href: "/optimizer", label: "Transfers", desc: "the optimizer's transfer plan, captain, hits, horizon and play style", words: "transfer transfers optimizer optimise optimize plan hit hits buy sell replace captain captaincy horizon" },
-  { key: "planner", href: "/optimizer?view=planner", label: "Planner", desc: "plan your own transfers week by week: squad, bank, free transfers, chips", words: "planner plan my own manual transfers next weeks future squad budget free transfers" },
-  { key: "chips", href: "/chips", label: "Chips", desc: "chip plan: wildcard, free hit, bench boost, triple captain", words: "chip chips wildcard free hit freehit bench boost triple captain tc bb wc fh" },
-  { key: "players", href: "/players", label: "Players", desc: "every player's projected points (xPts) with the breakdown", words: "players xpts projections stats table all players cheap budget" },
-  { key: "form", href: "/form", label: "Form", desc: "clubs and players in form (last 6 games); hot picks", words: "form in form hot picks trending clubs teams" },
-  { key: "differentials", href: "/differentials", label: "Differentials", desc: "low-owned picks with high xPts", words: "differential differentials low owned punt punts template" },
-  { key: "fixtures", href: "/fixtures", label: "Fixtures", desc: "fixture ticker: how easy each club's next fixtures are", words: "fixture fixtures ticker difficulty fdr easy hard schedule run" },
-  { key: "compare", href: "/compare", label: "Compare", desc: "2-3 players side by side", words: "compare vs versus or head to head" },
-  { key: "best", href: "/best", label: "Best XI", desc: "the best possible team this gameweek", words: "best xi best team dream team eleven" },
-  { key: "accuracy", href: "/accuracy", label: "Accuracy", desc: "how accurate past predictions were", words: "accuracy accurate predictions track record how good" },
-  { key: "assistant", href: "/assistant", label: "Assistant", desc: "chat with the assistant", words: "assistant chat ask" },
-  { key: "guide", href: "/guide", label: "Guide", desc: "how the app works", words: "guide help how works explain" },
-  { key: "settings", href: "/settings", label: "Settings", desc: "FPL ID, sync team, play style quiz, notifications, appearance", words: "settings sync fpl id play style quiz risk notifications theme dark light appearance account" },
+export const FEATURES: Feature[] = [
+  // My Team
+  { href: "/team", label: "Live & squad", where: "My Team", desc: "Your squad on a pitch, live points, rank and this week's to-do", words: "my team squad live points rank score gameweek bench lineup line-up league mini-league" },
+  { href: "/team", label: "This week checklist", where: "My Team", desc: "Transfers, captain, chip and bench order to set before the deadline", words: "this week checklist todo to-do deadline captain vice bench order" },
+  { href: "/team", label: "Upload a team screenshot", where: "My Team", desc: "Load your squad from a screenshot to plan with unsynced transfers", words: "upload screenshot image photo import team" },
+  { href: "/optimizer", label: "Transfer plan", where: "My Team › Transfers", desc: "The optimizer's multi-week transfers: when to move, roll or take a −4", words: "transfer transfers optimizer optimise optimize plan hit hits roll buy sell replace" },
+  { href: "/optimizer", label: "Squad week by week", where: "My Team › Transfers", desc: "Your 15 for every plan week with fixtures, the optimizer's moves applied", words: "week by week squad future pitch next weeks fixtures plan squads" },
+  { href: "/optimizer", label: "Plan horizon", where: "My Team › Transfers", desc: "How many weeks to plan over (8 recommended) and how accurate each is", words: "horizon weeks ahead accuracy recommended long term" },
+  { href: "/optimizer", label: "Captain pick", where: "My Team › Transfers", desc: "Captain and vice for this gameweek from your plan", words: "captain captaincy armband vice triple" },
+  { href: "/optimizer?view=planner", label: "Planner", where: "My Team › Transfers", desc: "Plan your own transfers week by week: bank, free transfers, hits, chips", words: "planner plan my own manual transfers budget bank free transfers ft hits sandbox" },
+  { href: "/chips", label: "Chips", where: "My Team › Chips", desc: "Which chip to play when, and the exact moves for each week", words: "chip chips wildcard wc free hit freehit fh bench boost bb triple captain tc" },
+  // Scout
+  { href: "/players", label: "Players", where: "Scout › Players", desc: "Every player ranked by projected points, with the breakdown", words: "players xpts projections stats table all players cheap budget price ownership" },
+  { href: "/form", label: "Form", where: "Scout › Form", desc: "Clubs and players in form over the last 6 games; hot picks", words: "form in form hot picks trending streak" },
+  { href: "/differentials", label: "Differentials", where: "Scout › Differentials", desc: "Low-owned players the model rates highly", words: "differential differentials low owned punt punts template" },
+  { href: "/fixtures", label: "Fixture ticker", where: "Scout › Fixtures", desc: "How easy each club's next fixtures are: attack, defence or overall", words: "fixture fixtures ticker difficulty fdr easy hard schedule run" },
+  { href: "/fixtures?view=defence", label: "Clean-sheet fixtures", where: "Scout › Fixtures", desc: "Fixture ticker on the Defence view, for keepers and defenders", words: "clean sheet clean sheets defence defense defenders keepers goalkeepers" },
+  { href: "/fixtures?view=attack", label: "Attacking fixtures", where: "Scout › Fixtures", desc: "Fixture ticker on the Attack view, for forwards and midfielders", words: "attack attacking goals forwards strikers midfielders" },
+  { href: "/compare", label: "Compare players", where: "Scout › Compare", desc: "2 or 3 players side by side", words: "compare vs versus head to head or which" },
+  // Predict
+  { href: "/best", label: "Best XI", where: "Predict › Best XI", desc: "The best possible team this gameweek", words: "best xi best team dream team eleven" },
+  { href: "/accuracy", label: "Accuracy", where: "Predict › Accuracy", desc: "How the predictions scored against actual points", words: "accuracy accurate predictions track record how good" },
+  // Help & settings
+  { href: "/guide", label: "Guide", where: "Help › Guide", desc: "How the app works and what every number means", words: "guide help how works explain faq install" },
+  { href: "/settings#team", label: "FPL team ID & sync", where: "Settings", desc: "Connect your FPL team and sync it", words: "sync fpl id entry connect account team id refresh" },
+  { href: "/settings#play-style", label: "Play style", where: "Settings", desc: "Safe, Balanced or Bold; take the quiz or switch", words: "play style risk safe balanced bold quiz goal appetite" },
+  { href: "/settings#appearance", label: "Appearance", where: "Settings", desc: "Dark, Light or Match device", words: "theme dark light mode appearance colour" },
+  { href: "/settings#notifications", label: "Notifications", where: "Settings", desc: "Deadline reminders and injury alerts", words: "notifications push alerts reminders deadline injury" },
+  { href: "/settings#ai-usage", label: "AI usage", where: "Settings", desc: "Your Ask AI use and its estimated cost", words: "ai usage cost tokens spend" },
+  { href: "/control", label: "Control room", where: "Help › Control room", desc: "Users, costs, capacity and admin links", words: "control room admin costs capacity users dashboard links stack", owner: true },
+  { href: "/docs", label: "Docs (blueprint)", where: "Help › Docs", desc: "How the whole app is built", words: "docs blueprint architecture model documentation", owner: true },
 ];
 
-/** Page suggestions for what's typed so far: pages whose label or keywords contain the typed words. */
-export function suggest(q: string): { dest: Dest; strong: boolean }[] {
-  const words = q.toLowerCase().split(/[^a-z0-9-]+/).filter((w) => w.length >= 2);
-  if (!words.length) return [];
-  return DESTS.map((d) => {
-    const hay = ` ${d.label.toLowerCase()} ${d.words} `;
-    const hits = words.filter((w) => hay.includes(` ${w}`)).length;
-    // Strong: every typed word matched and it's short (e.g. "fixtures", "free hit"), so Enter can go straight there.
-    return { dest: d, hits, strong: hits === words.length && words.length <= 2 };
-  })
-    .filter((x) => x.hits > 0)
-    .sort((a, b) => b.hits - a.hits)
-    .slice(0, 4)
-    .map(({ dest, strong }) => ({ dest, strong }));
+const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const wordsOf = (q: string) => fold(q).split(/[^a-z0-9-]+/).filter((w) => w.length >= 2);
+
+/** Features matching the typed words: a word counts if it starts a word of the label or keywords; label hits
+ *  count double, and the whole phrase appearing ("free hit") adds 3. Sorted by score, then their order above. */
+export function searchFeatures(q: string, owner: boolean): Feature[] {
+  const ws = wordsOf(q);
+  if (!ws.length) return [];
+  return FEATURES.filter((f) => owner || !f.owner)
+    .map((f, i) => {
+      const label = ` ${fold(f.label)} `;
+      const hay = ` ${fold(f.words)} ${fold(f.where)} `;
+      const phrase = ` ${ws.join(" ")}`;
+      const score = ws.reduce((s, w) => s + (label.includes(` ${w}`) ? 2 : hay.includes(` ${w}`) ? 1 : 0), 0)
+        + (ws.length > 1 && (label.includes(phrase) || hay.includes(phrase)) ? 3 : 0);
+      return { f, i, score };
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score || a.i - b.i)
+    .map((x) => x.f);
 }
 
-// Tasks the box can do (after the user confirms in the pop-up).
-export type Task =
-  | { kind: "reoptimize"; horizon: number }
-  | { kind: "set_risk"; risk: "safe" | "balanced" | "bold" }
-  | { kind: "sync_team" };
-
-export const taskLabel = (t: Task) =>
-  t.kind === "reoptimize"
-    ? `Re-run the optimizer over ${t.horizon} GW${t.horizon === 1 ? "" : "s"}`
-    : t.kind === "set_risk"
-      ? `Switch play style to ${t.risk[0].toUpperCase()}${t.risk.slice(1)} (re-plans your transfers)`
-      : "Sync your team from FPL";
+/** Names (players, clubs) matching the typed text: every typed word starts a word of the name. */
+export function nameMatches<T>(q: string, items: T[], names: (t: T) => string[]): T[] {
+  const ws = wordsOf(q);
+  if (!ws.length) return [];
+  return items.filter((t) => {
+    const hay = ` ${names(t).map(fold).join(" ")} `;
+    return ws.every((w) => hay.includes(` ${w}`));
+  });
+}

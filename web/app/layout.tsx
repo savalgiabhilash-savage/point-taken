@@ -3,6 +3,7 @@ import { Google_Sans_Flex, Google_Sans_Code } from "next/font/google";
 import { Sidebar, MobileTop, MobileTabs } from "@/components/nav";
 import { Toaster } from "@/components/toast";
 import { SectionPills } from "@/components/shell";
+import { AskBubble } from "@/components/ask-bubble";
 import "./globals.css";
 
 // Google Sans everywhere. Flex is variable in width (wdth) and slant (slnt): body text at normal width, and
@@ -58,6 +59,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           </div>
         </div>
         <MobileTabs />
+        <AskBubble />
         <Toaster />
       </body>
     </html>

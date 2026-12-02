@@ -103,7 +103,7 @@ export default function SettingsPage() {
         Connect your Fantasy Premier League team so the app can personalise picks for you.
       </p>
 
-      <div className="mt-6 space-y-2">
+      <div id="team" className="mt-6 scroll-mt-24 space-y-2">
         <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
           Your FPL entry ID
         </label>
@@ -149,10 +149,11 @@ export default function SettingsPage() {
         />
       </div>
 
-      {userId ? <PlayStyleSection userId={userId} /> : null}
-      <Appearance />
-      <Notifications />
-      <AiUsage userId={userId} />
+      {/* ids: App search links straight to each section (lib/command.ts) */}
+      <div id="play-style" className="scroll-mt-24">{userId ? <PlayStyleSection userId={userId} /> : null}</div>
+      <div id="appearance" className="scroll-mt-24"><Appearance /></div>
+      <div id="notifications" className="scroll-mt-24"><Notifications /></div>
+      <div id="ai-usage" className="scroll-mt-24"><AiUsage userId={userId} /></div>
     </main>
   );
 }

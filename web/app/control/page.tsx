@@ -1,0 +1,182 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { isOwner } from "@/lib/current-user";
+import { createServerSupabase } from "@/lib/supabase/server";
+import { PageHeader } from "@/components/shell";
+import { AI_PER_USER_USD, FIXED, FIXED_USD, LEVERS, LIMITS, LINKS, PER_USER, REVIEWED, SCENARIOS, STACK, usersFor } from "@/lib/costs";
+
+export const dynamic = "force-dynamic";
+
+// Owner-only admin page (404 for anyone else): live numbers from admin_stats() (migration 0020), the cost and
+// capacity model (lib/costs.ts), the tool stack and links to every service.
+
+type Stats = {
+  users: number; active_7d: number; active_30d: number; with_team: number; planners: number; push: number;
+  ai_uses_month: number; ai_usd_month: number; ai_usd_all: number; db_bytes: number;
+  last_projection: string | null; last_optimize: string | null; optimizer_runs: number;
+};
+
+const fmtN = (n: number) => n.toLocaleString("en-GB");
+const ago = (iso: string | null) => {
+  if (!iso) return "—";
+  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  return m < 60 ? `${m} min ago` : m < 48 * 60 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
+};
+
+export default async function ControlPage() {
+  if (!(await isOwner())) notFound();
+  const sb = await createServerSupabase();
+  const { data, error } = await sb.rpc("admin_stats");
+  const st = (error ? null : data) as Stats | null;
+  const dbMb = st ? st.db_bytes / 1e6 : null;
+  // Database capacity uses the live size: room left / per-user growth.
+  const limits = LIMITS.map((l) =>
+    l.what === "Database size" && dbMb != null ? { ...l, users: Math.max(0, Math.floor((l.free - dbMb) / l.perUser)) } : { ...l, users: usersFor(l) },
+  );
+  const tightest = [...limits].filter((l) => l.service !== "Supabase" || l.what !== "Monthly active users").sort((a, b) => a.users - b.users)[0];
+
+  return (
+    <main className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-8">
+      <PageHeader title="Control room">
+        <ul>
+          <li>• Only you can see this page</li>
+          <li>• Live users and spend, what the app costs to run, how many users the current setup carries, and links to every service</li>
+        </ul>
+      </PageHeader>
+
+      {/* live */}
+      <Section title="Live">
+        {st ? (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <Tile label="Accounts" value={fmtN(st.users)} sub={`${fmtN(st.with_team)} with a team`} />
+            <Tile label="Active" value={`${fmtN(st.active_7d)} / ${fmtN(st.active_30d)}`} sub="7 days / 30 days" />
+            <Tile label="AI this month" value={`$${Number(st.ai_usd_month).toFixed(2)}`} sub={`${fmtN(st.ai_uses_month)} uses · $${Number(st.ai_usd_all).toFixed(2)} all time (Ask AI + imports)`} />
+            <Tile label="Database" value={`${dbMb!.toFixed(0)} MB`} sub={`of 500 MB free (${((dbMb! / 500) * 100).toFixed(0)}%)`} warn={dbMb! > 400} />
+            <Tile label="Projections" value={ago(st.last_projection)} sub="last model run" />
+            <Tile label="Optimizer" value={ago(st.last_optimize)} sub={`${fmtN(st.optimizer_runs)} saved plans`} />
+            <Tile label="Planners" value={fmtN(st.planners)} sub="saved manual plans" />
+            <Tile label="Push" value={fmtN(st.push)} sub="devices with notifications" />
+          </div>
+        ) : (
+          <p className="text-sm text-amber-300">Live numbers need database migration 0020 (admin_stats). Run it in the Supabase SQL editor.</p>
+        )}
+      </Section>
+
+      {/* capacity */}
+      <Section title="Capacity on the current (free) setup">
+        <p className="mb-3 text-sm text-muted-foreground">
+          • About <b className="text-foreground">{fmtN(tightest.users)} active users</b> before the first limit ({tightest.service} {tightest.what.toLowerCase()}). Per active user a month: ~{PER_USER.pageViews} page views, {PER_USER.aiQuestions} Ask AI questions.
+        </p>
+        <Table
+          head={["Service", "Limit (free)", "Per active user", "Users it carries", "Then"]}
+          rows={limits.map((l) => [
+            <span key="s"><b>{l.service}</b> · {l.what}<span className="block text-xs text-muted-foreground">{l.note}</span></span>,
+            `${fmtN(l.free)} ${l.unit}`,
+            `${l.perUser < 10 ? l.perUser.toFixed(2) : fmtN(Math.round(l.perUser))}`,
+            <b key="u" className={l === tightest ? "text-amber-300" : ""}>{fmtN(l.users)}</b>,
+            <span key="n" className="text-xs text-muted-foreground">{l.next}</span>,
+          ])}
+        />
+      </Section>
+
+      {/* costs */}
+      <Section title="What it costs">
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div>
+            <h3 className="mb-2 text-sm font-semibold">Fixed each month (any number of users): ~${FIXED_USD}</h3>
+            <ul className="space-y-1 text-sm text-muted-foreground">
+              {FIXED.map((f) => (
+                <li key={f.item}>• {f.item}: <b className="text-foreground">${f.usd}</b></li>
+              ))}
+            </ul>
+            <h3 className="mb-2 mt-4 text-sm font-semibold">Per active user: ~${AI_PER_USER_USD.toFixed(2)} a month</h3>
+            <ul className="space-y-1 text-sm text-muted-foreground">
+              <li>• Ask AI: {PER_USER.aiQuestions} questions × ${PER_USER.aiUsdPerQuestion} (measured)</li>
+              <li>• Screenshot import: ~$0.01 once</li>
+              <li>• Hosting, database, optimizer: $0 while within the free limits above</li>
+            </ul>
+          </div>
+          <div>
+            <h3 className="mb-2 text-sm font-semibold">Projected monthly total</h3>
+            <Table
+              head={["Active users", "Setup", "Per month", "Per user"]}
+              rows={SCENARIOS.map((s) => [fmtN(s.users), <span key="x" className="text-xs">{s.setup}</span>, <b key="u">${Math.round(s.usd)}</b>, `$${(s.usd / s.users).toFixed(2)}`])}
+            />
+          </div>
+        </div>
+        <ul className="mt-4 space-y-1 text-sm text-muted-foreground">
+          {LEVERS.map((l) => <li key={l}>• {l}</li>)}
+          <li>• Estimates reviewed {REVIEWED} (lib/costs.ts); the Anthropic console has the exact AI bill</li>
+        </ul>
+      </Section>
+
+      {/* stack */}
+      <Section title="Tool stack">
+        <Table head={["Layer", "Tools"]} rows={STACK.map((s) => [<b key="l">{s.layer}</b>, s.tools])} />
+      </Section>
+
+      {/* links */}
+      <Section title="Links">
+        <div className="grid gap-4 sm:grid-cols-3">
+          {LINKS.map((g) => (
+            <div key={g.group}>
+              <h3 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">{g.group}</h3>
+              <ul className="space-y-1.5 text-sm">
+                {g.items.map((i) => (
+                  <li key={i.href}>
+                    {i.href.startsWith("/") ? (
+                      <Link href={i.href} className="text-sky-300 hover:underline">{i.label}</Link>
+                    ) : (
+                      <a href={i.href} target="_blank" rel="noreferrer" className="text-sky-300 hover:underline">{i.label} ↗</a>
+                    )}
+                    {i.note ? <span className="block text-xs text-muted-foreground">{i.note}</span> : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </Section>
+    </main>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="mt-6 rounded-2xl border border-border bg-card px-4 py-4">
+      <h2 className="mb-3 font-display text-lg">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function Tile({ label, value, sub, warn }: { label: string; value: string; sub?: string; warn?: boolean }) {
+  return (
+    <div className={`rounded-xl border px-3 py-2.5 ${warn ? "border-amber-500/50 bg-amber-500/10" : "border-border bg-background/40"}`}>
+      <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="mt-0.5 text-lg font-semibold tabular-nums">{value}</div>
+      {sub ? <div className="text-xs text-muted-foreground">{sub}</div> : null}
+    </div>
+  );
+}
+
+function Table({ head, rows }: { head: string[]; rows: React.ReactNode[][] }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[520px] text-sm">
+        <thead>
+          <tr className="text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+            {head.map((h) => <th key={h} className="px-2 py-1.5 font-medium">{h}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={i} className="border-t border-border/50 align-top">
+              {r.map((c, j) => <td key={j} className="px-2 py-2">{c}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

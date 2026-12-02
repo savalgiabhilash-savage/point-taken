@@ -3,16 +3,36 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Loader2, Search, Sparkles, X } from "lucide-react";
-import { suggest, taskLabel, type Task } from "@/lib/command";
-import { toast } from "@/components/toast";
+import { ArrowRight, Search, Shield, User, X } from "lucide-react";
+import { FEATURES, nameMatches, searchFeatures } from "@/lib/command";
+import { createBrowserSupabase } from "@/lib/supabase/client";
+import { useOwner } from "@/lib/use-owner";
 
-// "Type what you want": a box on every screen (Ctrl+K or / opens it). Pages matching what's typed are
-// suggested instantly; anything else goes to /api/command, which opens the page that shows it (pre-set
-// where possible), offers a task to confirm, or answers right here.
+// App search on every screen (Ctrl+K or / opens it): features (lib/command.ts), players (→ Compare) and clubs
+// (→ their Form page), matched by name as you type. No AI. Ask AI is the chat bubble (components/ask-bubble.tsx).
 
-const EXAMPLES = ["Compare Saka and Palmer", "Arsenal's form", "Easiest fixtures for defenders", "Who should I captain?", "Re-optimize over 5 GWs", "Switch to Bold"];
-type Result = { answer?: string | null; task?: Task; error?: string };
+type P = { id: number; name: string; full: string; team: string; own: number };
+type C = { short: string; name: string };
+let cache: Promise<{ players: P[]; clubs: C[] }> | null = null;
+function loadNames() {
+  cache ??= (async () => {
+    const sb = createBrowserSupabase();
+    const [{ data: ps }, { data: ts }] = await Promise.all([
+      sb.from("players").select("fpl_id, web_name, first_name, second_name, selected_by_percent, status, team:teams(short_name)").neq("status", "u").order("selected_by_percent", { ascending: false }).range(0, 1499),
+      sb.from("teams").select("short_name, name"),
+    ]);
+    return {
+      players: (ps ?? []).map((p) => ({
+        id: p.fpl_id as number, name: p.web_name as string, full: `${p.first_name ?? ""} ${p.second_name ?? ""}`,
+        team: (p.team as { short_name?: string } | null)?.short_name ?? "", own: Number(p.selected_by_percent ?? 0),
+      })),
+      clubs: (ts ?? []).map((t) => ({ short: t.short_name as string, name: t.name as string })),
+    };
+  })();
+  return cache;
+}
+
+const POPULAR = ["/optimizer?view=planner", "/optimizer", "/chips", "/fixtures", "/compare", "/settings#play-style"];
 
 export function CommandButton({ compact }: { compact?: boolean }) {
   const [open, setOpen] = React.useState(false);
@@ -32,110 +52,67 @@ export function CommandButton({ compact }: { compact?: boolean }) {
   return (
     <>
       {compact ? (
-        <button type="button" aria-label="Type what you want" onClick={() => setOpen(true)} className="press flex size-10 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground">
+        <button type="button" aria-label="Search the app" onClick={() => setOpen(true)} className="press flex size-10 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground">
           <Search className="size-5" />
         </button>
       ) : (
         <button type="button" onClick={() => setOpen(true)} className="press flex h-10 w-full items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm text-muted-foreground hover:text-foreground">
           <Search className="size-4 shrink-0" />
-          <span className="flex-1 truncate text-left">Type what you want…</span>
+          <span className="flex-1 truncate text-left">Search the app…</span>
           <kbd className="rounded border border-border px-1 text-[10px]">Ctrl K</kbd>
         </button>
       )}
       {/* Portal: the sidebar is a sticky stacking context, so the dialog must render at the body to sit on top. */}
-      {open && createPortal(<CommandDialog onClose={() => setOpen(false)} />, document.body)}
+      {open && createPortal(<SearchDialog onClose={() => setOpen(false)} />, document.body)}
     </>
   );
 }
 
-function CommandDialog({ onClose }: { onClose: () => void }) {
+type Row = { key: string; href: string; label: string; sub: string; kind: "feature" | "player" | "club" };
+
+function SearchDialog({ onClose }: { onClose: () => void }) {
   const router = useRouter();
+  const owner = useOwner();
   const [q, setQ] = React.useState("");
   const [active, setActive] = React.useState(0);
-  const [busy, setBusy] = React.useState(false);
-  const [res, setRes] = React.useState<Result | null>(null);
-  const [asked, setAsked] = React.useState("");
+  const [names, setNames] = React.useState<{ players: P[]; clubs: C[] } | null>(null);
 
   React.useEffect(() => {
+    loadNames().then(setNames).catch(() => setNames({ players: [], clubs: [] }));
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const sugg = suggest(q);
-  const strong = sugg[0]?.strong ?? false;
-  // The rows: a strong page match first (Enter goes there), otherwise "Ask" first.
-  type Row = { kind: "page"; href: string; label: string; desc: string } | { kind: "ask" };
-  const pages: Row[] = sugg.map((s) => ({ kind: "page", href: s.dest.href, label: s.dest.label, desc: s.dest.desc }));
-  const rows: Row[] = q.trim() ? (strong ? [...pages, { kind: "ask" }] : [{ kind: "ask" }, ...pages]) : [];
+  const rows: Row[] = q.trim()
+    ? [
+        ...searchFeatures(q, owner).slice(0, 6).map((f) => ({ key: `f${f.href}${f.label}`, href: f.href, label: f.label, sub: `${f.where} · ${f.desc}`, kind: "feature" as const })),
+        ...nameMatches(q, names?.clubs ?? [], (c) => [c.name, c.short]).slice(0, 3).map((c) => ({
+          key: `c${c.short}`, href: `/form/${c.short.toLowerCase()}`, label: c.name, sub: "Club · form, key players and fixtures", kind: "club" as const,
+        })),
+        ...nameMatches(q, names?.players ?? [], (p) => [p.name, p.full]).slice(0, 5).map((p) => ({
+          key: `p${p.id}`, href: `/compare?p=${p.id}`, label: p.name, sub: `${p.team} · ${p.own.toFixed(1)}% owned · open in Compare`, kind: "player" as const,
+        })),
+      ]
+    : FEATURES.filter((f) => POPULAR.includes(f.href)).map((f) => ({ key: `f${f.href}${f.label}`, href: f.href, label: f.label, sub: `${f.where} · ${f.desc}`, kind: "feature" as const }));
 
   const go = (href: string) => {
     onClose();
     router.push(href);
   };
-
-  const ask = async (text: string) => {
-    if (!text.trim() || busy) return;
-    setBusy(true);
-    setRes(null);
-    setAsked(text.trim());
-    try {
-      const r = await fetch("/api/command", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ q: text }) });
-      const data = (await r.json()) as Result & { open?: string };
-      if (data.open) {
-        if (data.answer) toast(data.answer);
-        go(data.open);
-        return;
-      }
-      setRes(data);
-    } catch {
-      setRes({ error: "Network error. Please try again." });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const pick = (row: Row) => (row.kind === "page" ? go(row.href) : ask(q));
-
-  const runTask = async (t: Task) => {
-    const label = taskLabel(t);
-    toast(`${label}…`, "loading", "command-task");
-    onClose();
-    try {
-      const r =
-        t.kind === "reoptimize"
-          ? await fetch("/api/optimize", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ horizon: t.horizon }) })
-          : t.kind === "set_risk"
-            ? await fetch("/api/play-style", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ risk: t.risk }) })
-            : await fetch("/api/sync", { method: "POST" });
-      const data = await r.json().catch(() => ({}));
-      if (!r.ok) {
-        toast(data.error ?? "That didn't work. Please try again.", "error", "command-task");
-        return;
-      }
-      if (t.kind === "sync_team") {
-        toast("Team synced", "success", "command-task");
-        router.refresh();
-      } else {
-        toast(`${t.kind === "reoptimize" ? "Optimizing" : "Re-planning"} in the cloud · ~1–2 min. Reload Transfers to see it.`, "success", "command-task");
-        router.push("/optimizer");
-      }
-    } catch {
-      toast("Network error. Please try again.", "error", "command-task");
-    }
-  };
+  const Icon = { feature: ArrowRight, player: User, club: Shield };
 
   return (
     <div className="fixed inset-0 z-[60] flex items-start justify-center bg-black/50 px-4 pt-[12vh] backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-label="Type what you want" className="rise w-full max-w-xl overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
+      <div role="dialog" aria-label="Search the app" className="rise w-full max-w-xl overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (rows[active]) pick(rows[active]);
+            if (rows[active]) go(rows[active].href);
           }}
           className="flex items-center gap-2 border-b border-border px-4"
         >
-          {busy ? <Loader2 className="size-5 shrink-0 animate-spin text-muted-foreground" /> : <Search className="size-5 shrink-0 text-muted-foreground" />}
+          <Search className="size-5 shrink-0 text-muted-foreground" />
           <input
             autoFocus
             value={q}
@@ -147,7 +124,7 @@ function CommandDialog({ onClose }: { onClose: () => void }) {
               if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(rows.length - 1, a + 1)); }
               if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(0, a - 1)); }
             }}
-            placeholder="What do you want to see or do?"
+            placeholder="Search features, players or clubs"
             className="h-14 flex-1 bg-transparent text-base outline-none"
           />
           <button type="button" aria-label="Close" onClick={onClose} className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:text-foreground">
@@ -156,72 +133,33 @@ function CommandDialog({ onClose }: { onClose: () => void }) {
         </form>
 
         <div className="max-h-[60vh] overflow-y-auto p-2">
-          {rows.map((row, i) => (
-            <button
-              key={row.kind === "page" ? row.href : "ask"}
-              type="button"
-              onMouseEnter={() => setActive(i)}
-              onClick={() => pick(row)}
-              className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm ${active === i ? "bg-accent" : ""}`}
-            >
-              {row.kind === "page" ? (
-                <>
-                  <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 flex-1">
-                    <span className="font-semibold">{row.label}</span>
-                    <span className="block truncate text-xs text-muted-foreground">{row.desc}</span>
-                  </span>
-                </>
-              ) : (
-                <>
-                  <Sparkles className="size-4 shrink-0 text-sky-300" />
-                  <span className="min-w-0 flex-1">
-                    <span className="font-semibold">Ask Point Taken: </span>
-                    <span className="text-muted-foreground">&ldquo;{q.trim()}&rdquo;</span>
-                    <span className="block text-xs text-muted-foreground">Opens the page that shows it, does the task, or answers here</span>
-                  </span>
-                </>
-              )}
-              {active === i ? <kbd className="rounded border border-border px-1 text-[10px] text-muted-foreground">Enter</kbd> : null}
-            </button>
-          ))}
-
-          {!q.trim() && !res ? (
-            <div className="px-3 py-2">
-              <p className="text-xs text-muted-foreground">Try:</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {EXAMPLES.map((x) => (
-                  <button key={x} type="button" onClick={() => { setQ(x); ask(x); }} className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground hover:text-foreground">
-                    {x}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : null}
-
-          {res ? (
-            <div className="mt-1 rounded-xl border border-border bg-background/60 px-4 py-3 text-sm">
-              <p className="text-xs text-muted-foreground">&ldquo;{asked}&rdquo;</p>
-              {res.error ? <p className="mt-1 text-rose-300">{res.error}</p> : null}
-              {res.answer ? <p className="mt-1 whitespace-pre-wrap leading-relaxed">{bold(res.answer)}</p> : null}
-              {res.task ? (
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <span className="font-semibold">{taskLabel(res.task)}?</span>
-                  <button type="button" onClick={() => runTask(res.task!)} className="press rounded-md bg-grad glow px-4 py-1.5 text-xs font-bold uppercase tracking-wide">
-                    Do it
-                  </button>
-                  <button type="button" onClick={() => setRes(null)} className="text-xs text-muted-foreground hover:text-foreground">
-                    Cancel
-                  </button>
-                </div>
-              ) : null}
-            </div>
+          {!q.trim() ? <p className="px-3 pb-1 pt-1 text-xs text-muted-foreground">Popular</p> : null}
+          {rows.map((row, i) => {
+            const I = Icon[row.kind];
+            return (
+              <button
+                key={row.key}
+                type="button"
+                onMouseEnter={() => setActive(i)}
+                onClick={() => go(row.href)}
+                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm ${active === i ? "bg-accent" : ""}`}
+              >
+                <I className="size-4 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 flex-1">
+                  <span className="font-semibold">{row.label}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{row.sub}</span>
+                </span>
+                {active === i ? <kbd className="rounded border border-border px-1 text-[10px] text-muted-foreground">Enter</kbd> : null}
+              </button>
+            );
+          })}
+          {q.trim() && rows.length === 0 ? (
+            <p className="px-3 py-3 text-sm text-muted-foreground">
+              Nothing matches &ldquo;{q.trim()}&rdquo;. For a question, use <b>Ask AI</b> (the chat button, bottom right).
+            </p>
           ) : null}
         </div>
       </div>
     </div>
   );
 }
-
-/** The answer's **bold** markdown as bold text (the only markdown answers use here). */
-const bold = (t: string) => t.split(/\*\*(.+?)\*\*/g).map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part));

@@ -77,15 +77,19 @@ export default function GuidePage() {
           <ul className="space-y-1.5">
             <B>Four tabs (bottom bar on a phone, left side on a computer); each has pill buttons for its pages</B>
             <B><b>My Team</b> → <b>Live &amp; squad</b>: your squad on a pitch, live points and league ranks during a gameweek; upload a screenshot to plan with unsynced transfers</B>
-            <B><b>My Team</b> → <b>Transfers</b>: a multi-week transfer plan (when to move, roll or take a −4) and chip timing</B>
+            <B><b>My Team</b> → <b>Transfers</b> → <b>Optimizer plan</b>: a multi-week transfer plan (when to move, roll or take a −4), chip timing, and your 15-man squad for every week of the plan with fixtures</B>
+            <B><b>My Team</b> → <b>Transfers</b> → <b>Planner</b>: plan your own transfers week by week: tap a player to sell, pick a replacement you can afford, set a chip, then <b>Next week</b> for another free transfer; shows free transfers left, hits, bank and projected points, and saves to your account</B>
             <B><b>My Team</b> → <b>Chips</b>: for each chip, the best week and the exact moves if you play it in any week</B>
             <B><b>Scout</b> → <b>Players</b>: every player ranked by projected points; click a row for the breakdown</B>
+            <B><b>Scout</b> → <b>Form</b>: clubs and players in form over the last 6 games, hot picks, and a profile for each club</B>
             <B><b>Scout</b> → <b>Differentials</b>: low-owned players the model rates highly, with the reasons</B>
-            <B><b>Scout</b> → <b>Fixtures</b>: each team&apos;s next 8 gameweeks, coloured by difficulty</B>
+            <B><b>Scout</b> → <b>Fixtures</b>: how easy each club&apos;s next 1, 3, 5 or 8 fixtures are, from opponents&apos; current form and the model; Attack, Defence or Overall view; colours rank each fixture against the others shown</B>
             <B><b>Scout</b> → <b>Compare</b>: 2 or 3 players side by side, Ultimate Team style: an overall rating, six attributes (form, attack, defence, minutes, fixtures, value); then, for a horizon you pick (next GW, 3, 5 or 8 GWs), the app&apos;s pick with reasons, the likely points range, where the points come from, DefCon and defence, attack and minutes, best in each row marked ▲</B>
             <B><b>Predict</b> → <b>Best XI</b> and <b>Accuracy</b>: the best squad for this gameweek, then how the predictions scored against actual points</B>
-            <B><b>Ask</b> → <b>Assistant</b>: ask about captains, transfers, hits and chips; it only cites real numbers</B>
-            <B>Settings (in the sidebar on a computer; the gear, top right, on a phone): FPL team, sync, Dark / Light / Match device, notifications (deadline reminders and injury alerts), and your AI usage with an estimated cost for 7 days, 30 days, this month or all time</B>
+            <B><b>Help</b> → <b>Guide</b>: this page</B>
+            <B><b>Search</b> (top of the sidebar, the magnifier on a phone, or Ctrl+K): type a feature, player or club and jump straight there</B>
+            <B><b>Ask AI</b> (the round chat button, bottom right, when signed in): ask about captains, transfers, hits and chips; it only cites real numbers from the app</B>
+            <B>Settings (in the sidebar on a computer; the gear, top right, on a phone): FPL team, sync, play style (Safe, Balanced or Bold, with a short quiz), Dark / Light / Match device, notifications (deadline reminders and injury alerts), and your AI usage with an estimated cost for 7 days, 30 days, this month or all time</B>
           </ul>
         </Card>
 

@@ -29,7 +29,7 @@ export function Toaster() {
 
   return (
     // Above the floating phone tab bar; bottom-right from tablet up.
-    <div aria-live="polite" className="pointer-events-none fixed inset-x-3 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-50 flex flex-col items-center gap-2 md:inset-x-auto md:bottom-6 md:right-6 md:items-end">
+    <div aria-live="polite" className="pointer-events-none fixed inset-x-3 bottom-[calc(10rem+env(safe-area-inset-bottom))] z-50 flex flex-col items-center gap-2 md:inset-x-auto md:bottom-24 md:right-6 md:items-end">
       {items.map((t) => (
         <div key={t.id} role="status" className="pointer-events-auto flex w-full max-w-sm items-start gap-2 rounded-2xl border border-border bg-card px-3 py-2.5 text-sm shadow-xl">
           {t.kind === "loading" ? <Loader2 className="mt-0.5 size-4 shrink-0 animate-spin text-emerald-400" />

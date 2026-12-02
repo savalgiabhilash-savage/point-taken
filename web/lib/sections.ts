@@ -1,4 +1,4 @@
-import { Shirt, Search, Sparkles, MessageCircle, type LucideIcon } from "lucide-react";
+import { Shirt, Search, Sparkles, LifeBuoy, type LucideIcon } from "lucide-react";
 
 // The app's 4 top-level tabs, one per job (MECE). Each has its own colour (header stripe and tag, active nav)
 // and pill sub-tabs. Colours are cool hues only: green, red and amber carry data meaning in this app. Page URLs are unchanged, so old links still work.
@@ -37,11 +37,12 @@ export const SECTIONS: Section[] = [
     ],
   },
   {
-    key: "ask", label: "Ask", Icon: MessageCircle, color: "#7dd3fc",
+    // Ask AI is the chat bubble on every screen (components/ask-bubble.tsx), not a page.
+    key: "help", label: "Help", Icon: LifeBuoy, color: "#7dd3fc",
     pages: [
-      { href: "/assistant", label: "Assistant" },
       { href: "/guide", label: "Guide" },
       { href: "/docs", label: "Docs", owner: true }, // owner only; /docs is also gated server-side
+      { href: "/control", label: "Control room", owner: true }, // owner only; gated server-side too
     ],
   },
 ];

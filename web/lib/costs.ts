@@ -1,0 +1,93 @@
+// Control room: the cost and capacity model (reviewed 2026-12-03). Plan limits from the providers' pricing pages
+// on that date; per-user usage are estimates from this app's own pages and logs (see each note). Change the
+// numbers here when a plan, the app's usage or a measurement changes, and update the blueprint's Costs section.
+
+export const REVIEWED = "2026-12-03";
+
+// What one ACTIVE user does in a month (signed in, ~2 visits a week).
+export const PER_USER = {
+  pageViews: 60, // ~7 pages a visit, ~9 visits
+  supabaseMbPerView: 0.25, // server reads (Players / Planner pull ~3-5k projection rows); Supabase egress
+  vercelMbPerView: 0.4, // HTML + RSC payload; JS is cached by the browser
+  functionCallsPerView: 1.5, // the page render plus API calls (live points, sync, optimize, push)
+  cpuSecPerView: 0.08, // active CPU per render (I/O waiting isn't billed)
+  aiQuestions: 10, // Ask AI questions
+  aiUsdPerQuestion: 0.0062, // measured: 7 questions, $0.043 (Settings → AI usage), Claude Haiku 4.5
+  dbMbPerSeason: 0.12, // optimizer run ~50 KB (replaced each run) + team state ~1.6 KB a GW + planner + logs
+  optimizeSecPerRun: 15, // MILP solve + sync for one user in a refresh (GitHub Actions; ~38 s for 2 users incl. setup)
+};
+
+// Free plans in use. Hobby is for personal, non-commercial use: charging or ads needs Vercel Pro.
+export type Limit = { service: string; what: string; free: number; unit: string; perUser: number; note: string; next: string };
+export const LIMITS: Limit[] = [
+  { service: "Supabase", what: "Egress (uncached)", free: 5000, unit: "MB / month", perUser: PER_USER.pageViews * PER_USER.supabaseMbPerView, note: "Data read from the database by the app", next: "Pro $25/mo: 250 GB; or cache shared reads (players, projections) on Vercel" },
+  { service: "Supabase", what: "Database size", free: 500, unit: "MB", perUser: PER_USER.dbMbPerSeason, note: "Live size is shown above; shared data (players, projections, fixtures) is most of it", next: "Pro $25/mo: 8 GB" },
+  { service: "Supabase", what: "Monthly active users", free: 50000, unit: "MAU", perUser: 1, note: "Sign-ins", next: "Pro: 100k" },
+  { service: "Vercel", what: "Active CPU", free: 4 * 3600, unit: "CPU-sec / month", perUser: PER_USER.pageViews * PER_USER.cpuSecPerView, note: "Server rendering and API routes", next: "Pro $20/mo (also needed for commercial use)" },
+  { service: "Vercel", what: "Fast data transfer", free: 100000, unit: "MB / month", perUser: PER_USER.pageViews * PER_USER.vercelMbPerView, note: "Pages sent to browsers", next: "Pro: 1 TB" },
+  { service: "Vercel", what: "Function invocations", free: 1_000_000, unit: "/ month", perUser: PER_USER.pageViews * PER_USER.functionCallsPerView, note: "Renders + API calls", next: "Pro: pay as you go" },
+  { service: "GitHub Actions", what: "Optimizer time per refresh", free: 6000, unit: "sec (100 min target)", perUser: PER_USER.optimizeSecPerRun, note: "Public repo: minutes are free; the limit is how long one refresh may take (each user's plan is solved in turn)", next: "Split users across parallel jobs (still free)" },
+];
+export const usersFor = (l: Limit) => Math.floor(l.free / l.perUser);
+
+// Monthly costs that don't depend on users (estimates; the Anthropic console has the exact bill).
+export const FIXED = [
+  { item: "Hosting: Vercel Hobby, Supabase Free, GitHub Actions (public repo)", usd: 0 },
+  { item: "News sentiment: ~180 Claude Haiku 4.5 reads a run (~900 tokens in, ~120 out, ≈$0.0015 each), 2 runs a day + deadline runs", usd: 18 },
+  { item: "Line-up check before each deadline: one Claude Opus 5 call with web search (~$0.30)", usd: 2 },
+];
+export const FIXED_USD = FIXED.reduce((s, f) => s + f.usd, 0);
+export const AI_PER_USER_USD = PER_USER.aiQuestions * PER_USER.aiUsdPerQuestion;
+
+export const SCENARIOS = [
+  { users: 10, setup: "Free plans", usd: FIXED_USD + 10 * AI_PER_USER_USD },
+  { users: 100, setup: "Free plans", usd: FIXED_USD + 100 * AI_PER_USER_USD },
+  { users: 1000, setup: "Supabase Pro $25 + Vercel Pro $20; optimizer split over parallel jobs", usd: FIXED_USD + 45 + 1000 * AI_PER_USER_USD },
+  { users: 10000, setup: "Pro plans + ~$50 usage (CPU, a bigger database)", usd: FIXED_USD + 95 + 10000 * AI_PER_USER_USD },
+];
+
+export const LEVERS = [
+  "Biggest cost now is news sentiment, paid whatever the user count: a cheaper model (e.g. Claude Haiku 5.5, if it reads the news as well), the Batch API (half price) or fewer players a run would cut most of it",
+  "First limit you'd hit: Supabase egress (~330 active users). Caching the shared reads (players, projections, fixtures) on Vercel for an hour would lift it several times over",
+  "Per-user AI is small (~$0.06 a month at 10 questions); a daily question cap per user would bound it",
+  "Free plans pause nothing here: the cron keeps Supabase active, so the free project isn't paused for inactivity",
+];
+
+export const LINKS: { group: string; items: { label: string; href: string; note?: string }[] }[] = [
+  {
+    group: "Code & builds",
+    items: [
+      { label: "GitHub repo", href: "https://github.com/savalgiabhilash-savage/point-taken" },
+      { label: "GitHub Actions runs", href: "https://github.com/savalgiabhilash-savage/point-taken/actions", note: "refresh, news, deadline, optimize, retune" },
+      { label: "Vercel project", href: "https://vercel.com/abhilash-savalgi2020-6380s-projects/point-taken", note: "deploys, usage, logs" },
+    ],
+  },
+  {
+    group: "Data & AI",
+    items: [
+      { label: "Supabase dashboard", href: "https://supabase.com/dashboard/projects", note: "tables, auth users, SQL editor, usage" },
+      { label: "Anthropic console: usage & billing", href: "https://console.anthropic.com/usage" },
+      { label: "FPL API (bootstrap)", href: "https://fantasy.premierleague.com/api/bootstrap-static/" },
+    ],
+  },
+  {
+    group: "Documentation",
+    items: [
+      { label: "Blueprint (in the app)", href: "/docs" },
+      { label: "Blueprint (Claude artifact)", href: "https://claude.ai/artifact/MrVLaHc9qV1Ck19fXY58EA" },
+      { label: "Blueprint (Google Doc, in the Point Taken folder)", href: "https://drive.google.com/drive/folders/1blR13EVQqpnwdHQf0xKzOiEDt3WDFV5s" },
+      { label: "User guide", href: "/guide" },
+    ],
+  },
+];
+
+// The tool stack, for the Control room and the blueprint.
+export const STACK: { layer: string; tools: string }[] = [
+  { layer: "Web app", tools: "Next.js 16 (App Router), React 19, TypeScript, Tailwind v4, shadcn/ui; hosted on Vercel (Hobby)" },
+  { layer: "Database & sign-in", tools: "Supabase (Postgres, Auth with Google or email + password, row-level security, pg_cron + pg_net for the deadline trigger)" },
+  { layer: "Model & optimizer", tools: "Python worker (uv, httpx, soccerdata, rapidfuzz, HiGHS MILP) run by GitHub Actions: refresh every 2 h, news twice a day, deadline run, weekly retune" },
+  { layer: "AI", tools: "Claude Haiku 4.5 (Ask AI, news sentiment, screenshot import); Claude Opus 5 with web search (line-up check)" },
+  { layer: "Data sources", tools: "FPL API, Understat xG (soccerdata), football-data.co.uk bookmaker odds, Google News RSS" },
+  { layer: "Notifications", tools: "Web Push (VAPID) from the worker" },
+  { layer: "Docs", tools: "Blueprint (web/content/architecture.html) served at /docs, published as a Claude artifact and mirrored to Google Docs; Guide at /guide" },
+];

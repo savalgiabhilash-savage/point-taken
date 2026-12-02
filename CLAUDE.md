@@ -52,6 +52,12 @@ https://claude.ai/artifact/MrVLaHc9qV1Ck19fXY58EA.
   the affected sections in the same commit (formulas, parameters, steps, tables, routes, known issues).
 - Bump "doc rev" + date in its header and add a History entry.
 - Then republish: Artifact tool, publish that file with `url` = the artifact URL above.
+- Then refresh the Google Doc mirror: upload the same file to the Google Drive folder "Point Taken"
+  (https://drive.google.com/drive/folders/1blR13EVQqpnwdHQf0xKzOiEDt3WDFV5s) as a Google Doc named
+  "Point Taken blueprint (rev N)" and move the previous revision to the bin.
+- New user-facing features: add a row to the app search index (`web/lib/command.ts` FEATURES) and a line in the
+  Guide (`web/app/guide/page.tsx`). Cost, usage or plan-limit changes: update `web/lib/costs.ts` (shown in the
+  owner-only Control room, `/control`) and the blueprint's "Control room, costs & capacity" section.
 
 ## Run it
 - Worker: `uv run --directory worker python -m fpl_worker.refresh --refresh`
