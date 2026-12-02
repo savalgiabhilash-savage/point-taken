@@ -1,3 +1,4 @@
+import type * as React from "react";
 import type { Position } from "@/lib/supabase";
 import { PlayerInfo } from "@/components/player-info";
 import { LiveBadge } from "@/components/live-gw";
@@ -16,6 +17,7 @@ export type SquadPlayer = {
   note?: string | null; // short "why this player" note (optimizer only)
   why?: string[]; // page-specific reasons shown first in the "i" pop-up
   ownership?: number | null; // % owned — under 10% gets a differential badge
+  isNew?: boolean; // Planner / plan weeks: bought this week (green IN badge)
 };
 
 const DIFFERENTIAL_OWNERSHIP = 10;
@@ -65,13 +67,18 @@ function cardWhy(p: SquadPlayer): string[] {
   return out;
 }
 
-function PlayerCard({ p, opp, liveGw }: { p: SquadPlayer; opp?: string | null; liveGw?: number }) {
+function PlayerCard({ p, opp, liveGw, onPick }: { p: SquadPlayer; opp?: string | null; liveGw?: number; onPick?: (id: number) => void }) {
   const dot = STATUS_DOT[p.status ?? "a"] ?? STATUS_DOT.a;
   const price = p.now_cost == null ? null : (p.now_cost / 10).toFixed(1);
   return (
     // Outer wrapper is NOT clipped, so the corner badges can sit on the card edge.
     <div className="group/card relative w-[72px] sm:w-[84px]">
-      <div className="flex w-full flex-col items-center overflow-hidden rounded-lg bg-white/95 shadow-md ring-1 ring-black/10">
+      <div
+        {...(onPick
+          ? { role: "button", tabIndex: 0, title: `Transfer ${p.web_name} out`, onClick: () => onPick(p.fpl_id), onKeyDown: (e: React.KeyboardEvent) => (e.key === "Enter" || e.key === " ") && onPick(p.fpl_id) }
+          : {})}
+        className={`flex w-full flex-col items-center overflow-hidden rounded-lg bg-white/95 shadow-md ring-1 ${p.isNew ? "ring-2 ring-emerald-500" : "ring-black/10"} ${onPick ? "cursor-pointer transition-transform hover:scale-[1.04]" : ""}`}
+      >
         <div className={`h-1 w-full ${p.position ? POS_ACCENT[p.position] : "bg-zinc-300"}`} />
         {(p.is_captain || p.is_vice_captain) && (
           <span
@@ -113,6 +120,11 @@ function PlayerCard({ p, opp, liveGw }: { p: SquadPlayer; opp?: string | null; l
           className="relative flex size-5 cursor-pointer items-center justify-center rounded-full bg-zinc-900/80 font-sans text-[11px] font-bold italic leading-none text-white ring-2 ring-white before:absolute before:-inset-2 before:content-[''] hover:bg-emerald-600"
         />
       </div>
+      {p.isNew ? (
+        <span className="absolute bottom-1 left-1 z-10 rounded bg-emerald-600 px-1 text-[8px] font-bold text-white" title="Bought this week">
+          IN
+        </span>
+      ) : null}
       {p.ownership != null && p.ownership < DIFFERENTIAL_OWNERSHIP ? (
         <span
           className="absolute bottom-1 right-1 z-10 rounded bg-violet-600 px-1 text-[8px] font-bold text-white"
@@ -126,11 +138,11 @@ function PlayerCard({ p, opp, liveGw }: { p: SquadPlayer; opp?: string | null; l
 }
 
 // opponents: { teamShort: "v BOU (H)" | "v AVL (A)" } for the GW shown (lib/fixtures.ts); omitted = no opponent line.
-function Row({ players, opponents, liveGw }: { players: SquadPlayer[]; opponents?: Record<string, string>; liveGw?: number }) {
+function Row({ players, opponents, liveGw, onPick }: { players: SquadPlayer[]; opponents?: Record<string, string>; liveGw?: number; onPick?: (id: number) => void }) {
   return (
     <div className="flex justify-center gap-2 sm:gap-4">
       {players.map((p) => (
-        <PlayerCard key={p.fpl_id} p={p} opp={opponents ? (opponents[p.team_short] ?? null) : undefined} liveGw={liveGw} />
+        <PlayerCard key={p.fpl_id} p={p} opp={opponents ? (opponents[p.team_short] ?? null) : undefined} liveGw={liveGw} onPick={onPick} />
       ))}
     </div>
   );
@@ -144,6 +156,7 @@ export function SquadPitch({
   bench,
   opponents,
   liveGw,
+  onPick,
 }: {
   gk: SquadPlayer[];
   def: SquadPlayer[];
@@ -152,6 +165,7 @@ export function SquadPitch({
   bench: SquadPlayer[];
   opponents?: Record<string, string>; // each club's opponent(s) in the GW this pitch shows
   liveGw?: number; // My Team: the GW of this squad, for live points (needs LiveProvider)
+  onPick?: (id: number) => void; // Planner: tap a card to transfer that player out
 }) {
   return (
     <div className="space-y-4">
@@ -164,10 +178,10 @@ export function SquadPitch({
         }}
       >
         <div className="flex flex-col justify-between gap-5 sm:gap-7 [min-height:26rem]">
-          <Row players={gk} opponents={opponents} liveGw={liveGw} />
-          <Row players={def} opponents={opponents} liveGw={liveGw} />
-          <Row players={mid} opponents={opponents} liveGw={liveGw} />
-          <Row players={fwd} opponents={opponents} liveGw={liveGw} />
+          <Row players={gk} opponents={opponents} liveGw={liveGw} onPick={onPick} />
+          <Row players={def} opponents={opponents} liveGw={liveGw} onPick={onPick} />
+          <Row players={mid} opponents={opponents} liveGw={liveGw} onPick={onPick} />
+          <Row players={fwd} opponents={opponents} liveGw={liveGw} onPick={onPick} />
         </div>
       </div>
 
@@ -177,7 +191,7 @@ export function SquadPitch({
           Bench
         </div>
         <div className="rounded-xl border border-border/60 bg-muted/30 p-3">
-          <Row players={bench} opponents={opponents} liveGw={liveGw} />
+          <Row players={bench} opponents={opponents} liveGw={liveGw} onPick={onPick} />
         </div>
       </div>
     </div>

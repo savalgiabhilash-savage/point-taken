@@ -1032,6 +1032,9 @@ def run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
         # The squad this plan was computed against, so the web can detect when the user's team has
         # changed since (upload/sync) and flag the plan as stale until the next optimize run.
         "based_on": sorted(current_ids),
+        # Selling price of each owned player (tenths of £m; purchase + half the rise), for the web Planner's
+        # budget. Empty when FPL's transfer history couldn't be read (the Planner then uses current prices).
+        "sell": {str(k): v for k, v in sell.items()},
     }
     _write_run(sb, gws[0], squad, captain, transfers=transfers, gain=gain,
                objective="max_xpts_multiweek", horizon=len(gws), chip_reco=chips["reco"], user_id=user_id)

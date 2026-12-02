@@ -6,6 +6,7 @@ export type Dest = { key: string; href: string; label: string; desc: string; wor
 export const DESTS: Dest[] = [
   { key: "team", href: "/team", label: "Live & squad", desc: "your squad, live points, rank, this week's to-do", words: "my team squad live points rank score gameweek this week bench lineup line-up" },
   { key: "optimizer", href: "/optimizer", label: "Transfers", desc: "the optimizer's transfer plan, captain, hits, horizon and play style", words: "transfer transfers optimizer optimise optimize plan hit hits buy sell replace captain captaincy horizon" },
+  { key: "planner", href: "/optimizer?view=planner", label: "Planner", desc: "plan your own transfers week by week: squad, bank, free transfers, chips", words: "planner plan my own manual transfers next weeks future squad budget free transfers" },
   { key: "chips", href: "/chips", label: "Chips", desc: "chip plan: wildcard, free hit, bench boost, triple captain", words: "chip chips wildcard free hit freehit bench boost triple captain tc bb wc fh" },
   { key: "players", href: "/players", label: "Players", desc: "every player's projected points (xPts) with the breakdown", words: "players xpts projections stats table all players cheap budget" },
   { key: "form", href: "/form", label: "Form", desc: "clubs and players in form (last 6 games); hot picks", words: "form in form hot picks trending clubs teams" },

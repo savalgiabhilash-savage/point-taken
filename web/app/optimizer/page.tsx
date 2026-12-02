@@ -9,6 +9,9 @@ import { PageHeader } from "@/components/shell";
 import { chipStatus, chipStatusLabel } from "@/lib/chips";
 import { RECOMMENDED_HORIZON } from "@/lib/horizon";
 import { RISK, asRisk } from "@/lib/play-style";
+import { PlanWeeks } from "@/components/planner";
+import { loadPlanData } from "@/lib/planner-data";
+import { current, type Chip as PlanChip, type Plan } from "@/lib/planner";
 
 export const dynamic = "force-dynamic";
 
@@ -73,6 +76,7 @@ type Transfers = {
   planned_pts?: number;
   hold_pts?: number;
   based_on?: number[]; // the squad (element ids) this plan was computed against
+  sell?: Record<string, number>; // selling price of each owned player (tenths of £m)
   risk?: { profile: string; cost_gw?: number; cost_plan?: number; balanced_captain?: string | null };
 };
 
@@ -132,7 +136,40 @@ function moveWhy(o: Move, inp: Move | null | undefined, gw: number, horizon: num
     : [`Transfer out for ${inp.web_name} in GW${gw}`, ...common];
 }
 
-export default async function OptimizerPage() {
+const CHIP_KEY: Record<string, PlanChip> = { Wildcard: "wildcard", "Free Hit": "freehit", "Bench Boost": "bboost", "Triple Captain": "3xc" };
+
+/** The optimizer's transfer path as a Planner plan: each week's moves (paired by position) and its planned chip. */
+function pathPlan(path: PathStep[], chips: Chip[], base: number): Plan {
+  const weeks: Plan["weeks"] = {};
+  for (const step of path) {
+    const moves = pairByPosition(step.out, step.in).flatMap(([o, i]) => (i ? [{ out: o.fpl_id, in: i.fpl_id }] : []));
+    if (moves.length) weeks[String(step.gw)] = { moves };
+  }
+  for (const c of chips) {
+    const st = chipStatus(c);
+    if ((st === "now" || st === "planned") && c.plan_gw != null && CHIP_KEY[c.chip]) {
+      weeks[String(c.plan_gw)] = { ...(weeks[String(c.plan_gw)] ?? { moves: [] }), chip: CHIP_KEY[c.chip] };
+    }
+  }
+  return { base, weeks };
+}
+
+/** Transfers has two views: the optimizer's plan (default) and the manual Planner (?view=planner). */
+function ViewToggle({ view }: { view: "plan" | "planner" }) {
+  const opts = [["plan", "Optimizer plan", "/optimizer"], ["planner", "Planner", "/optimizer?view=planner"]] as const;
+  return (
+    <div role="tablist" className="mt-4 inline-flex rounded-lg border border-border bg-card p-1">
+      {opts.map(([k, label, href]) => (
+        <Link key={k} href={href} role="tab" aria-selected={view === k} className={`rounded-md px-4 py-1.5 text-sm font-semibold ${view === k ? "bg-grad glow" : "text-muted-foreground hover:text-foreground"}`}>
+          {label}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+export default async function OptimizerPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+  const view = (await searchParams).view === "planner" ? "planner" : "plan";
   const supabase = await createServerSupabase();
   const { data: authData } = await supabase.auth.getUser();
 
@@ -155,6 +192,40 @@ export default async function OptimizerPage() {
     .limit(1);
   const run = runs?.[0];
 
+  if (view === "planner") {
+    const tr = (run?.transfers ?? null) as Transfers | null;
+    const [data, { data: saved }] = await Promise.all([
+      loadPlanData(supabase, userId, tr?.sell ?? {}),
+      supabase.from("planner").select("plan").eq("user_id", userId).maybeSingle(),
+    ]);
+    return (
+      <main className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-8">
+        <PageHeader title="Transfer planner">
+          <ul>
+            <li>• Plan your own transfers week by week, starting from your real squad, bank and free transfers</li>
+            <li>• Tap a player to sell him and pick a replacement; move to the next week to get another free transfer</li>
+            <li>• Projected points pick your best XI and captain each week; transfers beyond the free ones cost −4</li>
+            <li>• Saved to your account automatically</li>
+          </ul>
+        </PageHeader>
+        <ViewToggle view="planner" />
+        <div className="mt-5">
+          {data ? (
+            <PlanWeeks
+              data={data}
+              initial={current((saved?.plan as Plan | undefined) ?? null, data.gws)}
+              editable
+              userId={userId}
+              optimizerPlan={tr?.path ? pathPlan(tr.path, tr.chips ?? [], data.gws[0]) : undefined}
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">Sync your team first (Settings) so the planner knows your squad.</p>
+          )}
+        </div>
+      </main>
+    );
+  }
+
   // How many upcoming gameweeks we have projections for = the max plan horizon the user can pick.
   // Shrinks as the season progresses ("gameweeks left").
   const [{ data: gwMax }, { data: gwMin }] = await Promise.all([
@@ -173,6 +244,7 @@ export default async function OptimizerPage() {
           No plan yet. Pick a horizon and optimize your current squad — it runs in the cloud and
           appears here in a minute or two.
         </p>
+        <ViewToggle view="plan" />
         <OptimizeControls initialHorizon={RECOMMENDED_HORIZON} maxHorizon={maxHorizon} userId={userId} lastComputedAt={null} />
       </main>
     );
@@ -239,7 +311,8 @@ export default async function OptimizerPage() {
 
   const thisWeek = path?.[0] ?? null;
   const pitchGw = thisWeek?.gw ?? run.gw;
-  const opponents = (await opponentLabels(supabase, [pitchGw]))[pitchGw] ?? {};
+  const [opponentsByGw, planData] = await Promise.all([opponentLabels(supabase, [pitchGw]), loadPlanData(supabase, userId, transfers?.sell ?? {})]);
+  const opponents = opponentsByGw[pitchGw] ?? {};
   const thisWeekHit =
     thisWeek == null
       ? null
@@ -303,6 +376,7 @@ export default async function OptimizerPage() {
           <li>• Tap the i on any player for the full reasoning; chip moves are on the Chips tab</li>
         </ul>
       </PageHeader>
+      <ViewToggle view="plan" />
 
       <OptimizeControls
         initialHorizon={horizon}
@@ -473,9 +547,26 @@ export default async function OptimizerPage() {
 
       <div className="mt-8">
         <div className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          This week&apos;s squad (GW{thisWeek?.gw ?? run.gw})
+          Your squad week by week (the optimizer&apos;s transfers applied)
         </div>
-        <SquadPitch gk={byPos("GK")} def={byPos("DEF")} mid={byPos("MID")} fwd={byPos("FWD")} bench={bench.map(toSP)} opponents={opponents} />
+        {planData && path ? (
+          <PlanWeeks
+            data={planData}
+            initial={pathPlan(path, [], planData.gws[0])}
+            week0={stale ? null : {
+              start: starters.map((p) => p.fpl_id),
+              bench: bench.map((p) => p.fpl_id),
+              cap: captain?.fpl_id ?? null,
+              vice: vice?.fpl_id ?? null,
+              pts: 0,
+            }}
+            chipNotes={Object.fromEntries(
+              (chips ?? []).filter((c) => ["now", "planned"].includes(chipStatus(c)) && c.plan_gw != null).map((c) => [c.plan_gw as number, `${c.chip} planned`]),
+            )}
+          />
+        ) : (
+          <SquadPitch gk={byPos("GK")} def={byPos("DEF")} mid={byPos("MID")} fwd={byPos("FWD")} bench={bench.map(toSP)} opponents={opponents} />
+        )}
       </div>
 
       <ul className="mt-4 space-y-0.5 text-xs text-muted-foreground">
