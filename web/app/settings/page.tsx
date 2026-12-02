@@ -150,7 +150,7 @@ export default function SettingsPage() {
       </div>
 
       {/* ids: App search links straight to each section (lib/command.ts) */}
-      <div id="play-style" className="scroll-mt-24">{userId ? <PlayStyleSection userId={userId} /> : null}</div>
+      {userId ? <PlayStyleSection userId={userId} /> : null}{/* has its own id="play-style" */}
       <div id="appearance" className="scroll-mt-24"><Appearance /></div>
       <div id="notifications" className="scroll-mt-24"><Notifications /></div>
       <div id="ai-usage" className="scroll-mt-24"><AiUsage userId={userId} /></div>
