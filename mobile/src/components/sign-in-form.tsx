@@ -31,7 +31,7 @@ async function signInWithGoogle(): Promise<string | null> {
 }
 
 // Sign-in against the same Supabase accounts as the web app: Google, or email + password. Accounts are
-// created on the website (point-taken-fpl.vercel.app/login) or by Google sign-in; the FPL entry is linked in
+// created on the website (pointtakenfpl.com/login) or by Google sign-in; the FPL entry is linked in
 // the website's Settings.
 export function SignInForm() {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
@@ -65,7 +65,7 @@ export function SignInForm() {
     <View style={styles.wrap}>
       <ThemedText type="small" style={{ color: c.textSecondary }}>
         Sign in with your Point Taken account to see your squad. New here? Sign in with Google, or create an
-        account at point-taken-fpl.vercel.app, then add your FPL entry ID in Settings there.
+        account at pointtakenfpl.com, then add your FPL entry ID in Settings there.
       </ThemedText>
       <Pressable
         onPress={google}

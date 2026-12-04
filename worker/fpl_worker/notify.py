@@ -23,7 +23,7 @@ from pywebpush import WebPushException, webpush
 
 from . import db
 
-SUBJECT = "https://point-taken-fpl.vercel.app"
+SUBJECT = "https://pointtakenfpl.com"
 DEADLINE_WINDOW_H = 3
 STATUS = {"d": "doubtful", "i": "injured", "s": "suspended", "u": "unavailable", "n": "not in the squad"}
 

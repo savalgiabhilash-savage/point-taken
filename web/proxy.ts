@@ -1,12 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
 
-// The app was renamed to Point Taken; the old address forwards (308, keeps the path) to the new one.
-const OLD_HOST = "fpl-selector.vercel.app";
-const NEW_HOST = "point-taken-fpl.vercel.app";
+// The app lives at pointtakenfpl.com; the old Vercel addresses and www forward (308, keeps the path) to it.
+const OLD_HOSTS = ["fpl-selector.vercel.app", "point-taken-fpl.vercel.app", "www.pointtakenfpl.com"];
+const NEW_HOST = "pointtakenfpl.com";
 
 export async function proxy(request: NextRequest) {
-  if (request.headers.get("host") === OLD_HOST) {
+  if (OLD_HOSTS.includes(request.headers.get("host") ?? "")) {
     const url = request.nextUrl.clone();
     url.host = NEW_HOST;
     url.port = "";

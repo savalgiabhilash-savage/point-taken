@@ -13,7 +13,7 @@ export async function POST() {
   const { data: auth } = await sb.auth.getUser();
   if (!auth.user) return Response.json({ error: "Sign in first." }, { status: 401 });
 
-  webpush.setVapidDetails("https://point-taken-fpl.vercel.app", pub, priv);
+  webpush.setVapidDetails("https://pointtakenfpl.com", pub, priv);
   const { data: subs } = await sb.from("push_subscriptions").select("endpoint, p256dh, auth").eq("user_id", auth.user.id);
   if (!subs?.length) return Response.json({ error: "Turn notifications on first." }, { status: 400 });
 

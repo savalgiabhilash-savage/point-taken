@@ -143,8 +143,8 @@ ul.lede{font-size:16px;color:var(--muted);max-width:66ch;padding-left:20px}
     <li>It describes what the code does today, including where that differs from what it was meant to do</li>
   </ul>
   <div class="meta">
-    <span>doc rev 81</span>
-    <span>updated 2026-12-03</span>
+    <span>doc rev 82</span>
+    <span>updated 2026-12-05</span>
     <span>code @ all fixed except H7</span>
     <span>model rules-v8</span>
     <span>season 2026/27 · next GW6</span>
@@ -156,7 +156,7 @@ ul.lede{font-size:16px;color:var(--muted);max-width:66ch;padding-left:20px}
   <span class="sec-num">01</span>
   <h2>Overview</h2>
   <ul>
-    <li>Point Taken (formerly FPL Selector; GitHub repo <code>point-taken</code>, site point-taken-fpl.vercel.app; the local folder is still <code>fpl-selector</code>) is a personal Fantasy Premier League assistant</li>
+    <li>Point Taken (formerly FPL Selector; GitHub repo <code>point-taken</code>, site <b>pointtakenfpl.com</b> (formerly point-taken-fpl.vercel.app, which forwards there); the local folder is still <code>fpl-selector</code>) is a personal Fantasy Premier League assistant</li>
     <li>It pulls FPL data (this season and last), bookmaker odds, cup and European fixtures, news and predicted line-ups</li>
     <li>A transparent rules-based model projects expected points (xPts) for every player in every remaining gameweek</li>
     <li>A mixed-integer optimizer then recommends transfers, captain, hits and chip timing for <em>your</em> squad</li>
@@ -259,7 +259,7 @@ ul.lede{font-size:16px;color:var(--muted);max-width:66ch;padding-left:20px}
     <thead><tr><th>Part</th><th>Stack</th><th>Location</th></tr></thead>
     <tbody>
       <tr><td>Worker</td><td>Python 3.12, uv, httpx, supabase-py, soccerdata, pandas, rapidfuzz, highspy, anthropic</td><td><code>worker/fpl_worker/</code></td></tr>
-      <tr><td>Web</td><td>Next.js 16 App Router, React 19, TypeScript, Tailwind v4, shadcn/ui, TanStack Table, @supabase/ssr, @anthropic-ai/sdk</td><td><code>web/</code> → Vercel <code>point-taken-fpl.vercel.app</code></td></tr>
+      <tr><td>Web</td><td>Next.js 16 App Router, React 19, TypeScript, Tailwind v4, shadcn/ui, TanStack Table, @supabase/ssr, @anthropic-ai/sdk</td><td><code>web/</code> → Vercel, at <code>pointtakenfpl.com</code> (domain registered at GoDaddy; DNS: A records for the bare domain and a CNAME for www, pointing at Vercel)</td></tr>
       <tr><td>Mobile</td><td>Expo SDK 57, expo-router, React Native 0.86, supabase-js</td><td><code>mobile/</code></td></tr>
       <tr><td>Database</td><td>Supabase Postgres, Auth (email + password), RLS</td><td><code>supabase/migrations/0001–0007</code></td></tr>
       <tr><td>Scheduler</td><td>GitHub Actions (repo <code>savalgiabhilash-savage/point-taken</code>, renamed from fpl-selector; GitHub forwards the old URL)</td><td><code>.github/workflows/</code></td></tr>
@@ -1254,6 +1254,7 @@ blend:   xG = 0.75·odds + 0.25·fitted where odds are published, else fitted</c
     <li><span class="d">2026-10-18</span><br>rules-v7: crowd signal (ownership + net transfers) added to every projection, shown as its own breakdown line; better RMSE, ranking and top-20 points in all three out-of-sample seasons. Player-level xG cap tested and left off.</li>
     <li><span class="d">2026-10-18</span><br>Optimizer: Wildcard valued with the free transfers you'd keep making after the rebuild (+94 pts over three replayed seasons); solver pinned to one thread so plans are reproducible; bench weight split GK / outfield (both kept at 0.1 after testing).</li>
     <li><span class="d">2026-10-18</span><br>Team form re-tested (faster half-life, goals blended with xG) on next-GW and 1–3-GW-ahead projections over four seasons: no gain, current setting kept. Match scores now flow into the team model data (switch <code>GOALS_WEIGHT</code>, off).</li>
+    <li><span class="d">2026-12-05</span><br>Own domain: pointtakenfpl.com (bought at GoDaddy, attached to the Vercel project). <code>proxy.ts</code> forwards point-taken-fpl.vercel.app, fpl-selector.vercel.app and www.pointtakenfpl.com to it (308, keeps the path); metadata base, push sender and mobile help text use the new address; Supabase Site URL and redirect URLs moved to it. Sign-ins don&apos;t carry across domains, so users sign in once more. Ask AI bubble: fixed a crash on send (newer Chrome returns a Promise from scrollIntoView, which React took as the effect cleanup).</li>
     <li><span class="d">2026-12-03</span><br>Control room (owner only): live users, AI spend, database size and last runs (migration 0020), cost and capacity model, tool stack, links. App search is now AI-free (features, players, clubs). Ask AI moved from a tab to a chat bubble on every screen; the Ask tab is now Help. Guide updated. Blueprint mirrored to Google Docs.</li>
     <li><span class="d">2026-12-02</span><br>Transfers: Optimizer plan shows the 15-man squad for every plan week with fixtures; new Planner to make your own transfers week by week (free transfers, hits, bank, chips, Free Hit revert), saved to your account (migration 0019). Optimizer runs save selling prices.</li>
     <li><span class="d">2026-11-28</span><br>Command box: type what you want on any page (Ctrl+K); instant page suggestions, else Claude opens the page that shows it (pre-set: Compare players, a club&apos;s form, ticker view and horizon), offers a task to confirm (re-optimize, play style, sync) or answers in the pop-up.</li>
