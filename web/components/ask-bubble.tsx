@@ -27,7 +27,10 @@ export function AskBubble() {
     const { data: sub } = sb.auth.onAuthStateChange((_e, s) => setSignedIn(!!s?.user));
     return () => sub.subscription.unsubscribe();
   }, []);
-  React.useEffect(() => endRef.current?.scrollIntoView({ behavior: "smooth" }), [messages, loading, open]);
+  // Braces: newer browsers return a Promise from scrollIntoView, which React would call as the cleanup.
+  React.useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, loading, open]);
 
   if (!signedIn) return null;
 
