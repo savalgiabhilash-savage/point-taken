@@ -3,6 +3,8 @@ import { TOOLS, runTool } from "@/lib/assistant-tools";
 import { SYSTEM } from "@/lib/assistant-prompt";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { addUsage, emptyUsage, logUsage } from "@/lib/ai-usage";
+import { creditsState, outOfCredits, ownKeyFor, spendCredits } from "@/lib/billing";
+import { CREDIT_COST } from "@/lib/pricing";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -24,7 +26,14 @@ export async function POST(req: Request) {
   if (!auth.user) return Response.json({ error: "Log in to use the assistant." }, { status: 401 });
   const userId = auth.user.id;
 
-  const apiKey = badKey();
+  // Credits (migration 0021): an Own-key pass with a saved key uses the user's key and spends nothing;
+  // otherwise one answer costs CREDIT_COST.assistant, charged after it succeeds.
+  const state = await creditsState(sb);
+  const ownKey = await ownKeyFor(state, userId);
+  const cost = CREDIT_COST.assistant;
+  if (!ownKey && state && !state.owner && state.left < cost) return outOfCredits(cost);
+
+  const apiKey = ownKey ?? badKey();
   if (!apiKey) {
     return Response.json(
       { error: "The assistant isn't configured yet (missing ANTHROPIC_API_KEY on the server)." },
@@ -89,11 +98,18 @@ export async function POST(req: Request) {
       .map((b) => b.text)
       .join("")
       .trim();
-    await logUsage(sb, auth.user.id, "assistant", MODEL, usage, calls);
-    return Response.json({ answer: answer || "I couldn't find an answer for that in your data." });
+    await logUsage(sb, auth.user.id, "assistant", MODEL, usage, calls, !!ownKey);
+    const after = ownKey ? state : ((await spendCredits(sb, cost)) ?? state);
+    return Response.json({ answer: answer || "I couldn't find an answer for that in your data.", credits: creditsLabel(after, !!ownKey) });
   } catch (err) {
-    await logUsage(sb, userId, "assistant", MODEL, usage, calls); // rounds that ran before the error still cost
+    await logUsage(sb, userId, "assistant", MODEL, usage, calls, !!ownKey); // rounds that ran before the error still cost
     const msg = err instanceof Error ? err.message : String(err);
+    if (ownKey && /authentication|invalid x-api-key|401/i.test(msg)) {
+      return Response.json({ error: "Your Claude API key was rejected. Check it in Settings → Plan & credits." }, { status: 402 });
+    }
+    if (ownKey && /credit balance|billing|insufficient|quota/i.test(msg)) {
+      return Response.json({ error: "Your own Claude account is out of credits. Add credits at console.anthropic.com → Plans & Billing." }, { status: 402 });
+    }
     if (/credit balance|billing|insufficient|quota/i.test(msg)) {
       return Response.json(
         { error: "The assistant is out of Anthropic credits. Add credits at console.anthropic.com → Plans & Billing, then try again." },
@@ -102,4 +118,11 @@ export async function POST(req: Request) {
     }
     return Response.json({ error: `Assistant error: ${msg}` }, { status: 500 });
   }
+}
+
+/** Short note for the chat panel: credits left, or that the user's own key is in use. */
+function creditsLabel(st: Awaited<ReturnType<typeof creditsState>>, ownKey: boolean): string | null {
+  if (ownKey) return "Using your own Claude key";
+  if (!st || st.owner) return null;
+  return `${st.left} credit${st.left === 1 ? "" : "s"} left`;
 }

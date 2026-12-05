@@ -28,6 +28,8 @@ export const FEATURES: Feature[] = [
   { href: "/accuracy", label: "Accuracy", where: "Predict › Accuracy", desc: "How the predictions scored against actual points", words: "accuracy accurate predictions track record how good" },
   // Help & settings
   { href: "/guide", label: "Guide", where: "Help › Guide", desc: "How the app works and what every number means", words: "guide help how works explain faq install" },
+  { href: "/pricing", label: "Pricing", where: "Help › Pricing", desc: "Free, Pro and Own-key plans, credit top-ups", words: "pricing price plans pro upgrade subscribe subscription buy pay payment cost credits top-up topup own key season pass" },
+  { href: "/settings#plan", label: "Plan & credits", where: "Settings", desc: "Your plan, credits left, buy credits, manage subscription, your own Claude key", words: "plan credits balance left top-up topup subscription manage cancel billing own key api key claude key anthropic" },
   { href: "/settings#team", label: "FPL team ID & sync", where: "Settings", desc: "Connect your FPL team and sync it", words: "sync fpl id entry connect account team id refresh" },
   { href: "/settings#play-style", label: "Play style", where: "Settings", desc: "Safe, Balanced or Bold; take the quiz or switch", words: "play style risk safe balanced bold quiz goal appetite" },
   { href: "/settings#appearance", label: "Appearance", where: "Settings", desc: "Dark, Light or Match device", words: "theme dark light mode appearance colour" },

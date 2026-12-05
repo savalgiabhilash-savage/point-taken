@@ -36,7 +36,7 @@ export function costUsd(model: string, u: Usage): number {
 }
 
 /** Record one feature use for the signed-in user (RLS: users insert only their own rows). Never throws. */
-export async function logUsage(sb: SupabaseClient, userId: string, feature: string, model: string, u: Usage, calls: number) {
+export async function logUsage(sb: SupabaseClient, userId: string, feature: string, model: string, u: Usage, calls: number, ownKey = false) {
   if (!u.input && !u.output) return;
   try {
     await sb.from("ai_usage").insert({
@@ -49,6 +49,7 @@ export async function logUsage(sb: SupabaseClient, userId: string, feature: stri
       cache_write_tokens: u.cacheWrite,
       cache_read_tokens: u.cacheRead,
       cost_usd: Number(costUsd(model, u).toFixed(6)),
+      ...(ownKey ? { own_key: true } : {}), // paid by the user's own Claude key, not ours
     });
   } catch {
     // usage logging must never break the feature (e.g. before migration 0015)

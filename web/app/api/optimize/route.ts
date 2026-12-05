@@ -1,5 +1,7 @@
 import { createServerSupabase } from "@/lib/supabase/server";
 import { triggerReoptimize } from "@/lib/reoptimize";
+import { creditsState, outOfCredits, spendCredits } from "@/lib/billing";
+import { CREDIT_COST } from "@/lib/pricing";
 
 export const runtime = "nodejs";
 
@@ -21,6 +23,13 @@ export async function POST(req: Request) {
     // keep the default
   }
 
+  // Credits (migration 0021): an on-demand run costs CREDIT_COST.optimize (Own-key pass holders run free),
+  // charged once the run has started. Automatic re-plans (sync, sign-in, imports) stay free.
+  const state = await creditsState(supabase);
+  const cost = CREDIT_COST.optimize;
+  const free = !state || state.owner || state.own_key;
+  if (!free && state.left < cost) return outOfCredits(cost);
+
   const r = await triggerReoptimize({ horizon, userId: user.id });
   if (!r.ok) {
     const msg =
@@ -37,5 +46,6 @@ export async function POST(req: Request) {
                 : `Couldn't start the optimization (GitHub ${r.status ?? "network error"}).`;
     return Response.json({ error: msg, status: r.status }, { status: 502 });
   }
+  if (!free) await spendCredits(supabase, cost);
   return Response.json({ started: true, horizon });
 }

@@ -89,7 +89,8 @@ export default function GuidePage() {
             <B><b>Help</b> → <b>Guide</b>: this page</B>
             <B><b>Search</b> (top of the sidebar, the magnifier on a phone, or Ctrl+K): type a feature, player or club and jump straight there</B>
             <B><b>Ask AI</b> (the round chat button, bottom right, when signed in): ask about captains, transfers, hits and chips; it only cites real numbers from the app</B>
-            <B>Settings (in the sidebar on a computer; the gear, top right, on a phone): FPL team, sync, play style (Safe, Balanced or Bold, with a short quiz), Dark / Light / Match device, notifications (deadline reminders and injury alerts), and your AI usage with an estimated cost for 7 days, 30 days, this month or all time</B>
+            <B>Settings (in the sidebar on a computer; the gear, top right, on a phone): FPL team, sync, play style (Safe, Balanced or Bold, with a short quiz), Dark / Light / Match device, notifications (deadline reminders and injury alerts), and Plan &amp; credits, and your AI usage with an estimated cost for 7 days, 30 days, this month or all time</B>
+            <B><b>Plans &amp; credits</b> (Help → Pricing): everything is free except what costs money to run. Ask AI uses 1 credit, a screenshot import 2, Optimize my squad 1 (automatic re-plans are free). Free accounts get 20 credits a month; Pro ($3.99 a month) gets 200; top-ups ($3.99 for 300) never expire; the Own-key pass ($9.99 a season) runs AI on your own Claude API key with no credits. Credits left show in Settings and in the Ask AI panel</B>
           </ul>
         </Card>
 

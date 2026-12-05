@@ -2,6 +2,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { addUsage, emptyUsage, logUsage } from "@/lib/ai-usage";
 import { triggerReoptimize } from "@/lib/reoptimize";
+import { creditsState, outOfCredits, ownKeyFor, spendCredits } from "@/lib/billing";
+import { CREDIT_COST } from "@/lib/pricing";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -56,13 +58,19 @@ const norm = (s: string) =>
     .replace(/[^a-z]/g, "");
 
 export async function POST(req: Request) {
-  const key = apiKey();
-  if (!key) return Response.json({ error: "The team reader isn't configured (missing ANTHROPIC_API_KEY)." }, { status: 503 });
-
   const supabase = await createServerSupabase();
   const { data: auth } = await supabase.auth.getUser();
   const user = auth.user;
   if (!user) return Response.json({ error: "Sign in first." }, { status: 401 });
+
+  // Credits (migration 0021): an Own-key pass with a saved key uses the user's key; otherwise an import costs
+  // CREDIT_COST.team_upload, charged once the squad is saved.
+  const state = await creditsState(supabase);
+  const ownKey = await ownKeyFor(state, user.id);
+  const cost = CREDIT_COST.team_upload;
+  if (!ownKey && state && !state.owner && state.left < cost) return outOfCredits(cost);
+  const key = ownKey ?? apiKey();
+  if (!key) return Response.json({ error: "The team reader isn't configured (missing ANTHROPIC_API_KEY)." }, { status: 503 });
 
   let body: { image?: string };
   try {
@@ -98,7 +106,7 @@ export async function POST(req: Request) {
         },
       ],
     });
-    await logUsage(supabase, user.id, "team_upload", MODEL, addUsage(emptyUsage(), resp.usage), 1);
+    await logUsage(supabase, user.id, "team_upload", MODEL, addUsage(emptyUsage(), resp.usage), 1, !!ownKey);
     const tu = resp.content.find((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
     players = ((tu?.input as { players?: typeof players })?.players) ?? [];
   } catch (err) {
@@ -184,6 +192,7 @@ export async function POST(req: Request) {
   );
   if (error) return Response.json({ error: `Couldn't save the team: ${error.message}` }, { status: 500 });
 
+  if (!ownKey) await spendCredits(supabase, cost);
   await triggerReoptimize({ userId: user.id }); // refresh the optimizer plan for the new squad (best-effort)
 
   return Response.json({ ok: true, count: picks.length, matched: matchedNames, unmatched });

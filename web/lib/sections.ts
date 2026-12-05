@@ -41,6 +41,7 @@ export const SECTIONS: Section[] = [
     key: "help", label: "Help", Icon: LifeBuoy, color: "#7dd3fc",
     pages: [
       { href: "/guide", label: "Guide" },
+      { href: "/pricing", label: "Pricing" },
       { href: "/docs", label: "Docs", owner: true }, // owner only; /docs is also gated server-side
       { href: "/control", label: "Control room", owner: true }, // owner only; gated server-side too
     ],

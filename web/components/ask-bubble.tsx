@@ -8,7 +8,7 @@ import { createBrowserSupabase } from "@/lib/supabase/client";
 // assistant (/api/assistant) in a panel. Signed-in users only, as every answer spends Anthropic credits. The
 // conversation stays while you move between pages. /assistant redirects here (?ask=1 opens the panel).
 
-type Msg = { role: "user" | "assistant"; content: string };
+type Msg = { role: "user" | "assistant"; content: string; upgrade?: boolean };
 const SUGGESTIONS = ["Who should I captain this week?", "What transfer should I make?", "When should I play my chips?", "Best midfielders under £8.0m?"];
 
 export function AskBubble() {
@@ -19,6 +19,7 @@ export function AskBubble() {
   const [messages, setMessages] = React.useState<Msg[]>([]);
   const [input, setInput] = React.useState("");
   const [loading, setLoading] = React.useState(false);
+  const [credits, setCredits] = React.useState<string | null>(null); // "N credits left" after each answer
   const endRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
@@ -37,14 +38,16 @@ export function AskBubble() {
   const send = async (text?: string) => {
     const q = (text ?? input).trim();
     if (!q || loading) return;
-    const next: Msg[] = [...messages, { role: "user", content: q }];
+    // Only text goes to the server (the upgrade flag is UI-only).
+    const next: Msg[] = [...messages.map(({ role, content }) => ({ role, content })), { role: "user", content: q }];
     setMessages(next);
     setInput("");
     setLoading(true);
     try {
       const res = await fetch("/api/assistant", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ messages: next }) });
       const data = await res.json();
-      setMessages([...next, { role: "assistant", content: data.answer ?? data.error ?? "Something went wrong." }]);
+      setMessages([...next, { role: "assistant", content: data.answer ?? data.error ?? "Something went wrong.", upgrade: !!data.upgrade }]);
+      if (data.credits !== undefined) setCredits(data.credits);
     } catch {
       setMessages([...next, { role: "assistant", content: "Network error. Please try again." }]);
     } finally {
@@ -64,7 +67,7 @@ export function AskBubble() {
             <MessageCircle className="size-4 text-sky-300" />
             <div className="flex-1">
               <div className="text-sm font-semibold">Ask AI</div>
-              <div className="text-[11px] text-muted-foreground">Answers from your live data; it won&apos;t invent stats</div>
+              <div className="text-[11px] text-muted-foreground">{credits ?? "Answers from your live data; it won't invent stats"}</div>
             </div>
             {messages.length ? (
               <button type="button" onClick={() => setMessages([])} className="text-xs text-muted-foreground hover:text-foreground">
@@ -99,6 +102,9 @@ export function AskBubble() {
                     }
                   >
                     {m.role === "assistant" ? bold(m.content) : m.content}
+                    {m.upgrade ? (
+                      <a href="/pricing" className="mt-2 block font-semibold text-sky-300 hover:underline">See plans →</a>
+                    ) : null}
                   </div>
                 </div>
               ))

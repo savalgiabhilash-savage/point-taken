@@ -1,0 +1,160 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { Loader2 } from "lucide-react";
+import { toast } from "@/components/toast";
+import { PRODUCTS, type Product } from "@/lib/pricing";
+
+// Settings → Plan & credits: plan, credits left, buy buttons (Lemon Squeezy checkout), manage subscription,
+// and the user's own Claude key for the Own-key pass. Also exports BuyButton, used on the Pricing page.
+
+type State = {
+  owner: boolean; plan: "free" | "pro" | "own_key"; pro: boolean; own_key: boolean; allowance: number; used: number;
+  monthly_left: number; topup: number; left: number; pro_until: string | null; pro_status: string | null;
+  own_key_until: string | null; portal_url: string | null; has_key: boolean; key_last4: string | null;
+};
+export type BillingInfo = { signedIn: boolean; canBuy: boolean; mode: "off" | "test" | "live"; state?: State | null };
+
+export function useBilling() {
+  const [info, setInfo] = React.useState<BillingInfo | null>(null);
+  const load = React.useCallback(() => {
+    fetch("/api/billing/state").then((r) => r.json()).then(setInfo).catch(() => setInfo(null));
+  }, []);
+  React.useEffect(load, [load]);
+  return { info, reload: load };
+}
+
+export function BuyButton({ product, info, label, className }: { product: Product; info: BillingInfo | null; label?: string; className?: string }) {
+  const [busy, setBusy] = React.useState(false);
+  if (!info) return null;
+  if (!info.signedIn) {
+    return <Link href="/login" className={className}>Log in to buy</Link>;
+  }
+  if (!info.canBuy) return <span className="text-xs text-muted-foreground">Coming soon</span>;
+  const buy = async () => {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/billing/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ product }) });
+      const j = await res.json();
+      if (j.url) window.location.href = j.url;
+      else toast(j.error ?? "Couldn't start checkout.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button type="button" onClick={buy} disabled={busy} className={className}>
+      {busy ? <Loader2 className="mx-auto size-4 animate-spin" /> : (label ?? `Buy ${PRODUCTS[product].name}`)}
+    </button>
+  );
+}
+
+const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—");
+const btn = "press rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold hover:border-brand/60 disabled:opacity-40";
+
+export function PlanCredits() {
+  const { info, reload } = useBilling();
+  const [key, setKey] = React.useState("");
+  const [saving, setSaving] = React.useState(false);
+  const st = info?.state;
+
+  if (!info) return null;
+  if (!st) {
+    return (
+      <section className="mt-6 rounded-2xl border border-border bg-card p-5">
+        <h2 className="font-display text-lg">Plan &amp; credits</h2>
+        <p className="mt-1 text-sm text-muted-foreground">• Plans aren&apos;t switched on yet (migration 0021).</p>
+      </section>
+    );
+  }
+
+  const saveKey = async () => {
+    setSaving(true);
+    try {
+      const res = await fetch("/api/billing/key", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key }) });
+      const j = await res.json();
+      toast(j.ok ? "Key saved" : (j.error ?? "Couldn't save the key."));
+      if (j.ok) { setKey(""); reload(); }
+    } finally {
+      setSaving(false);
+    }
+  };
+  const removeKey = async () => {
+    const j = await (await fetch("/api/billing/key", { method: "DELETE" })).json();
+    toast(j.ok ? "Key removed" : (j.error ?? "Couldn't remove the key."));
+    reload();
+  };
+
+  const planName = st.owner ? "Owner (no charge)" : st.pro ? "Pro" : st.own_key ? "Own key" : "Free";
+  return (
+    <section className="mt-6 rounded-2xl border border-border bg-card p-5">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 className="font-display text-lg">Plan &amp; credits</h2>
+        <Link href="/pricing" className="text-xs text-sky-300 hover:underline">See plans</Link>
+      </div>
+      <ul className="mt-1 space-y-0.5 text-sm text-muted-foreground">
+        <li>• Credits pay for what costs us money: Ask AI (1), screenshot import (2), Optimize my squad (1)</li>
+        <li>• Everything else is free</li>
+      </ul>
+
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <Tile label="Plan" value={planName} sub={st.pro ? `${st.pro_status === "cancelled" ? "ends" : "renews"} ${date(st.pro_until)}` : st.own_key ? `until ${date(st.own_key_until)}` : undefined} />
+        <Tile label="Credits left" value={st.owner ? "∞" : String(st.left)} sub={st.owner ? undefined : `${st.monthly_left} of ${st.allowance} this month + ${st.topup} top-up`} />
+        <Tile label="Resets" value="1st of the month" sub="top-ups never expire" />
+      </div>
+
+      {!st.owner ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {!st.pro ? <BuyButton product="pro" info={info} label={`Go Pro · ${PRODUCTS.pro.price}/mo`} className={btn} /> : null}
+          <BuyButton product="topup" info={info} label={`Top up ${PRODUCTS.topup.price}`} className={btn} />
+          {!st.own_key ? <BuyButton product="season" info={info} label={`Own-key pass ${PRODUCTS.season.price}`} className={btn} /> : null}
+          {st.portal_url ? (
+            <a href={st.portal_url} target="_blank" rel="noreferrer" className={btn}>Manage subscription ↗</a>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="mt-4 border-t border-border/60 pt-3">
+        <h3 className="text-sm font-semibold">Your own Claude API key</h3>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          • With the Own-key pass, Ask AI and screenshot imports run on your key (billed by Anthropic to you) and use no credits. Stored encrypted; never shown again.
+        </p>
+        {st.has_key ? (
+          <div className="mt-2 flex items-center gap-2 text-sm">
+            <span className="tabular-nums">sk-ant-…{st.key_last4}</span>
+            {!st.own_key ? <span className="text-xs text-amber-300">needs the Own-key pass to be used</span> : <span className="text-xs text-emerald-300">in use</span>}
+            <button type="button" onClick={removeKey} className="ml-auto text-xs text-muted-foreground hover:text-foreground">Remove</button>
+          </div>
+        ) : (
+          <form
+            className="mt-2 flex gap-2"
+            onSubmit={(e) => { e.preventDefault(); saveKey(); }}
+          >
+            <input
+              type="password"
+              autoComplete="off"
+              value={key}
+              onChange={(e) => setKey(e.target.value)}
+              placeholder="sk-ant-…"
+              className="h-10 flex-1 rounded-xl border border-border bg-background px-3 text-base outline-none sm:text-sm focus:border-brand/60"
+            />
+            <button type="submit" disabled={saving || !key.trim()} className={btn}>
+              {saving ? <Loader2 className="size-4 animate-spin" /> : "Save key"}
+            </button>
+          </form>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return (
+    <div className="rounded-xl border border-border bg-background/40 px-3 py-2.5">
+      <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="mt-0.5 text-lg font-semibold tabular-nums">{value}</div>
+      {sub ? <div className="text-xs text-muted-foreground">{sub}</div> : null}
+    </div>
+  );
+}

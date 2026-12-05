@@ -50,6 +50,8 @@ export const LEVERS = [
   "Biggest cost now is news sentiment, paid whatever the user count: a cheaper model (e.g. Claude Haiku 5.5, if it reads the news as well), the Batch API (half price) or fewer players a run would cut most of it",
   "First limit you'd hit: Supabase egress (~330 active users). Caching the shared reads (players, projections, fixtures) on Vercel for an hour would lift it several times over",
   "Per-user AI is small (~$0.06 a month at 10 questions); a daily question cap per user would bound it",
+  "Budget (INR 1-2k a month): payments are built, but live checkout waits for Vercel Pro ($20; the Hobby plan is non-commercial). Upgrade when ~6 Pro subscribers cover it, then set PAYMENTS_ENABLED=live",
+  "Per-user AI is paid for by credits (Free 20 a month is at most ~$0.12; Pro 200 is ~$1.24 of a ~$3.29 net), so free users' allowance is the only AI cost that grows with users",
   "Free plans pause nothing here: the cron keeps Supabase active, so the free project isn't paused for inactivity",
 ];
 
@@ -67,6 +69,7 @@ export const LINKS: { group: string; items: { label: string; href: string; note?
     items: [
       { label: "Supabase dashboard", href: "https://supabase.com/dashboard/projects", note: "tables, auth users, SQL editor, usage" },
       { label: "Anthropic console: usage & billing", href: "https://console.anthropic.com/usage" },
+      { label: "Lemon Squeezy dashboard", href: "https://app.lemonsqueezy.com/dashboard", note: "orders, subscriptions, payouts, webhooks" },
       { label: "FPL API (bootstrap)", href: "https://fantasy.premierleague.com/api/bootstrap-static/" },
     ],
   },

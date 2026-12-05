@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { isOwner } from "@/lib/current-user";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/shell";
+import { PRO_NET_USD } from "@/lib/pricing";
 import { AI_PER_USER_USD, FIXED, FIXED_USD, LEVERS, LIMITS, LINKS, PER_USER, REVIEWED, SCENARIOS, STACK, usersFor } from "@/lib/costs";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +15,7 @@ type Stats = {
   users: number; active_7d: number; active_30d: number; with_team: number; planners: number; push: number;
   ai_uses_month: number; ai_usd_month: number; ai_usd_all: number; db_bytes: number;
   last_projection: string | null; last_optimize: string | null; optimizer_runs: number;
+  pro_users?: number; own_key_users?: number; keys_saved?: number; // migration 0021
 };
 
 const fmtN = (n: number) => n.toLocaleString("en-GB");
@@ -56,6 +58,8 @@ export default async function ControlPage() {
             <Tile label="Optimizer" value={ago(st.last_optimize)} sub={`${fmtN(st.optimizer_runs)} saved plans`} />
             <Tile label="Planners" value={fmtN(st.planners)} sub="saved manual plans" />
             <Tile label="Push" value={fmtN(st.push)} sub="devices with notifications" />
+            <Tile label="Paying" value={st.pro_users == null ? "—" : `${fmtN(st.pro_users)} Pro`} sub={st.pro_users == null ? "needs migration 0021" : `${fmtN(st.own_key_users ?? 0)} Own-key passes · ${fmtN(st.keys_saved ?? 0)} keys saved`} />
+            <Tile label="Pro revenue" value={st.pro_users == null ? "—" : `~$${(st.pro_users * PRO_NET_USD).toFixed(0)}/mo`} sub={`after fees; Vercel Pro ($20) is covered at ${Math.ceil(20 / PRO_NET_USD)} Pro users`} />
           </div>
         ) : (
           <p className="text-sm text-amber-300">Live numbers need database migration 0020 (admin_stats). Run it in the Supabase SQL editor.</p>

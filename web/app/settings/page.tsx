@@ -10,6 +10,7 @@ import { PageHeader, ThemePicker } from "@/components/shell";
 import { AiUsage } from "@/components/ai-usage";
 import { Notifications } from "@/components/notifications";
 import { PlayStyleSection } from "@/components/play-style";
+import { PlanCredits } from "@/components/plan-credits";
 
 function Appearance() {
   return (
@@ -153,6 +154,7 @@ export default function SettingsPage() {
       {userId ? <PlayStyleSection userId={userId} /> : null}{/* has its own id="play-style" */}
       <div id="appearance" className="scroll-mt-24"><Appearance /></div>
       <div id="notifications" className="scroll-mt-24"><Notifications /></div>
+      <div id="plan" className="scroll-mt-24"><PlanCredits /></div>
       <div id="ai-usage" className="scroll-mt-24"><AiUsage userId={userId} /></div>
     </main>
   );
