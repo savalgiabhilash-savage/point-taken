@@ -2,7 +2,7 @@ import { PageHeader } from "@/components/shell";
 
 // Shared bits for the Terms, Privacy and Refund pages (required by the payment provider). Drafts: the owner reviews
 // them; they are not legal advice. CONTACT is the one support address shown on all three.
-export const CONTACT = "support@pointtakenfpl.com";
+export const CONTACT = "savalgiabhilash@gmail.com";
 export const UPDATED = "5 December 2026";
 
 export function LegalPage({ title, children }: { title: string; children: React.ReactNode }) {
