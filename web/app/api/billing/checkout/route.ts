@@ -1,12 +1,13 @@
 import { createServerSupabase } from "@/lib/supabase/server";
 import { isOwnerEmail } from "@/lib/owner";
-import { LS, paymentsMode } from "@/lib/payments";
+import { DODO, dodo, paymentsMode } from "@/lib/payments";
 import type { Product } from "@/lib/pricing";
 
 export const runtime = "nodejs";
 
-// POST /api/billing/checkout {product} → {url}: a Lemon Squeezy checkout for the signed-in user. The user id
-// rides along as custom data, so the webhook knows whose plan or credits to update.
+// POST /api/billing/checkout {product} → {url}: a Dodo Payments checkout session for the signed-in user. The
+// user id rides along as metadata, which Dodo copies onto the payment and subscription it creates, so the
+// webhook knows whose plan or credits to update.
 export async function POST(req: Request) {
   const sb = await createServerSupabase();
   const { data: auth } = await sb.auth.getUser();
@@ -24,38 +25,20 @@ export async function POST(req: Request) {
   } catch {
     return Response.json({ error: "Invalid request." }, { status: 400 });
   }
-  const variant = ["pro", "topup", "season"].includes(product) ? LS.variant(product) : "";
-  if (!variant || !LS.apiKey() || !LS.storeId()) {
-    return Response.json({ error: "Checkout isn't configured on the server." }, { status: 503 });
-  }
+  const productId = ["pro", "topup", "season"].includes(product) ? DODO.product(product) : "";
+  if (!productId || !DODO.apiKey()) return Response.json({ error: "Checkout isn't configured on the server." }, { status: 503 });
 
   const origin = new URL(req.url).origin;
-  const res = await fetch("https://api.lemonsqueezy.com/v1/checkouts", {
+  const r = await dodo<{ checkout_url?: string | null; message?: string }>("/checkouts", {
     method: "POST",
-    headers: {
-      Accept: "application/vnd.api+json",
-      "Content-Type": "application/vnd.api+json",
-      Authorization: `Bearer ${LS.apiKey()}`,
+    body: {
+      product_cart: [{ product_id: productId, quantity: 1 }],
+      customer: user.email ? { email: user.email } : undefined,
+      metadata: { user_id: user.id },
+      return_url: `${origin}/settings?paid=1#plan`,
     },
-    body: JSON.stringify({
-      data: {
-        type: "checkouts",
-        attributes: {
-          checkout_data: { email: user.email ?? undefined, custom: { user_id: user.id } },
-          product_options: { redirect_url: `${origin}/settings?paid=1#plan` },
-          test_mode: mode === "test",
-        },
-        relationships: {
-          store: { data: { type: "stores", id: LS.storeId() } },
-          variant: { data: { type: "variants", id: variant } },
-        },
-      },
-    }),
   });
-  const json = (await res.json().catch(() => null)) as { data?: { attributes?: { url?: string } }; errors?: { detail?: string }[] } | null;
-  const url = json?.data?.attributes?.url;
-  if (!res.ok || !url) {
-    return Response.json({ error: `Couldn't start checkout (${json?.errors?.[0]?.detail ?? res.status}).` }, { status: 502 });
-  }
+  const url = r.json?.checkout_url;
+  if (!r.ok || !url) return Response.json({ error: `Couldn't start checkout (${r.json?.message ?? r.status}).` }, { status: 502 });
   return Response.json({ url });
 }

@@ -1,82 +1,110 @@
 import crypto from "node:crypto";
 import { adminClient } from "@/lib/billing";
-import { LS, paymentsMode, productForVariant } from "@/lib/payments";
+import { DODO, dodo, productFor } from "@/lib/payments";
 import { TOPUP_CREDITS, seasonEnd } from "@/lib/pricing";
 
 export const runtime = "nodejs";
 
-// Lemon Squeezy webhook (set it up in Lemon Squeezy → Settings → Webhooks, URL https://<site>/api/billing/webhook,
-// events: order_created, order_refunded, subscription_created, subscription_updated, subscription_cancelled,
-// subscription_resumed, subscription_expired, subscription_paused, subscription_unpaused).
-// Verifies the X-Signature HMAC over the raw body, de-duplicates retries (ls_events), then updates `billing`
-// with the service role: Pro until the subscription's end/renewal date, Own-key pass until 31 July, top-ups +300.
+// Dodo Payments webhook (Dodo dashboard → Developer → Webhooks, URL https://<site>/api/billing/webhook; events:
+// payment.succeeded, refund.succeeded and the subscription.* events). Standard Webhooks signing: HMAC-SHA256 over
+// "<webhook-id>.<webhook-timestamp>.<raw body>" with the base64 secret after "whsec_", sent as "v1,<base64>"
+// entries in webhook-signature. Retries are de-duplicated by webhook-id (pay_events). Then `billing` is updated
+// with the service role: Pro until the next billing date, Own-key pass until 31 July, top-ups +300, refunds undo.
 
-type Payload = {
-  meta?: { event_name?: string; test_mode?: boolean; custom_data?: { user_id?: string | number } };
-  data?: { id?: string; type?: string; attributes?: Record<string, unknown> };
+type Data = {
+  payload_type?: string;
+  metadata?: Record<string, unknown>;
+  customer?: { customer_id?: string };
+  // subscription
+  subscription_id?: string | null;
+  status?: string;
+  product_id?: string;
+  next_billing_date?: string | null;
+  // payment
+  payment_id?: string;
+  product_cart?: { product_id: string }[] | null;
 };
+
+function verified(req: Request, raw: string): boolean {
+  const secret = DODO.webhookSecret();
+  const id = req.headers.get("webhook-id") ?? "";
+  const ts = req.headers.get("webhook-timestamp") ?? "";
+  const sigs = (req.headers.get("webhook-signature") ?? "").split(" ");
+  if (!secret || !id || !ts) return false;
+  if (Math.abs(Date.now() / 1000 - Number(ts)) > 300) return false; // replay window: 5 minutes
+  const key = Buffer.from(secret.replace(/^whsec_/, ""), "base64");
+  const expected = Buffer.from(crypto.createHmac("sha256", key).update(`${id}.${ts}.${raw}`).digest("base64"));
+  return sigs.some((s) => {
+    const got = Buffer.from(s.split(",")[1] ?? "");
+    return got.length === expected.length && crypto.timingSafeEqual(got, expected);
+  });
+}
 
 export async function POST(req: Request) {
   const raw = await req.text();
-  const secret = LS.webhookSecret();
-  if (!secret) return new Response("not configured", { status: 503 });
-  const sig = Buffer.from(req.headers.get("x-signature") ?? "", "utf8");
-  const digest = Buffer.from(crypto.createHmac("sha256", secret).update(raw).digest("hex"), "utf8");
-  if (sig.length !== digest.length || !crypto.timingSafeEqual(sig, digest)) return new Response("bad signature", { status: 401 });
+  if (!DODO.webhookSecret()) return new Response("not configured", { status: 503 });
+  if (!verified(req, raw)) return new Response("bad signature", { status: 401 });
 
-  const body = JSON.parse(raw) as Payload;
-  const event = body.meta?.event_name ?? "";
-  const a = body.data?.attributes ?? {};
-  // Live mode ignores test purchases, so a test checkout can never grant a real plan.
-  if (paymentsMode() === "live" && (body.meta?.test_mode || a.test_mode)) return new Response("ignored (test)", { status: 200 });
-
+  const body = JSON.parse(raw) as { type?: string; data?: Data };
+  const type = body.type ?? "";
+  const d = body.data ?? {};
   const db = adminClient();
-  const eventId = `${event}:${body.data?.id}:${String(a.updated_at ?? "")}`;
-  const { error: dup } = await db.from("ls_events").insert({ id: eventId, event });
-  if (dup) return new Response("duplicate", { status: 200 }); // already handled (primary-key conflict)
 
-  let userId = body.meta?.custom_data?.user_id ? String(body.meta.custom_data.user_id) : null;
-  if (!userId && body.data?.type === "subscriptions") {
-    const { data } = await db.from("billing").select("user_id").eq("ls_subscription_id", String(body.data.id)).maybeSingle();
+  const eventId = req.headers.get("webhook-id")!;
+  const { error: dup } = await db.from("pay_events").insert({ id: eventId, event: type });
+  if (dup) return new Response("duplicate", { status: 200 }); // already handled (primary-key conflict)
+  const fail = async (msg: string) => {
+    await db.from("pay_events").delete().eq("id", eventId); // let Dodo's retry try again
+    return new Response(msg, { status: 500 });
+  };
+
+  let userId = d.metadata?.user_id ? String(d.metadata.user_id) : null;
+  if (!userId && d.subscription_id) {
+    const { data } = await db.from("billing").select("user_id").eq("pay_subscription_id", d.subscription_id).maybeSingle();
     userId = data?.user_id ?? null;
   }
-  if (!userId) return new Response("no user", { status: 200 });
 
-  const { data: cur } = await db.from("billing").select("topup_credits").eq("user_id", userId).maybeSingle();
-  const row: Record<string, unknown> = { user_id: userId, updated_at: new Date().toISOString() };
+  const row: Record<string, unknown> = { updated_at: new Date().toISOString() };
 
-  if (body.data?.type === "subscriptions") {
-    if (productForVariant(a.variant_id) !== "pro") return new Response("other subscription", { status: 200 });
-    const status = String(a.status ?? "");
-    const until = (a.ends_at as string | null) ?? (a.renews_at as string | null);
-    // Active, cancelled (runs to the end of the paid period) and past_due (grace while the card is retried)
-    // keep Pro until that date; expired/paused end it now.
-    row.pro_until = status === "expired" || status === "paused" || !until ? new Date().toISOString() : until;
-    row.pro_status = status;
-    row.ls_subscription_id = String(body.data.id);
-    row.ls_customer_id = String(a.customer_id ?? "");
-    row.portal_url = ((a.urls as { customer_portal?: string } | undefined)?.customer_portal) ?? null;
-  } else if (body.data?.type === "orders" && (event === "order_created" || event === "order_refunded")) {
-    const product = productForVariant((a.first_order_item as { variant_id?: number } | undefined)?.variant_id);
-    const refunded = event === "order_refunded";
-    if (!refunded && a.status !== "paid") return new Response("unpaid", { status: 200 });
+  if (type.startsWith("subscription.")) {
+    if (productFor(d.product_id) !== "pro" || !userId) return new Response("ignored", { status: 200 });
+    // Active / renewed / past_due (card being retried) keep Pro to the next billing date; on_hold, paused,
+    // cancelled, failed and expired end it now. (A cancel "at next billing date" stays active until then.)
+    const keep = ["active", "past_due"].includes(d.status ?? "");
+    row.pro_until = keep && d.next_billing_date ? d.next_billing_date : new Date().toISOString();
+    row.pro_status = d.status ?? null;
+    row.pay_subscription_id = d.subscription_id ?? null;
+    row.pay_customer_id = d.customer?.customer_id ?? null;
+  } else if (type === "payment.succeeded" || type === "refund.succeeded") {
+    // One-time products only (subscription payments are handled by the subscription events). A refund carries
+    // no product, so look the payment up.
+    let cart = d.product_cart;
+    let subId = d.subscription_id;
+    if (type === "refund.succeeded" && d.payment_id) {
+      const p = await dodo<{ product_cart?: { product_id: string }[] | null; subscription_id?: string | null; metadata?: Record<string, unknown> }>(`/payments/${d.payment_id}`);
+      cart = p.json?.product_cart;
+      subId = p.json?.subscription_id;
+      if (!userId && p.json?.metadata?.user_id) userId = String(p.json.metadata.user_id);
+      if (!p.ok) return fail("payment lookup failed");
+    }
+    if (subId || !userId) return new Response("ignored", { status: 200 });
+    const product = productFor(cart?.[0]?.product_id);
+    const refunded = type === "refund.succeeded";
     if (product === "topup") {
+      const { data: cur } = await db.from("billing").select("topup_credits").eq("user_id", userId).maybeSingle();
       const have = cur?.topup_credits ?? 0;
       row.topup_credits = refunded ? Math.max(0, have - TOPUP_CREDITS) : have + TOPUP_CREDITS;
     } else if (product === "season") {
       row.own_key_until = refunded ? new Date().toISOString() : seasonEnd().toISOString();
     } else {
-      return new Response("ignored", { status: 200 }); // the Pro subscription's own order: handled by subscription events
+      return new Response("ignored", { status: 200 });
     }
-    row.ls_customer_id = String(a.customer_id ?? "");
+    row.pay_customer_id = d.customer?.customer_id ?? undefined;
   } else {
     return new Response("ignored", { status: 200 });
   }
 
-  const { error } = await db.from("billing").upsert(row, { onConflict: "user_id" });
-  if (error) {
-    await db.from("ls_events").delete().eq("id", eventId); // let Lemon Squeezy's retry try again
-    return new Response(`db error: ${error.message}`, { status: 500 });
-  }
+  const { error } = await db.from("billing").upsert({ user_id: userId, ...row }, { onConflict: "user_id" });
+  if (error) return fail(`db error: ${error.message}`);
   return new Response("ok", { status: 200 });
 }

@@ -20,7 +20,7 @@ export default function TermsPage() {
       <ul>
         <li>Free accounts get a monthly credit allowance. Pro is a monthly subscription that renews until you cancel; cancelling keeps Pro until the end of the paid month.</li>
         <li>Top-up credits never expire while the service runs. The Own-key pass lasts until 31 July of the season it was bought in; with it, AI features use your own Anthropic API key and Anthropic bills you for that use.</li>
-        <li>Payments are processed by Lemon Squeezy, our merchant of record, which also handles sales tax and invoices.</li>
+        <li>Payments are processed by Dodo Payments, our merchant of record, which also handles sales tax and invoices.</li>
         <li>We may change prices with notice; changes don&apos;t affect a period you have already paid for.</li>
       </ul>
       <h2>Availability</h2>

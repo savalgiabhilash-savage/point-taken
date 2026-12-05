@@ -1,24 +1,23 @@
--- 0021_billing.sql: plans and credits (Lemon Squeezy), and users' own Claude API keys. Run in the Supabase SQL editor.
+-- 0021_billing.sql: plans and credits (Dodo Payments), and users' own Claude API keys. Run in the Supabase SQL editor.
 -- Re-runnable.
 --
 -- Credits pay for what costs us money: 1 Ask AI question = 1 credit, a screenshot import = 2, an
 -- "Optimize my squad" run = 1. Every account gets a monthly allowance (Free 20, Pro 200, reset on the 1st, UTC);
 -- top-up credits are spent after the allowance and never expire. The owner is never charged.
 -- Plans: Pro (monthly subscription) until pro_until; Own key (season pass) until own_key_until, which uses the
--- user's own Claude key for AI and needs no credits. Only the Lemon Squeezy webhook (service role) writes plans
+-- user's own Claude key for AI and needs no credits. Only the Dodo Payments webhook (service role) writes plans
 -- and top-ups; users can read their own row and spend their own credits, nothing else.
 
 create table if not exists billing (
     user_id             uuid primary key references auth.users(id) on delete cascade,
     pro_until           timestamptz,          -- Pro is active while this is in the future
-    pro_status          text,                 -- Lemon Squeezy subscription status (active, cancelled, past_due, expired...)
+    pro_status          text,                 -- Dodo subscription status (active, on_hold, cancelled, expired...)
     own_key_until       timestamptz,          -- Own-key season pass end
     topup_credits       integer not null default 0,
     period              text,                 -- 'YYYY-MM' the `used` count belongs to
     used                integer not null default 0,
-    ls_customer_id      text,
-    ls_subscription_id  text,
-    portal_url          text,                 -- Lemon Squeezy customer portal (manage / cancel)
+    pay_customer_id     text,                 -- Dodo customer id (opens the customer portal: manage / cancel)
+    pay_subscription_id text,
     updated_at          timestamptz not null default now()
 );
 alter table billing enable row level security;
@@ -35,13 +34,13 @@ create table if not exists user_keys (
 );
 alter table user_keys enable row level security;
 
--- Webhook de-duplication (Lemon Squeezy retries).
-create table if not exists ls_events (
+-- Webhook de-duplication (Dodo retries; keyed by the webhook-id header).
+create table if not exists pay_events (
     id          text primary key,
     event       text not null,
     created_at  timestamptz not null default now()
 );
-alter table ls_events enable row level security;
+alter table pay_events enable row level security;
 
 -- AI calls paid by the user's own key don't count toward our spend.
 alter table ai_usage add column if not exists own_key boolean not null default false;
@@ -76,7 +75,7 @@ begin
     'topup', coalesce(b.topup_credits, 0),
     'left', greatest(allowance - used_now, 0) + coalesce(b.topup_credits, 0),
     'pro_until', b.pro_until, 'pro_status', b.pro_status, 'own_key_until', b.own_key_until,
-    'portal_url', b.portal_url,
+    'can_manage', b.pay_subscription_id is not null and b.pay_customer_id is not null,
     'has_key', exists (select 1 from user_keys k where k.user_id = uid),
     'key_last4', (select k.last4 from user_keys k where k.user_id = uid)
   );

@@ -1,6 +1,6 @@
 // Plans, prices and what a credit buys. Shared by the Pricing page, Settings and the server routes; the
 // credit amounts must match supabase/migrations/0021_billing.sql (allowances 20 / 200, top-up 300).
-// Prices are in US dollars (the Lemon Squeezy store's currency; buyers see their local currency at checkout).
+// Prices are in US dollars (set on each Dodo Payments product; Indian buyers can pay by UPI or card).
 
 export const CREDIT_COST = { assistant: 1, team_upload: 2, optimize: 1 } as const;
 
@@ -16,8 +16,9 @@ export const PRODUCTS: Record<Product, { name: string; price: string; per: strin
   season: { name: "Own key", price: "$9.99", per: "a season", desc: "Use your own Claude API key: no credits needed, until 31 July" },
 };
 
-// What we keep from one Pro month after Lemon Squeezy's fee (5% + $0.50), before AI costs.
-export const PRO_NET_USD = 3.99 * 0.95 - 0.5;
+// What we keep from one Pro month after Dodo's fee (4% + $0.40, +1.5% international card, +0.5% subscription;
+// worst case 6% + $0.40), before AI costs.
+export const PRO_NET_USD = 3.99 * 0.94 - 0.4;
 
 export const CREDIT_USES = [
   { what: "Ask AI question", credits: CREDIT_COST.assistant },

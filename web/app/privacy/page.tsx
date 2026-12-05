@@ -14,7 +14,7 @@ export default function PrivacyPage() {
       </ul>
       <h2>Who processes it</h2>
       <ul>
-        <li>Supabase (database and sign-in), Vercel (hosting), Anthropic (AI answers and screenshot reading: your question or image and the relevant data are sent to Claude), Lemon Squeezy (payments: we never see your card details), Google (sign-in, if used).</li>
+        <li>Supabase (database and sign-in), Vercel (hosting), Anthropic (AI answers and screenshot reading: your question or image and the relevant data are sent to Claude), Dodo Payments (payments: we never see your card details), Google (sign-in, if used).</li>
       </ul>
       <h2>What we don&apos;t do</h2>
       <ul>

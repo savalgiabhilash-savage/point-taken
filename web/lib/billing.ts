@@ -9,7 +9,7 @@ const clean = (v: string | undefined) => [...(v ?? "")].filter((c) => c.charCode
 export type CreditsState = {
   owner: boolean; plan: "free" | "pro" | "own_key"; pro: boolean; own_key: boolean;
   allowance: number; used: number; monthly_left: number; topup: number; left: number;
-  pro_until: string | null; pro_status: string | null; own_key_until: string | null; portal_url: string | null;
+  pro_until: string | null; pro_status: string | null; own_key_until: string | null; can_manage: boolean;
   has_key: boolean; key_last4: string | null; ok?: boolean;
 };
 

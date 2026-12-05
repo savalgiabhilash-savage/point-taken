@@ -6,13 +6,13 @@ import { Loader2 } from "lucide-react";
 import { toast } from "@/components/toast";
 import { PRODUCTS, type Product } from "@/lib/pricing";
 
-// Settings → Plan & credits: plan, credits left, buy buttons (Lemon Squeezy checkout), manage subscription,
+// Settings → Plan & credits: plan, credits left, buy buttons (Dodo Payments checkout), manage subscription,
 // and the user's own Claude key for the Own-key pass. Also exports BuyButton, used on the Pricing page.
 
 type State = {
   owner: boolean; plan: "free" | "pro" | "own_key"; pro: boolean; own_key: boolean; allowance: number; used: number;
   monthly_left: number; topup: number; left: number; pro_until: string | null; pro_status: string | null;
-  own_key_until: string | null; portal_url: string | null; has_key: boolean; key_last4: string | null;
+  own_key_until: string | null; can_manage: boolean; has_key: boolean; key_last4: string | null;
 };
 export type BillingInfo = { signedIn: boolean; canBuy: boolean; mode: "off" | "test" | "live"; state?: State | null };
 
@@ -86,6 +86,12 @@ export function PlanCredits() {
     reload();
   };
 
+  const openPortal = async () => {
+    const j = await (await fetch("/api/billing/portal", { method: "POST" })).json();
+    if (j.url) window.open(j.url, "_blank", "noopener");
+    else toast(j.error ?? "Couldn't open the subscription portal.");
+  };
+
   const planName = st.owner ? "Owner (no charge)" : st.pro ? "Pro" : st.own_key ? "Own key" : "Free";
   return (
     <section className="mt-6 rounded-2xl border border-border bg-card p-5">
@@ -109,8 +115,8 @@ export function PlanCredits() {
           {!st.pro ? <BuyButton product="pro" info={info} label={`Go Pro · ${PRODUCTS.pro.price}/mo`} className={btn} /> : null}
           <BuyButton product="topup" info={info} label={`Top up ${PRODUCTS.topup.price}`} className={btn} />
           {!st.own_key ? <BuyButton product="season" info={info} label={`Own-key pass ${PRODUCTS.season.price}`} className={btn} /> : null}
-          {st.portal_url ? (
-            <a href={st.portal_url} target="_blank" rel="noreferrer" className={btn}>Manage subscription ↗</a>
+          {st.can_manage ? (
+            <button type="button" onClick={openPortal} className={btn}>Manage subscription ↗</button>
           ) : null}
         </div>
       ) : null}
