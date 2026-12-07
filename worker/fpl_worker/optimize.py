@@ -43,6 +43,9 @@ BENCH_WEIGHT_GK = 0.1   # bench GK: only plays if your starting GK misses. 0 / 0
 HIT_COST = 4
 FT_CAP = 5              # 2026/27: free transfers accumulate up to 5
 DECAY = 0.9            # discount future GWs in the objective (uncertainty grows with distance)
+# Hit guard: a -4 this GW must pay for itself within this many GWs (the hit plan's projected XI points over
+# those GWs, minus its hits, must beat the best plan without a hit now). None = off: the whole horizon decides.
+HIT_PAYBACK_GWS: int | None = None
 # Candidates beyond your current squad (bounds the MILP), per position: the best by projected points over
 # the plan horizon, plus the best points-per-£ (cheap enablers that free budget for premiums).
 POOL_TOP = {"GK": 8, "DEF": 25, "MID": 25, "FWD": 15}
@@ -300,7 +303,8 @@ def _solve(universe: list[dict], budget: int, current_count: int, free_transfers
 
 # --- multi-week transfer-path MILP --------------------------------------------
 
-def _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, ft_unlimited=False, time_limit=120.0):
+def _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, ft_unlimited=False, time_limit=120.0,
+                no_hit_now=False):
     """Joint MILP across the whole horizon: choose the squad, XI, captain, and transfers for
     EVERY gameweek at once, so the solver decides *when* to transfer, *when* to roll a free
     transfer, and *when* a −4 hit pays off. Free transfers roll over (cap FT_CAP); each GW's
@@ -358,6 +362,8 @@ def _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, ft_unlimited=
         if g == 0:
             h.addConstr(free[0] == ft0)            # your actual FT (or unlimited, preseason); fixed, so the
                                                    # 1% solver gap can't leave a pointless hit in the plan
+            if no_hit_now:
+                h.addConstr(pen[0] <= 0)           # hit guard's alternative: this GW's moves within the free ones
         elif ft_unlimited and g == 1:
             # Preseason is unlimited only before GW1; the in-season FT clock then starts at 1.
             h.addConstr(free[1] <= 1)
@@ -435,8 +441,17 @@ def _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, ft_unlimited=
     planned_pts = round(sum(xi_by_gw) + sum(cap_by_gw) - HIT_COST * hits_total, 1)
     plan_squads = [squad_at(g) for g in range(H)]  # the 15 owned each GW along the planned path
     hits_by_gw = [step["hits"] for step in path]
-    return {"gw0_squad": plan_squads[0], "path": path, "hits_total": hits_total,
-            "planned_pts": planned_pts, "plan_squads": plan_squads, "hits_by_gw": hits_by_gw}
+    res = {"gw0_squad": plan_squads[0], "path": path, "hits_total": hits_total,
+           "planned_pts": planned_pts, "plan_squads": plan_squads, "hits_by_gw": hits_by_gw}
+    if HIT_PAYBACK_GWS and not no_hit_now and not ft_unlimited and path[0]["hits"] > 0:
+        # Hit guard: re-plan with no hit this GW and keep the hit only if, over the next HIT_PAYBACK_GWS GWs,
+        # its projected XI (incl. captain) minus FPL's real -4 per hit beats that no-hit plan.
+        alt = _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, ft_unlimited, time_limit, no_hit_now=True)
+        k = min(HIT_PAYBACK_GWS, H)
+        val = lambda r: sum(st["xi"] - 4 * st["hits"] for st in r["path"][:k])  # noqa: E731
+        if val(alt) >= val(res):
+            return alt
+    return res
 
 
 # --- chip timing --------------------------------------------------------------

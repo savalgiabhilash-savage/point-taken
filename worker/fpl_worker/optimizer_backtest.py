@@ -34,7 +34,7 @@ import pandas as pd
 
 from . import backtest, optimize, risk
 
-CUBE = Path(".cache") / "optcube"
+CUBE = Path(".cache") / "optcube"  # --cube-tag X uses optcube_X (projections built with test settings)
 H_MAX = 19  # look-ahead projections per deadline (19 covers the rest of a half, for CHIP_SCAN)
 TOP_SHRINK: tuple[float, float] | None = None  # (t, k): above t keep k of the excess (--top-shrink)
 GRID = {"DECAY": [0.8, 0.9, 1.0], "BENCH_WEIGHT": [0.05, 0.1, 0.2], "HIT_COST": [4, 6]}
@@ -238,10 +238,20 @@ def main() -> None:
     parser.add_argument("--top-shrink", nargs=2, type=float, metavar=("T", "K"), help="test a top-end shrink")
     parser.add_argument("--risk", choices=risk.PROFILES, default="balanced",
                         help="plan with a risk profile (risk.py): its values and hit cost")
+    parser.add_argument("--hit-payback", type=int, help="hit guard: a hit must pay back within N GWs (optimize.HIT_PAYBACK_GWS)")
+    parser.add_argument("--cube-tag", help="build/read projections under .cache/optcube_<tag>")
+    parser.add_argument("--crowd-gws", choices=["all", "next"], help="model.CROWD_GWS for the projections built")
     parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args()
-    global TOP_SHRINK
+    global TOP_SHRINK, CUBE
+    if args.cube_tag:
+        CUBE = Path(".cache") / f"optcube_{args.cube_tag}"
+    if args.crowd_gws:
+        from . import model
+        model.CROWD_GWS = args.crowd_gws
     TOP_SHRINK = tuple(args.top_shrink) if args.top_shrink else None
+    if args.hit_payback:
+        optimize.HIT_PAYBACK_GWS = args.hit_payback
     for s in args.seasons:
         projection_cube(s)
     grid = GRID if args.grid else BENCH_GRID if args.bench_grid else None
@@ -257,6 +267,7 @@ def main() -> None:
             res = [simulate(s, args.horizon, args.verbose, args.chips, args.risk) for s in args.seasons]
             label = " ".join(f"{k}={v}" for k, v in combo.items()) or "current settings"
             label += f" risk={args.risk}" if args.risk != "balanced" else ""
+            label += f" hit-payback={optimize.HIT_PAYBACK_GWS}" if optimize.HIT_PAYBACK_GWS else ""
             if args.chips:
                 label += f" chip bars x{scale}"
             print(f"{label} H={args.horizon}: " + " | ".join(

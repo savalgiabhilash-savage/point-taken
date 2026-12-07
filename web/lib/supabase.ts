@@ -23,7 +23,7 @@ export function createSupabaseServerClient() {
 }
 
 /** The projections model the worker writes (worker/fpl_worker/model.py MODEL_VERSION). */
-export const MODEL_VERSION = "rules-v8";
+export const MODEL_VERSION = "rules-v9";
 
 export type Position = "GK" | "DEF" | "MID" | "FWD";
 

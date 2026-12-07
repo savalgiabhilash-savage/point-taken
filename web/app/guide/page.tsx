@@ -78,6 +78,7 @@ export default function GuidePage() {
             <B>Four tabs (bottom bar on a phone, left side on a computer); each has pill buttons for its pages</B>
             <B><b>My Team</b> → <b>Live &amp; squad</b>: your squad on a pitch, live points and league ranks during a gameweek; upload a screenshot to plan with unsynced transfers</B>
             <B><b>My Team</b> → <b>Transfers</b> → <b>Optimizer plan</b>: a multi-week transfer plan (when to move, roll or take a −4), chip timing, and your 15-man squad for every week of the plan with fixtures</B>
+            <B>Every transfer, hit, captain, vice, chip and roll in the Optimizer plan shows <b>Why</b> (points gained, when it pays back, next fixtures) and <b>Risk</b> (High / Med / Low with a %: flags, rotation, blank chance, slow payback)</B>
             <B><b>My Team</b> → <b>Transfers</b> → <b>Planner</b>: plan your own transfers week by week: tap a player to sell, pick a replacement you can afford, set a chip, then <b>Next week</b> for another free transfer; shows free transfers left, hits, bank and projected points, and saves to your account</B>
             <B><b>My Team</b> → <b>Chips</b>: for each chip, the best week and the exact moves if you play it in any week</B>
             <B><b>Scout</b> → <b>Players</b>: every player ranked by projected points; click a row for the breakdown</B>

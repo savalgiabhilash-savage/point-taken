@@ -101,8 +101,10 @@ def predict_gw(df: pd.DataFrame, g: int, season: str, team_list: list[dict], pro
                for e, p in now.groupby("element")["pos"].first().items()]
         dc90 = model.defcon_rates(els)
 
-    # Crowd inputs, relative to the most-owned player that round (live: bootstrap selected / transfers).
-    top = float(now["selected"].max()) if "selected" in now and now["selected"].notna().any() else 0.0
+    # Crowd inputs, relative to the most-owned player that round (live: bootstrap selected / transfers). Taken
+    # from the deadline round `asof`, as live: projecting ahead must not see later rounds' transfers.
+    crowd_rows = deadline_rows.groupby("element")[["selected", "transfers_balance"]].first()         if {"selected", "transfers_balance"} <= set(deadline_rows.columns) else None
+    top = float(deadline_rows["selected"].max()) if crowd_rows is not None and deadline_rows["selected"].notna().any() else 0.0
     out = []
     for r in now.itertuples(index=False):
         e = int(r.element)
@@ -126,9 +128,9 @@ def predict_gw(df: pd.DataFrame, g: int, season: str, team_list: list[dict], pro
                                      team_model.average_goals_for(strengths, r.team),
                                      team_model.average_goals_against(strengths, r.team), bool(r.was_home),
                                      rotation=rot)
-        if model.CROWD:
-            own = float(getattr(r, "selected", 0) or 0) / top if top else 0.0
-            net = float(getattr(r, "transfers_balance", 0) or 0) / top if top else 0.0
+        if model.CROWD and (model.CROWD_GWS == "all" or g == asof) and crowd_rows is not None and e in crowd_rows.index:
+            own = float(crowd_rows.at[e, "selected"] or 0) / top if top else 0.0
+            net = float(crowd_rows.at[e, "transfers_balance"] or 0) / top if top else 0.0
             comp["x_pts"] = max(0.0, comp["x_pts"] + model.crowd_term(r.pos, own, net))
         out.append({"element": e, "round": g, "pos": r.pos, "pred": comp["x_pts"], "p_start": comp["p_start"],
                     "actual": r.total_points, "minutes": r.minutes, "starts": r.starts, "xP": r.xP,

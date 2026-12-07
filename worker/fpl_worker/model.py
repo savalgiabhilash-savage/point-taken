@@ -24,9 +24,9 @@ import numpy as np
 from . import context_model, db, form_model, fpl_history, outcomes, price_model, schedules, team_model
 from .fpl_client import FplClient
 
-# rules-v8: price-based priors for players with no FPL history (form_model.NEWCOMER_PRIOR). rules-v7: crowd signal (CROWD: ownership + net transfers). rules-v6: congestion, live-learned set pieces/return/line-ups/manager change, price signal. rules-v5: role share, bonus rate, game state, FPL-dataset priors (form_model.py). rules-v4: news lowers availability (news_adjustment). rules-v3: team goals model + odds (team_model.py). rules-v2: recency-weighted minutes (minutes_profile). Bump on any change to how xPts is computed,
+# rules-v9: crowd signal on the next GW only (CROWD_GWS). rules-v8: price-based priors for players with no FPL history (form_model.NEWCOMER_PRIOR). rules-v7: crowd signal (CROWD: ownership + net transfers). rules-v6: congestion, live-learned set pieces/return/line-ups/manager change, price signal. rules-v5: role share, bonus rate, game state, FPL-dataset priors (form_model.py). rules-v4: news lowers availability (news_adjustment). rules-v3: team goals model + odds (team_model.py). rules-v2: recency-weighted minutes (minutes_profile). Bump on any change to how xPts is computed,
 # together with MODEL_VERSION in web/lib/supabase.ts and mobile/src/lib/supabase.ts.
-MODEL_VERSION = "rules-v8"
+MODEL_VERSION = "rules-v9"
 
 GOAL_PTS = {"GK": 10, "DEF": 6, "MID": 5, "FWD": 4}  # FPL game_config scoring (GK goal = 10 since 2025/26)
 CS_PTS = {"GK": 4, "DEF": 4, "MID": 1, "FWD": 0}
@@ -47,6 +47,12 @@ DEFCON_K = 3.0
 # pre-deadline transfers (they track the previous round's points and the change in ownership into the round).
 CROWD: dict[str, tuple[float, float, float]] | None = {
     "GK": (0.929, 28.893, -0.076), "DEF": (0.14, 20.257, 0.002), "MID": (0.749, 14.518, 0.038), "FWD": (0.022, 13.176, 0.052)}
+
+
+# Which GWs get the crowd term: only the "next" GW (the round it was fitted on), or "all" GWs of the plan
+# (one week's transfers held for the whole horizon, as before 2026-12-07). Season replay on look-ahead-free
+# projections, 8-GW plan with chips: next 7,218 vs all 7,128 pts, hits 40 vs 92 (blueprint s17).
+CROWD_GWS = "next"
 
 
 def crowd_term(pos: str, own: float, net: float) -> float:
@@ -754,7 +760,8 @@ def run(sb, horizon: int = 5, dry_run: bool = False) -> None:
                                        base_against[p["team_id"]], is_home, form_mult=fm,
                                        rotation=rot, extras=fx_extras)
                 # Crowd signal: shown as its own line ("Crowd signal"), never pushing x_pts below 0.
-                comp["x_crowd_pts"] = max(avail * crowd_term(p["position"], own, net), -comp["x_pts"])
+                crowd = crowd_term(p["position"], own, net) if CROWD_GWS == "all" or gw == next_gw else 0.0
+                comp["x_crowd_pts"] = max(avail * crowd, -comp["x_pts"])
                 comp["x_pts"] += comp["x_crowd_pts"]
                 samples += outcomes.sample_fixture(comp, p["position"], lam_against, prof["yellow90"], rng,
                                                    GOAL_PTS[p["position"]], CS_PTS[p["position"]], SAVES_PER_XGA)
@@ -822,7 +829,7 @@ def run(sb, horizon: int = 5, dry_run: bool = False) -> None:
         r["_lvl"] = m2
     # Floor / median / ceiling and haul / blank chances, on the same calibrated scale as x_pts.
     for r in rows:
-        r["components"]["range"] = outcomes.summarise(r.pop("_samples") * calib.get(r["_pos"], 1.0) * r.pop("_lvl"))
+        r["components"]["range"] = outcomes.summarise(r.pop("_samples"), calib.get(r["_pos"], 1.0) * r.pop("_lvl"))
 
     if dry_run:
         _print_top(rows, next_gw)

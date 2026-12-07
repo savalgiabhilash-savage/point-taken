@@ -69,8 +69,10 @@ def sample_fixture(comp: dict, pos: str, lam_against: float, yellow90: float, rn
     return pts
 
 
-def summarise(samples: np.ndarray) -> dict:
-    """Floor / median / ceiling and the haul and blank chances, for storing on a projection."""
-    p10, p50, p90 = np.percentile(samples, [10, 50, 90])
+def summarise(samples: np.ndarray, scale: float = 1.0) -> dict:
+    """Floor / median / ceiling (on the calibrated scale: samples x `scale`) and the haul and blank chances,
+    counted on the whole-point draws themselves. (Scaling first made a 2-pt draw 2.1+ and no longer a blank,
+    so blank chances read far too low before 2026-12-07.)"""
+    p10, p50, p90 = np.percentile(samples * scale, [10, 50, 90])
     return {"p10": round(float(p10), 1), "p50": round(float(p50), 1), "p90": round(float(p90), 1),
             "p_haul": round(float((samples >= HAUL).mean()), 3), "p_blank": round(float((samples <= BLANK).mean()), 3)}

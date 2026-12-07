@@ -12,6 +12,8 @@ import { RISK, asRisk } from "@/lib/play-style";
 import { PlanWeeks } from "@/components/planner";
 import { loadPlanData } from "@/lib/planner-data";
 import { current, type Chip as PlanChip, type Plan } from "@/lib/planner";
+import { DecisionLines } from "@/components/decision-lines";
+import { captainLines, chipLines, hitLines, loadMoveInfo, rollLines, transferLines } from "@/lib/move-risk";
 
 export const dynamic = "force-dynamic";
 
@@ -311,7 +313,16 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
 
   const thisWeek = path?.[0] ?? null;
   const pitchGw = thisWeek?.gw ?? run.gw;
-  const [opponentsByGw, planData] = await Promise.all([opponentLabels(supabase, [pitchGw]), loadPlanData(supabase, userId, transfers?.sell ?? {})]);
+  const planGws = (path ?? []).map((s) => s.gw);
+  const moveIds = [...new Set([...squad.map((p) => p.fpl_id), ...(path ?? []).flatMap((s) => [...s.in, ...s.out].map((m) => m.fpl_id))])];
+  const [opponentsByGw, planData, info] = await Promise.all([
+    opponentLabels(supabase, [pitchGw]),
+    loadPlanData(supabase, userId, transfers?.sell ?? {}),
+    loadMoveInfo(supabase, moveIds, planGws.length ? planGws : [pitchGw]),
+  ]);
+  const restFrom = (gw: number) => planGws.filter((g) => g >= gw);
+  // The best other starter by next-GW projection: the captain's closest alternative.
+  const altCaptain = starters.filter((p) => !p.is_captain).sort((a, b) => b.xpn - a.xpn)[0]?.fpl_id ?? null;
   const opponents = opponentsByGw[pitchGw] ?? {};
   const thisWeekHit =
     thisWeek == null
@@ -340,11 +351,6 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
   const rationale: string[] = [
     `Planning over the next ${horizon} gameweek${horizon === 1 ? "" : "s"} — nearer gameweeks count for more (later ones are discounted as less certain).`,
   ];
-  if (captain) {
-    rationale.push(
-      `Captain ${captain.web_name}: ${captain.xpn.toFixed(1)} projected pts next GW — the highest in your XI, so the ×2 goes to them.`,
-    );
-  }
   if (thisWeek && thisWeek.num > 0) {
     rationale.push(
       thisWeek.added != null && thisWeek.net != null
@@ -373,7 +379,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
             • Differs from <span className="text-foreground">Best XI</span> (one gameweek only); set the horizon to 1
             to compare
           </li>
-          <li>• Tap the i on any player for the full reasoning; chip moves are on the Chips tab</li>
+          <li>• Every move, captain and chip shows why it&apos;s recommended and its risks; tap the i for the full numbers</li>
         </ul>
       </PageHeader>
       <ViewToggle view="plan" />
@@ -443,6 +449,13 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
             </li>
           ))}
         </ul>
+        <div className="mt-3 space-y-2.5 border-t border-border/60 pt-3">
+          {captain ? <DecisionLines label={`Captain: ${captain.web_name}`} lines={captainLines(captain.fpl_id, pitchGw, altCaptain, info)} /> : null}
+          {vice ? <DecisionLines label={`Vice: ${vice.web_name}`} lines={captainLines(vice.fpl_id, pitchGw, null, info, true)} /> : null}
+          {thisWeek && thisWeek.num === 0 && !stale ? (
+            <DecisionLines label="Roll the transfer" lines={rollLines(starters.map((p) => p.fpl_id), thisWeek.gw, thisWeek.free, info)} />
+          ) : null}
+        </div>
       </div>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-2">
@@ -469,14 +482,25 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
                     </span>
                   </div>
                   {step.num > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex flex-col gap-2">
                       {pairByPosition(step.out, step.in).map(([o, inp]) => (
-                        <span key={o.fpl_id} className="flex items-center gap-1.5">
-                          <MovePill p={o} dir="out" why={moveWhy(o, inp, step.gw, horizon, "out")} />
-                          <span className="text-muted-foreground">→</span>
-                          {inp ? <MovePill p={inp} dir="in" why={moveWhy(o, inp, step.gw, horizon, "in")} /> : null}
-                        </span>
+                        <div key={o.fpl_id} className="flex flex-col gap-1">
+                          <span className="flex flex-wrap items-center gap-1.5">
+                            <MovePill p={o} dir="out" why={moveWhy(o, inp, step.gw, horizon, "out")} />
+                            <span className="text-muted-foreground">→</span>
+                            {inp ? <MovePill p={inp} dir="in" why={moveWhy(o, inp, step.gw, horizon, "in")} /> : null}
+                          </span>
+                          {inp ? <DecisionLines lines={transferLines(o.fpl_id, inp.fpl_id, step.gw, restFrom(step.gw), info)} /> : null}
+                        </div>
                       ))}
+                      {step.hits > 0 ? (
+                        <div className="rounded-md border border-rose-500/30 bg-rose-500/5 px-2 py-1.5">
+                          <DecisionLines
+                            label={`The −${step.hits * 4} hit`}
+                            lines={hitLines(step.out.map((m) => m.fpl_id), step.in.map((m) => m.fpl_id), step.hits, restFrom(step.gw), info)}
+                          />
+                        </div>
+                      ) : null}
                     </div>
                   )}
                 </li>
@@ -534,7 +558,11 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
                         </span>
                       </span>
                     </div>
-                    {c.available ? <div className="mt-0.5 text-xs text-muted-foreground">{c.detail}</div> : null}
+                    {c.available && isBest ? (
+                      <div className="mt-1">
+                        <DecisionLines lines={chipLines(c, pitchGw, bench.map((p) => p.fpl_id), captain?.fpl_id ?? null, info)} />
+                      </div>
+                    ) : c.available ? <div className="mt-0.5 text-xs text-muted-foreground">{c.detail}</div> : null}
                   </li>
                 );
               })}
