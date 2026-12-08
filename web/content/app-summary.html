@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Point Taken explained</title>
+<meta name="claude:search" content="A plain-language explainer of the Point Taken fantasy football app: where its data comes from, how it predicts each player's points, how it plans transfers and chips, and what every part of the app does. Styled like a matchday programme on a green pitch, with a pipeline from data to decisions and honest notes on accuracy.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday explainer for one FPL manager: plain words, confident
+   IDEA a matchday programme: pitch-green cover, team-sheet lists, scoreline figures
+   PICTURE the pipeline on a pitch: five stations from data to your decisions, ball travelling along
+   COLOUR pitch green #0f6b3a dominant, chalk white, support deep ink #0c1a12, accent kit yellow #f2d22e
+   TYPE Barlow Condensed 800 for headings and numbers + Barlow text
+   LAYOUT green cover band with title and pitch pipeline full width; then white bands of two columns, stacking under 600px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b130e);--ink:light-dark(#0c1a12,#e9f1ec);--soft:light-dark(#4a5a50,#a9bbb0);--rule:light-dark(#dbe5de,#243329);--panel:light-dark(#f1f6f2,#122019);--pitch:#0f6b3a;--pitch2:#0c5c31;--chalk:#f4f8f5;--kit:#f2d22e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Barlow Condensed",Impact,sans-serif;font-weight:800;line-height:1.05;letter-spacing:-.01em}
+h1{font-size:clamp(38px,6vw,56px);margin:0 0 12px;text-wrap:balance}
+h2{font-size:clamp(30px,4vw,40px);margin:0 0 14px;text-wrap:balance}
+h3{font-size:22px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+.cover{background:repeating-linear-gradient(90deg,var(--pitch) 0 9%,var(--pitch2) 9% 18%);color:var(--chalk)}
+.cover p{color:#dcebe1;font-size:18px}
+.lede{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:32px;align-items:end;margin-bottom:28px}
+.score{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.score div{border:2px solid rgba(244,248,245,.35);border-radius:10px;padding:12px}
+.score .num{font-size:clamp(30px,4vw,42px);color:var(--kit);display:block}
+.score span{font-size:14px;color:#dcebe1;line-height:1.3;display:block}
+.pitch{position:relative;border:3px solid var(--chalk);border-radius:6px;padding:28px 18px;background:rgba(0,0,0,.08)}
+.pitch:before{content:"";position:absolute;left:50%;top:0;bottom:0;border-left:3px solid rgba(244,248,245,.55)}
+.pitch:after{content:"";position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px;border:3px solid rgba(244,248,245,.55);border-radius:50%}
+.route{position:relative;z-index:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;list-style:none;margin:0;padding:0}
+.route li{background:var(--chalk);color:#0c1a12;border-radius:10px;padding:14px;box-shadow:0 4px 0 #083d21;position:relative}
+.route li:not(:last-child):after{content:"";position:absolute;right:-14px;top:50%;width:14px;border-top:3px dashed var(--kit)}
+.route b{font-family:"Barlow Condensed",sans-serif;font-size:21px;display:block;line-height:1.1;margin-bottom:4px}
+.route small{display:block;font-size:14px;line-height:1.35;color:#3d4d43}
+.route .n{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--pitch);color:var(--kit);font:800 16px "Barlow Condensed",sans-serif;margin-bottom:6px}
+.route li:last-child{background:var(--kit)}
+.ball{position:absolute;z-index:2;top:12px;left:18px;width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#cfd8d2);box-shadow:0 2px 0 #083d21;animation:roll 9s ease-in-out infinite}
+@keyframes roll{0%{left:18px}100%{left:calc(100% - 36px)}}
+@media(prefers-reduced-motion:reduce){.ball{animation:none;display:none}}
+.toc{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:22px;font-weight:600}
+.toc a{color:var(--chalk);text-decoration-color:var(--kit);text-underline-offset:4px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px)}
+.alt{background:var(--panel)}
+.sheet{list-style:none;margin:0;padding:0;border-top:3px solid var(--ink)}
+.sheet li{display:grid;grid-template-columns:2.2em minmax(0,1fr);gap:10px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.sheet .num{font-size:26px;color:var(--pitch)}
+:root[data-theme=dark] .sheet .num{color:var(--kit)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .sheet .num{color:var(--kit)}}
+.sheet p{margin:2px 0 0;color:var(--soft);font-size:15.5px}
+table{border-collapse:collapse;width:100%;font-size:15.5px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600;color:var(--soft);border-bottom:2px solid var(--ink)}
+td:first-child{font-weight:600}
+.meter{height:10px;background:var(--rule);border-radius:5px;overflow:hidden;margin-top:6px}
+.meter i{display:block;height:100%;background:var(--pitch)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:14px}
+.card{border:1px solid var(--rule);border-radius:10px;padding:16px;background:var(--bg)}
+.card h3{font-size:20px}
+.card p{font-size:15px;color:var(--soft);margin:0}
+.tag{display:inline-block;font-size:13px;font-weight:600;background:var(--kit);color:#0c1a12;border-radius:4px;padding:1px 7px;margin-left:6px;vertical-align:2px}
+.note{border-left:4px solid var(--kit);padding:4px 0 4px 14px;margin:16px 0 0}
+footer{font-size:14px;color:var(--soft)}
+@media(max-width:900px){.route{grid-template-columns:minmax(0,1fr)}.route li:not(:last-child):after{right:auto;left:50%;top:auto;bottom:-14px;width:0;height:14px;border-top:0;border-left:3px dashed var(--kit)}.ball{display:none}.pitch:before{left:0;right:0;top:50%;bottom:auto;border-left:0;border-top:3px solid rgba(244,248,245,.55)}}
+@media(max-width:700px){.lede,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13.5px}th,td{padding:7px 4px}.score{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="band cover">
+ <div class="wrap">
+  <div class="lede">
+   <div>
+    <h1>Point Taken: how it predicts, and what it does for your team</h1>
+    <p>Every two hours the app reads the latest football data, works out how many points each player is likely to score, then plans the transfers, captain and chips that should earn your own team the most points over the coming weeks.</p>
+   </div>
+   <div class="score">
+    <div><span class="num">8</span><span>weeks planned ahead (you can choose)</span></div>
+    <div><span class="num">2 h</span><span>between data refreshes, plus a run before each deadline</span></div>
+    <div><span class="num">3</span><span>past seasons replayed to test every change</span></div>
+   </div>
+  </div>
+  <div class="pitch" aria-label="How the app turns data into decisions">
+   <span class="ball" aria-hidden="true"></span>
+   <ol class="route">
+    <li><span class="n">1</span><b>Collect</b><small>FPL, expected goals, betting odds, news, predicted line-ups</small></li>
+    <li><span class="n">2</span><b>Minutes</b><small>Will he start, and for how long?</small></li>
+    <li><span class="n">3</span><b>Points</b><small>Goals, assists, clean sheets, saves, bonus for each fixture</small></li>
+    <li><span class="n">4</span><b>Plan</b><small>Best transfers and chips over the next weeks, for your squad</small></li>
+    <li><span class="n">5</span><b>Your moves</b><small>Transfers, captain, chip, bench order, with the why and the risk</small></li>
+   </ol>
+  </div>
+  <nav class="toc"><a href="#data">Data</a><a href="#predict">Predicting points</a><a href="#learn">Learning live</a><a href="#plan">Planning moves</a><a href="#features">What you can do</a><a href="#tested">How it's tested</a></nav>
+ </div>
+</header>
+
+<section class="band" id="data">
+ <div class="wrap two">
+  <div>
+   <h2>What it reads</h2>
+   <p>The app never guesses from one source. It mixes official FPL numbers with what analysts and bookmakers know, then checks the news.</p>
+   <p class="note">All sources are free. The app saves everything in its own database, so pages load fast and the FPL site is never hit from your phone.</p>
+  </div>
+  <div class="scroll"><table>
+   <thead><tr><th>Source</th><th>What it tells us</th></tr></thead>
+   <tbody>
+    <tr><td>Official FPL</td><td>Players, prices, fixtures, injuries and flags, live points, your team</td></tr>
+    <tr><td>Understat and FPL xG</td><td>Expected goals and assists: how good the chances really were</td></tr>
+    <tr><td>Match betting odds</td><td>How many goals each team is expected to score and concede</td></tr>
+    <tr><td>Goalscorer odds</td><td>Who bookmakers think will score this week (new)</td></tr>
+    <tr><td>Google News + Claude</td><td>Injury, rotation and form news, read and scored for each player</td></tr>
+    <tr><td>Claude line-up check</td><td>Predicted starting XIs before the deadline</td></tr>
+    <tr><td>Cup fixtures</td><td>Midweek games that cause rotation</td></tr>
+   </tbody>
+  </table></div>
+ </div>
+</section>
+
+<section class="band alt" id="predict">
+ <div class="wrap two">
+  <div>
+   <h2>How it predicts a player's points</h2>
+   <p>For each player and each fixture the model builds his expected points piece by piece, the same way FPL scores them. Every number can be opened in the app to see its parts.</p>
+   <p class="note">Minutes come first. A brilliant player who starts on the bench is worth little, so every other number is scaled by the chance he plays and for how long.</p>
+  </div>
+  <ol class="sheet">
+   <li><span class="num">1</span><div><b>Minutes</b><p>How often he starts, cameo chances, rotation risk, busy fixture weeks, injury flags and news.</p></div></li>
+   <li><span class="num">2</span><div><b>Goals and assists</b><p>His share of his team's chances, times the goals his team should score against this opponent.</p></div></li>
+   <li><span class="num">3</span><div><b>Clean sheets and saves</b><p>How likely his team is to keep the opponent out; shots a keeper should face.</p></div></li>
+   <li><span class="num">4</span><div><b>Defensive actions, bonus, cards</b><p>Tackles and blocks points, bonus from his usual BPS, and small deductions for cards.</p></div></li>
+   <li><span class="num">5</span><div><b>Fixture and form</b><p>Every stat is adjusted for opponent strength; recent games count more, blended with long-run rates.</p></div></li>
+   <li><span class="num">6</span><div><b>Range of outcomes</b><p>Not just an average: the chance of a blank and the chance of a big haul, used for captaincy and risk.</p></div></li>
+   <li><span class="num">7</span><div><b>Calibration</b><p>Totals are checked against what actually happened in past seasons and nudged so they aren't too high or too low.</p></div></li>
+  </ol>
+ </div>
+</section>
+
+<section class="band" id="learn">
+ <div class="wrap two">
+  <div>
+   <h2>Learning from live information</h2>
+   <p>Some clues only exist close to the deadline: team news, who takes penalties, who bookmakers back to score. The app doesn't trust these blindly. It measures, week by week, how much each one would have improved past predictions, and gives it that much weight.</p>
+   <p class="note">A new clue starts in "shadow": it is recorded but has no effect until it proves itself against real points.</p>
+  </div>
+  <div class="scroll"><table>
+   <thead><tr><th>Clue</th><th>What it changes</th><th>Status</th></tr></thead>
+   <tbody>
+    <tr><td>Predicted line-ups</td><td>Chance of starting</td><td>Active, weight 0.44<div class="meter"><i style="width:44%"></i></div></td></tr>
+    <tr><td>News sentiment</td><td>Minutes and form</td><td>Learned weekly</td></tr>
+    <tr><td>Penalty takers</td><td>Expected goals</td><td>Learned weekly</td></tr>
+    <tr><td>Set-piece duties</td><td>Expected assists</td><td>Learned weekly</td></tr>
+    <tr><td>Return from injury</td><td>Minutes</td><td>Learned weekly</td></tr>
+    <tr><td>Goalscorer odds</td><td>Who scores his team's goals</td><td>Shadow (new)<div class="meter"><i style="width:2%"></i></div></td></tr>
+   </tbody>
+  </table></div>
+ </div>
+</section>
+
+<section class="band alt" id="plan">
+ <div class="wrap two">
+  <div>
+   <h2>How it picks your moves</h2>
+   <p>The optimizer looks at your real team, bank, free transfers and chips left, and searches every legal combination of transfers over the next eight weeks for the path with the most points. It's a proper mathematical solver, not a list of "best players".</p>
+   <p class="note">It also plays the long game: it can save transfers, wait for a better week, or plan a chip three weeks out because that week has blanks or doubles.</p>
+  </div>
+  <ol class="sheet">
+   <li><span class="num">1</span><div><b>Transfers over many weeks</b><p>Move now, roll the free transfer, or take a hit. Up to five free transfers can be banked.</p></div></li>
+   <li><span class="num">2</span><div><b>Hits only when they pay</b><p>A −4 is charged as −5 inside the plan, so it is only taken when it clearly earns more back.</p></div></li>
+   <li><span class="num">3</span><div><b>Chips planned with transfers</b><p>Free Hit for weeks where many of your players blank, Bench Boost when your bench plays well, Triple Captain on a big double, Wildcard to rebuild. Several chips can be planned at once.</p></div></li>
+   <li><span class="num">4</span><div><b>Captain and bench order</b><p>Captain and vice from the plan; bench ordered by who is most likely to come on.</p></div></li>
+   <li><span class="num">5</span><div><b>Your play style</b><p>Safe, Balanced or Bold changes how much risk and how many hits the plan accepts.</p></div></li>
+   <li><span class="num">6</span><div><b>Why and risk on every move</b><p>Each transfer, hit, chip and roll comes with a plain reason and what could go wrong.</p></div></li>
+  </ol>
+ </div>
+</section>
+
+<section class="band" id="features">
+ <div class="wrap">
+  <h2>What you can do in the app</h2>
+  <div class="grid">
+   <div class="card"><h3>My Team</h3><p>Your squad on a pitch with live points and rank, and a "this week" checklist: transfers, captain, chip, bench.</p></div>
+   <div class="card"><h3>Transfers</h3><p>The optimizer's plan week by week, the squad it leads to, and a Planner to try your own moves.</p></div>
+   <div class="card"><h3>Chips</h3><p>When to play each chip, why, and the exact team for that week.</p></div>
+   <div class="card"><h3>Screenshot import</h3><p>Upload a picture of your team to plan with transfers FPL hasn't synced yet.</p></div>
+   <div class="card"><h3>Players and Compare</h3><p>Everyone ranked by projected points, with the breakdown; two or three side by side.</p></div>
+   <div class="card"><h3>Form and Differentials</h3><p>Who is hot over the last six games, and low-owned players the model rates.</p></div>
+   <div class="card"><h3>Fixtures</h3><p>A ticker of how easy each club's run is, for attack, defence or both.</p></div>
+   <div class="card"><h3>Best XI and Accuracy</h3><p>The best possible team this week, and how past predictions scored against real points.</p></div>
+   <div class="card"><h3>Ask AI</h3><p>A chat on every screen that answers from the app's own numbers and your team.</p></div>
+   <div class="card"><h3>Alerts</h3><p>Deadline reminders and injury alerts as push notifications.</p></div>
+   <div class="card"><h3>Plans and credits</h3><p>Free, Pro or your own Claude key, with credit top-ups for AI features.</p></div>
+   <div class="card"><h3>Behind the scenes</h3><p>A fresh run about 100 minutes before every deadline, and an owner-only Control room and Docs.</p></div>
+  </div>
+ </div>
+</section>
+
+<section class="band alt" id="tested">
+ <div class="wrap two">
+  <div>
+   <h2>How we know it works</h2>
+   <p>No change ships on a hunch. Every model change is replayed over the 2023/24, 2024/25 and 2025/26 seasons and judged only against the points players actually scored, never against FPL's own predictions.</p>
+   <p>The planner is tested the same way: it manages a team through whole past seasons, seeing only what was known at the time, and the total score must not go down.</p>
+  </div>
+  <div>
+   <h3>Latest planner change, three replayed seasons</h3>
+   <div class="scroll"><table>
+    <thead><tr><th></th><th>Points</th><th>Hits taken</th></tr></thead>
+    <tbody>
+     <tr><td>Before</td><td>7,048</td><td>39</td></tr>
+     <tr><td>Now (chips planned with transfers)</td><td>7,102</td><td>22</td></tr>
+    </tbody>
+   </table></div>
+   <p class="note"><b>Honest limits.</b> Football is mostly luck week to week; the replay itself swings by about 100 points between runs. The model is already well calibrated, so gains now come from new information, like line-ups and scorer odds, and they are modest. Use it as a strong second opinion, not a guarantee.</p>
+  </div>
+ </div>
+</section>
+
+<footer class="band"><div class="wrap">Point Taken · pointtakenfpl.com · Summary as of December 2026 (model rules-v9).</div></footer>
+</body>
+</html>

@@ -80,6 +80,8 @@ export const LINKS: { group: string; items: { label: string; href: string; note?
       { label: "Blueprint (in the app)", href: "/docs" },
       { label: "Blueprint (Claude artifact)", href: "https://claude.ai/artifact/MrVLaHc9qV1Ck19fXY58EA" },
       { label: "Blueprint (Google Doc, in the Point Taken folder)", href: "https://drive.google.com/drive/folders/1blR13EVQqpnwdHQf0xKzOiEDt3WDFV5s" },
+      { label: "Plain-language summary (Claude artifact)", href: "https://claude.ai/artifact/3BwQQLgqYEPBRjfsQxch9a", note: "how it predicts and what the app does" },
+      { label: "Plain-language summary (Google Doc)", href: "https://docs.google.com/document/d/1SStFjtC0Srm5wPoA9t6IJN7Im_JArXDkAfFsiZ13bTI/edit" },
       { label: "User guide", href: "/guide" },
     ],
   },
