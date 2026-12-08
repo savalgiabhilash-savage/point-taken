@@ -14,7 +14,7 @@ export const PER_USER = {
   aiQuestions: 10, // Ask AI questions
   aiUsdPerQuestion: 0.0062, // measured: 7 questions, $0.043 (Settings → AI usage), Claude Haiku 4.5
   dbMbPerSeason: 0.12, // optimizer run ~50 KB (replaced each run) + team state ~1.6 KB a GW + planner + logs
-  optimizeSecPerRun: 15, // MILP solve + sync for one user in a refresh (GitHub Actions; ~38 s for 2 users incl. setup)
+  optimizeSecPerRun: 35, // chips planned with transfers (2026-12-08): ~72 s for 2 users incl. setup, 12-140 s a user
 };
 
 // Free plans in use. Hobby is for personal, non-commercial use: charging or ads needs Vercel Pro.
@@ -35,6 +35,7 @@ export const FIXED = [
   { item: "Hosting: Vercel Hobby, Supabase Free, GitHub Actions (public repo)", usd: 0 },
   { item: "News sentiment: ~180 Claude Haiku 4.5 reads a run (~900 tokens in, ~120 out, ≈$0.0015 each), 2 runs a day + deadline runs", usd: 18 },
   { item: "Line-up check before each deadline: one Claude Opus 5 call with web search (~$0.30)", usd: 2 },
+  { item: "Goalscorer odds: The Odds API free plan (500 credits a month; ~150 used at ~3 pulls of 10 matches a GW)", usd: 0 },
 ];
 export const FIXED_USD = FIXED.reduce((s, f) => s + f.usd, 0);
 export const AI_PER_USER_USD = PER_USER.aiQuestions * PER_USER.aiUsdPerQuestion;
@@ -90,7 +91,7 @@ export const STACK: { layer: string; tools: string }[] = [
   { layer: "Database & sign-in", tools: "Supabase (Postgres, Auth with Google or email + password, row-level security, pg_cron + pg_net for the deadline trigger)" },
   { layer: "Model & optimizer", tools: "Python worker (uv, httpx, soccerdata, rapidfuzz, HiGHS MILP) run by GitHub Actions: refresh every 2 h, news twice a day, deadline run, weekly retune" },
   { layer: "AI", tools: "Claude Haiku 4.5 (Ask AI, news sentiment, screenshot import); Claude Opus 5 with web search (line-up check)" },
-  { layer: "Data sources", tools: "FPL API, Understat xG (soccerdata), football-data.co.uk bookmaker odds, Google News RSS" },
+  { layer: "Data sources", tools: "FPL API, Understat xG (soccerdata), football-data.co.uk bookmaker odds, The Odds API goalscorer odds, Google News RSS" },
   { layer: "Notifications", tools: "Web Push (VAPID) from the worker" },
   { layer: "Docs", tools: "Blueprint (web/content/architecture.html) served at /docs, published as a Claude artifact and mirrored to Google Docs; Guide at /guide" },
 ];

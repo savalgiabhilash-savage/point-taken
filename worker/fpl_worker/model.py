@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 
 import numpy as np
 
-from . import context_model, db, form_model, fpl_history, outcomes, price_model, schedules, team_model
+from . import context_model, db, form_model, fpl_history, outcomes, price_model, schedules, scorer_odds, team_model
 from .fpl_client import FplClient
 
 # rules-v9: crowd signal on the next GW only (CROWD_GWS). rules-v8: price-based priors for players with no FPL history (form_model.NEWCOMER_PRIOR). rules-v7: crowd signal (CROWD: ownership + net transfers). rules-v6: congestion, live-learned set pieces/return/line-ups/manager change, price signal. rules-v5: role share, bonus rate, game state, FPL-dataset priors (form_model.py). rules-v4: news lowers availability (news_adjustment). rules-v3: team goals model + odds (team_model.py). rules-v2: recency-weighted minutes (minutes_profile). Bump on any change to how xPts is computed,
@@ -91,7 +91,10 @@ RETURN_RAMP = 0.7        # first games back: this share of his pre-absence start
 RETURN_MIN_ABSENT = 2    # consecutive club games missed to count as an absence
 RETURN_PRE_RATE = 0.6    # ...by a player who was starting at least this often before it
 LINEUP_TARGET = {True: 0.92, False: 0.10}  # start chance when named / left out of a predicted XI
-FACTOR_WEIGHTS = {"penalty": 0.0, "setpiece": 0.0, "return": 0.0, "lineup": 0.0}  # shadow mode until learned (predict.py)
+FACTOR_WEIGHTS = {"penalty": 0.0, "setpiece": 0.0, "return": 0.0, "lineup": 0.0,
+                  "scorer": 0.0}  # shadow mode until learned (predict.py)
+SCORER_MIN_LISTED = 8    # a club's goals are shared out by the market only if this many of its players are priced
+OWN_GOAL_SHARE = 0.03    # share of a team's goals that are opponents' own goals (no scorer to price)
 # model_params keys the weekly re-tune (tune.py) may override.
 TUNED_PARAMS = {"congestion": (context_model, "CONGESTION"), "last_season_weight": (form_model, "LAST_SEASON_WEIGHT"),
                 "share_k": (form_model, "SHARE_K")}
@@ -303,7 +306,10 @@ def project_fixture(player: dict, prof: dict, lam_for: float, lam_against: float
     sp_xa = CORNER_XA90 * team_scale * mins_frac if extras.get("corner") else 0.0
     sp_xg = FK_XG90 * team_scale * mins_frac if extras.get("fk") else 0.0
     base_goals, base_assists = x_goals, x_assists
+    # Bookmaker anytime-goalscorer odds (scorer_odds.py): his market expected goals minus the model's.
+    sc_term = extras["scorer"] - base_goals if extras.get("scorer") is not None else 0.0
     x_goals += FACTOR_WEIGHTS["penalty"] * pen_term + FACTOR_WEIGHTS["setpiece"] * sp_xg
+    x_goals = max(0.0, x_goals + FACTOR_WEIGHTS["scorer"] * sc_term)
     x_assists += FACTOR_WEIGHTS["setpiece"] * sp_xa
     x_goals_pts = x_goals * GOAL_PTS[pos]
     x_assist_pts = x_assists * ASSIST_PTS
@@ -368,7 +374,8 @@ def project_fixture(player: dict, prof: dict, lam_for: float, lam_against: float
         "f": {"penalty": {"base": base_goals, "term": pen_term} if pen_term else None,
               "setpiece": {"base": base_goals + base_assists, "term": sp_xa + sp_xg} if (sp_xa or sp_xg) else None,
               "lineup": ({"base": p_start0, "term": extras["lineup"][1] * (LINEUP_TARGET[extras["lineup"][0]] - p_start0)}
-                         if extras.get("lineup") else None)},
+                         if extras.get("lineup") else None),
+              "scorer": {"base": base_goals, "term": sc_term} if extras.get("scorer") is not None else None},
         "p_dc": p_dc,
         "exp_minutes": exp_min,
         "fixture_adj": adj,
@@ -684,6 +691,23 @@ def run(sb, horizon: int = 5, dry_run: bool = False) -> None:
     NEWS_WEIGHT = params.get("news_weight", NEWS_WEIGHT)
     for k in FACTOR_WEIGHTS:
         FACTOR_WEIGHTS[k] = params.get(f"{k}_weight", FACTOR_WEIGHTS[k])
+    # Anytime-goalscorer odds for the next GW, scaled per club so its priced players' expected goals add up to the
+    # team's expected goals in that fixture (removes the bookmaker margin; the market only shares the goals out).
+    ev = next((e for e in boot["events"] if e["id"] == next_gw), {})
+    deadline = datetime.fromisoformat(ev["deadline_time"].replace("Z", "+00:00")) if ev.get("deadline_time") else None
+    raw = scorer_odds.load(sb, next_gw, boot["elements"], boot["teams"], deadline)
+    team_of = {p["fpl_id"]: p["team_id"] for p in players}
+    scorer_lam: dict[tuple[int, int], float] = {}
+    for (team_id, gw), fxs in by_team_gw.items():
+        if gw != next_gw:
+            continue
+        for is_home, lam_for, lam_against, opp_id, *_ in fxs:
+            listed = [(pid, v) for (pid, opp), v in raw.items() if opp == opp_id and team_of.get(pid) == team_id]
+            tot = sum(v for _, v in listed)
+            if len(listed) >= SCORER_MIN_LISTED and tot > 0:
+                k = lam_for * (1 - OWN_GOAL_SHARE) / tot
+                for pid, v in listed:
+                    scorer_lam[(pid, opp_id)] = v * k
     lineup_rows = _load_table(sb, "predicted_lineups", "player_id, predicted, confidence", ("gw", next_gw))
     lineup = {r["player_id"]: (bool(r["predicted"]), float(r["confidence"] or 0)) for r in lineup_rows}
     reset_age = _manager_reset_ages(_load_table(sb, "team_context", "team_id, manager_changed_at"), fixtures)
@@ -755,7 +779,8 @@ def run(sb, horizon: int = 5, dry_run: bool = False) -> None:
             opp_short = []
             xg_for, xg_against, with_odds, atk_mult, p_cs, rest_days = [], [], [], [], [], []
             for is_home, lam_for, lam_against, opp_id, has_odds, (rot, gap) in fxs:
-                fx_extras = {**extras, "lineup": lineup.get(p["fpl_id"]) if gw == next_gw else None}
+                fx_extras = {**extras, "lineup": lineup.get(p["fpl_id"]) if gw == next_gw else None,
+                             "scorer": scorer_lam.get((p["fpl_id"], opp_id)) if gw == next_gw else None}
                 comp = project_fixture(p, prof, lam_for, lam_against, base_for[p["team_id"]],
                                        base_against[p["team_id"]], is_home, form_mult=fm,
                                        rotation=rot, extras=fx_extras)

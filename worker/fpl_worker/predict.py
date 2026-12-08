@@ -326,13 +326,16 @@ def learn_news_weight(sb, client: FplClient, finished: set[int]) -> None:
 
 # Starting belief per factor (model.FACTOR_WEIGHTS) and how many observations it's worth.
 # Shadow mode: a live-only factor earns its weight. It's logged from day one, but its weight is the best fit
-# so far x g / (g + FACTOR_EVIDENCE_GWS), with g = gameweeks of evidence: 0 with none, 1/4 of the fit after
-# one GW, half after three. (Until 2026-10-13 they started at 0.5-1.0 unproven; GW6 showed that hurt.)
-FACTORS = ("penalty", "setpiece", "return", "lineup")
-FACTOR_EVIDENCE_GWS = 3
+# so far x g / (g + FACTOR_EVIDENCE_GWS), with g = gameweeks of evidence: 0 with none, half the fit after
+# one GW, 8/9 after eight. (Until 2026-10-13 they started at 0.5-1.0 unproven; GW6 showed that hurt.)
+FACTORS = ("penalty", "setpiece", "return", "lineup", "scorer")
+# 3 -> 1 (2026-12-08): by GW14 the line-up fit was stable (per-GW best 0.3-0.8, pooled 0.5 on 3,100 cases) and the
+# shrink held it at 0.36 (start Brier 0.1019 vs 0.1009 at the fit). Penalty / set-piece fits are ~flat; return stays 0.
+FACTOR_EVIDENCE_GWS = 1
 FACTOR_GRID = [i / 10 for i in range(0, 16)]
 # What each factor predicts: expected goals (penalty), goals+assists (set pieces), or P(start).
-FACTOR_OUTCOME = {"penalty": "goals", "setpiece": "goals+assists", "return": "started", "lineup": "started"}
+FACTOR_OUTCOME = {"penalty": "goals", "setpiece": "goals+assists", "return": "started", "lineup": "started",
+                  "scorer": "goals"}
 
 
 def log_factor_effects(sb, gw: int) -> None:
