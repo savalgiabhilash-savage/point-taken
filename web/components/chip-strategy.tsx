@@ -70,7 +70,6 @@ export function ChipStrategy({
   const opt = chip.options.find((o) => o.gw === gw) ?? chip.options[0];
   const bar = chip.threshold ?? 0;
   const status = chipStatus(chip);
-  const planned = chips.find((c) => c !== chip && (chipStatus(c) === "now" || chipStatus(c) === "planned"));
 
   return (
     <div className="mt-6 space-y-5">
@@ -115,13 +114,11 @@ export function ChipStrategy({
                 ? `Play it this GW (GW${chip.gw}): +${chip.gain.toFixed(1)} pts`
                 : status === "planned"
                   ? `Planned for GW${chip.plan_gw}: +${chip.gain.toFixed(1)} pts; don't play it this GW`
-                  : planned
-                    ? `Hold: ${planned.chip} is the planned chip (GW${planned.plan_gw}); best week for this one GW${chip.gw}, +${chip.gain.toFixed(1)} pts`
-                    : `Hold: no week clears its bar yet (best GW${chip.gw}, +${chip.gain.toFixed(1)} pts)`}
+                  : `Hold: not planned in the weeks in view (best week on its own GW${chip.gw}, +${chip.gain.toFixed(1)} pts)`}
               {chip.gw_type ? ` (${chip.gw_type === "DGW" ? "Double" : "Blank"} gameweek)` : ""}
             </li>
-            <li>• Bar to play it: +{bar.toFixed(0)} pts (0 once the plan reaches the chip&apos;s expiry)</li>
-            <li>• One chip is planned at a time: the one that most clears its bar (this beat playing every chip in the season replay)</li>
+            {bar > 0 ? <li>• Worth keeping it for: +{bar.toFixed(1)} pts (weeks after the plan may suit it better)</li> : null}
+            <li>• Planned together with your transfers, looking ahead to GW{chip.half === 1 ? 19 : 38}: the moves around each chip week are re-picked for it</li>
             {chip.detail.split(";").map((d, i) => (
               <li key={i}>• {d.trim().replace(/^./, (x) => x.toUpperCase())}</li>
             ))}

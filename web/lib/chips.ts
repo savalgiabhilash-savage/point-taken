@@ -1,5 +1,5 @@
-// One chip verdict for every screen (Optimizer, Chips, This week, assistant). The worker plans one chip at a
-// time (optimize.py _chip_plan): the held chip that most clears its bar, played when its best week arrives.
+// One chip verdict for every screen (Optimizer, Chips, This week, assistant). The worker plans chips together
+// with the transfers (optimize.py _plan_chips); several can be planned, each in its own week.
 export type ChipStatus = "now" | "planned" | "hold" | "used";
 
 export type ChipVerdictInput = {

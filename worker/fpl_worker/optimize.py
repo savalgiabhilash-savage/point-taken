@@ -60,10 +60,22 @@ POOL_VALUE = {"GK": 4, "DEF": 8, "MID": 8, "FWD": 5}
 CHIP_SCAN = True   # value TC / BB / FH to the end of the chip's half (see _chip_plan); replay 7,794 vs 7,736 (2026-11-02)
 WC_FOLLOW_ON = True   # replay 2023-26 with chips: 7,059 vs 6,965 pts (won 2 of 3 seasons, -9 in the third)
 CHIP_THRESHOLDS = {"Triple Captain": 6.0, "Bench Boost": 9.0, "Wildcard": 4.0, "Free Hit": 4.0}
-# One chip is planned at a time: the held chip that most clears its bar, played when its best week arrives.
+# (Superseded by JOINT_CHIPS, which plans chips with the transfers.) One chip at a time: the held chip that most
+# clears its bar, played when its best week arrives.
 # Scheduling every held chip to its own best week (bar 0 near expiry, or a bar shrinking over the last 3 / 6
 # GWs) was replayed 2026-11-24 (8-GW plan, 2023-26) and lost: 7,617 / 7,714 / 7,617 vs 7,925 pts. Spending
 # chips on modest early weeks costs more than the odd chip that expires unused.
+
+# Chips planned WITH the transfers (_plan_chips) instead of valued afterwards on a fixed transfer path.
+# Replay 2026-12-08 (8 GWs, chips, doubles/blanks hidden until 6 GWs ahead; 3 seasons x 3 runs incl. 2 with
+# projections nudged +-5% to measure luck): avg 7,089 vs 7,048 for one chip at a time; with the plan's hit at 5,
+# 7,102 and half the hits. Hold costs (HOLD_VISIBLE 1: 6,904), no look-ahead (7,130 single run) and FT_VALUE 1.5
+# (6,949; old planner 7,084 vs 7,146) were worse or no better.
+JOINT_CHIPS = True
+CHIP_TAIL = True     # look ahead (squad held, no transfers) to the end of the chip's half
+HOLD_SCALE = 1.0     # cost of using a chip while its half's end is out of view = its CHIP_THRESHOLDS bar x this
+HOLD_VISIBLE = 0.0   # ... and once the end is in view: bar x this x (GWs left in the half / 19)
+FT_VALUE = 0.0       # worth of each FT still banked when the transfer plan ends
 
 # Map our chip display names to FPL's internal codes (as they appear in chips_available).
 CHIP_CODES = {"Triple Captain": "3xc", "Bench Boost": "bboost", "Wildcard": "wildcard", "Free Hit": "freehit"}
@@ -304,12 +316,22 @@ def _solve(universe: list[dict], budget: int, current_count: int, free_transfers
 # --- multi-week transfer-path MILP --------------------------------------------
 
 def _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, ft_unlimited=False, time_limit=120.0,
-                no_hit_now=False):
+                no_hit_now=False, sched=None, fh_val=None, tail=0, ft_value=0.0):
     """Joint MILP across the whole horizon: choose the squad, XI, captain, and transfers for
     EVERY gameweek at once, so the solver decides *when* to transfer, *when* to roll a free
     transfer, and *when* a −4 hit pays off. Free transfers roll over (cap FT_CAP); each GW's
-    squad must be affordable within `budget` (= your squad value + bank)."""
+    squad must be affordable within `budget` (= your squad value + bank).
+
+    Chips planned with the transfers (_plan_chips): sched = {chip: GW index}. Each is a change to this model,
+    so the transfers around it are re-planned for it: Triple Captain counts the captain once more, Bench Boost
+    counts the bench in full, Wildcard makes that GW's transfers free, Free Hit fields a one-week squad worth
+    fh_val (no permanent moves that GW, and the squad you keep isn't scored then). Wildcard / Free Hit keep the
+    banked FTs exactly (no +1 that week). tail: the last `tail` GWs are look-ahead weeks with no transfers (the
+    squad is held), so chips can be timed to the end of their half. ft_value: worth of each FT still banked
+    when the transfer plan ends."""
     H = len(gws)
+    sched = sched or {}
+    chip_at = {gi: c for c, gi in sched.items()}
     h = highspy.Highs()
     h.setOptionValue("output_flag", False)
     h.setOptionValue("threads", 1)  # deterministic: same inputs, same plan (parallel search varies run to run)
@@ -356,9 +378,14 @@ def _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, ft_unlimited=
         for i in range(n):
             prev = init[i] if g == 0 else own[i][g - 1]
             h.addConstr(own[i][g] - prev == buy[i][g] - sell[i][g])
+            if chip_at.get(g) == "Wildcard":
+                h.addConstr(buy[i][g] + sell[i][g] <= 1)  # free transfers: no phantom sell-and-rebuy of a kept player
 
         tf = sum(buy[i][g] for i in range(n))     # transfers made this GW (= number bought)
-        h.addConstr(pen[g] >= tf - free[g])        # anything over the free allowance is a hit
+        if g >= H - tail or chip_at.get(g) == "Free Hit":
+            h.addConstr(tf == 0)                   # look-ahead week (squad held) / Free Hit week (moves revert)
+        if chip_at.get(g) != "Wildcard":           # a Wildcard week's transfers are all free
+            h.addConstr(pen[g] >= tf - free[g])    # anything over the free allowance is a hit
         if g == 0:
             h.addConstr(free[0] == ft0)            # your actual FT (or unlimited, preseason); fixed, so the
                                                    # 1% solver gap can't leave a pointless hit in the plan
@@ -368,23 +395,40 @@ def _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, ft_unlimited=
             # Preseason is unlimited only before GW1; the in-season FT clock then starts at 1.
             h.addConstr(free[1] <= 1)
             h.addConstr(free[1] <= FT_CAP)
+        elif chip_at.get(g - 1) in ("Wildcard", "Free Hit"):
+            h.addConstr(free[g] <= free[g - 1])    # the chip keeps your banked FTs exactly (sync_team)
         else:
             # free transfers actually consumed last GW = tf[g-1] - pen[g-1]; you gain +1 (capped).
             used_prev = sum(buy[i][g - 1] for i in range(n)) - pen[g - 1]
             h.addConstr(free[g] <= free[g - 1] - used_prev + 1)
             h.addConstr(free[g] <= FT_CAP)
 
+    def week_w(g):  # (captain extra, bench weight multiplier override) for the chip played in GW g
+        c = chip_at.get(g)
+        return (2.0 if c == "Triple Captain" else 1.0), (c == "Bench Boost")
+
     obj = (
-        sum(DECAY ** g * (xp[i][g] * start[i][g] + xp[i][g] * cap[i][g]
-                          + _bench_w(pos[i]) * xp[i][g] * (own[i][g] - start[i][g]))
-            for i in range(n) for g in range(H))
+        sum(DECAY ** g * (xp[i][g] * start[i][g] + week_w(g)[0] * xp[i][g] * cap[i][g]
+                          + (1.0 if week_w(g)[1] else _bench_w(pos[i])) * xp[i][g] * (own[i][g] - start[i][g]))
+            for i in range(n) for g in range(H) if chip_at.get(g) != "Free Hit")
         - HIT_COST * sum(pen[g] for g in range(H))
     )
+    if ft_value:
+        # FTs banked after the transfer plan's last GW (they carry into the weeks it doesn't cover).
+        last = H - tail - 1
+        end_free = h.addVariable(0, FT_CAP)
+        if chip_at.get(last) in ("Wildcard", "Free Hit"):
+            h.addConstr(end_free <= free[last])
+        else:
+            h.addConstr(end_free <= free[last] - (sum(buy[i][last] for i in range(n)) - pen[last]) + 1)
+        obj = obj + ft_value * end_free
     h.maximize(obj)
 
     status = h.getModelStatus()
     if status not in (highspy.HighsModelStatus.kOptimal, highspy.HighsModelStatus.kTimeLimit):
         raise RuntimeError(f"path optimizer status: {status}")
+    objective = h.getInfo().objective_function_value + sum(DECAY ** gi * (fh_val or 0.0)
+                                                           for c, gi in sched.items() if c == "Free Hit")
 
     def squad_at(g):
         out = []
@@ -413,11 +457,11 @@ def _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, ft_unlimited=
         return out
 
     path, xi_by_gw, cap_by_gw, hits_total = [], [], [], 0
-    for g in range(H):
+    for g in range(H - tail):
         ins = [_slim(universe[i]) for i in range(n) if round(h.val(buy[i][g])) == 1]
         outs = [_slim(universe[i]) for i in range(n) if round(h.val(sell[i][g])) == 1]
         # FPL's rule, not the solver's slack variable: a hit is each transfer beyond the free ones.
-        hits_g = max(0, len(ins) - round(h.val(free[g])))
+        hits_g = 0 if chip_at.get(g) == "Wildcard" else max(0, len(ins) - round(h.val(free[g])))
         # What this GW's moves are worth on their own: projected pts of the players coming in minus those going
         # out, over the rest of the plan, then minus the real hit cost. Shown on the Optimizer page.
         added = (sum(xp[i][gj] for i in range(n) if round(h.val(buy[i][g])) == 1 for gj in range(g, H))
@@ -436,13 +480,15 @@ def _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, ft_unlimited=
             "free": round(h.val(free[g])),
             "added": round(added, 1),
             "net": round(added - 4 * hits_g, 1),
-            "xi": round(xi_g + cap_g, 2),  # XI incl. captain double
+            "xi": round(fh_val if chip_at.get(g) == "Free Hit" else xi_g + cap_g, 2),  # XI incl. captain double
+            "chip": chip_at.get(g),
         })
     planned_pts = round(sum(xi_by_gw) + sum(cap_by_gw) - HIT_COST * hits_total, 1)
-    plan_squads = [squad_at(g) for g in range(H)]  # the 15 owned each GW along the planned path
+    plan_squads = [squad_at(g) for g in range(H)]  # the 15 owned each GW (look-ahead weeks included)
     hits_by_gw = [step["hits"] for step in path]
-    res = {"gw0_squad": plan_squads[0], "path": path, "hits_total": hits_total,
-           "planned_pts": planned_pts, "plan_squads": plan_squads, "hits_by_gw": hits_by_gw}
+    res = {"gw0_squad": plan_squads[0], "path": path, "hits_total": hits_total, "objective": objective,
+           "planned_pts": planned_pts, "plan_squads": plan_squads[:H - tail], "all_squads": plan_squads,
+           "hits_by_gw": hits_by_gw}
     if HIT_PAYBACK_GWS and not no_hit_now and not ft_unlimited and path[0]["hits"] > 0:
         # Hit guard: re-plan with no hit this GW and keep the hit only if, over the next HIT_PAYBACK_GWS GWs,
         # its projected XI (incl. captain) minus FPL's real -4 per hit beats that no-hit plan.
@@ -452,6 +498,99 @@ def _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, ft_unlimited=
         if val(alt) >= val(res):
             return alt
     return res
+
+
+def _fh_squad(fh_pool: list[dict], budget: int, xp_by_gw: dict, g: int) -> tuple[float, list[dict]]:
+    """The best one-week squad for GW g within budget (any player): a Free Hit's team, and its XI + captain."""
+    uni = [{**u, "is_current": False, "xp5": xp_by_gw.get(u["fpl_id"], {}).get(g, 0.0),
+            "xpn": xp_by_gw.get(u["fpl_id"], {}).get(g, 0.0)} for u in fh_pool]
+    uni = [u for u in uni if u["xp5"] > 0.5] or uni
+    sq = _solve(uni, budget, current_count=0, free_transfers=15)["squad"]
+    return _plan_val_at(sq, xp_by_gw, g)["xi_cap"], sq
+
+
+def _plan_chips(universe, fh_pool, budget, current_ids, ft0, gws, xp_by_gw, held: set[str], tail: int,
+                time_limit=60.0, ft_value=0.0, log=None) -> dict:
+    """Plan transfers and chips together. Free Hit and Wildcard change the transfers around them, so each
+    candidate week is re-planned in full (_solve_path with sched); Triple Captain and Bench Boost are then
+    placed on that plan's best remaining weeks (captain / bench points) and the final plan is solved with all of
+    them. A chip is used only if it beats its hold cost: the value of keeping it for weeks not in view.
+    held: chips still held in gws[0]'s half; the other half (if in view) has a full set."""
+    H = len(gws)
+    cur_end = CHIP_HALF_END if gws[0] <= CHIP_HALF_END else LAST_GW
+
+    def weeks(c):  # (allowed GW indexes, hold cost) for chip c: this half if held, else the next half
+        lo, hi = (gws[0], cur_end) if c in held else (cur_end + 1, LAST_GW)
+        gis = [i for i, g in enumerate(gws) if lo <= g <= hi and not (c == "Wildcard" and i >= H - tail)]
+        if gws[-1] >= hi:
+            hold = CHIP_THRESHOLDS[c] * HOLD_VISIBLE * (hi - gws[0] + 1) / 19
+        else:
+            hold = CHIP_THRESHOLDS[c] * HOLD_SCALE
+        return gis, hold
+
+    allowed = {c: weeks(c) for c in CHIP_CODES}
+    cache: dict = {}
+
+    def run(sched: dict, fh=None):
+        key = tuple(sorted(sched.items()))
+        if key not in cache:
+            try:
+                cache[key] = _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, time_limit=time_limit,
+                                         sched=sched, fh_val=fh[0] if fh else None, tail=tail, ft_value=ft_value)
+            except RuntimeError:
+                # e.g. a Free Hit week that would hold a squad breaking a rule (a player moved to a club you
+                # already have 3 from); that week can't carry this chip.
+                if not sched:
+                    raise
+                cache[key] = None
+        r = cache[key]
+        return r, (float("-inf") if r is None else r["objective"] - sum(allowed[c][1] for c in sched))
+
+    base, best_v = run({})
+    best_s, best_r, fh_pick = {}, base, None
+    # Free Hit: candidate weeks = where a one-week squad beats the planned team most.
+    fh_opts = {}
+    for gi in allowed["Free Hit"][0]:
+        v, sq = _fh_squad(fh_pool, budget, xp_by_gw, gws[gi])
+        fh_opts[gi] = (v, sq, v - _plan_val_at(base["all_squads"][gi], xp_by_gw, gws[gi])["xi_cap"])
+    for gi in sorted(fh_opts, key=lambda k: -fh_opts[k][2])[:3]:
+        r, v = run({"Free Hit": gi}, fh_opts[gi])
+        if v > best_v:
+            best_s, best_r, best_v, fh_pick = {"Free Hit": gi}, r, v, fh_opts[gi]
+    # Wildcard: the next few transfer weeks (a later one is re-checked when it comes into range).
+    for gi in [k for k in allowed["Wildcard"][0] if k <= 3 and k not in best_s.values()]:
+        r, v = run({**best_s, "Wildcard": gi}, fh_pick)
+        if v > best_v:
+            best_s, best_r, best_v = {**best_s, "Wildcard": gi}, r, v
+    # Triple Captain / Bench Boost on the best remaining week of that plan.
+    sq = best_r["all_squads"]
+    for c in ("Triple Captain", "Bench Boost"):
+        gis, hold = allowed[c]
+        gains = {}
+        for gi in gis:
+            if gi in best_s.values():
+                continue
+            pv = _plan_val_at(sq[gi], xp_by_gw, gws[gi])
+            gains[gi] = DECAY ** gi * (pv["cap"] if c == "Triple Captain" else
+                                       sum((1 - BENCH_WEIGHT) * xp_by_gw.get(b, {}).get(gws[gi], 0.0) for b in pv["bench_ids"]))
+        if gains:
+            gi = max(gains, key=gains.get)
+            if gains[gi] > hold:
+                best_s[c] = gi
+    if any(c in best_s for c in ("Triple Captain", "Bench Boost")):
+        r, v = run(best_s, fh_pick)
+        if r is not None:
+            best_r, best_v = r, v
+        else:
+            best_s = {c: gi for c, gi in best_s.items() if c not in ("Triple Captain", "Bench Boost")}
+    if log is not None:
+        log.append({c: gws[gi] for c, gi in best_s.items()})
+    best_r["sched"] = {c: gws[gi] for c, gi in best_s.items()}
+    best_r["sched_gws"] = list(gws)
+    best_r["fh_squad"] = fh_pick[1] if fh_pick and "Free Hit" in best_s else None
+    best_r["fh_value"] = fh_pick[0] if fh_pick and "Free Hit" in best_s else None
+    best_r["chip_holds"] = {c: round(allowed[c][1], 2) for c in allowed}
+    return best_r
 
 
 # --- chip timing --------------------------------------------------------------
@@ -677,6 +816,60 @@ def _chip_plan(plan_squads, hits_by_gw, universe, budget, xp_by_gw, gws, chips_a
             "automatically once the fixture list confirms it."
         )
     return {"all": chips, "best": best, "now": now, "reco": reco}
+
+
+def _apply_sched(chips: dict, path_res: dict, gws: list[int], xp: dict) -> None:
+    """Joint planning: the chip schedule comes from _plan_chips (chips decided with the transfers), not from
+    the one-chip-at-a-time pick. Every chip it plays in this half is planned (several can be); a held chip says
+    why. The what-if options per GW stay as _chip_plan computed them, except the planned Free Hit week, which
+    shows the squad the plan actually uses."""
+    sched, holds = path_res.get("sched", {}), path_res.get("chip_holds", {})
+    meta = {p["fpl_id"]: p for p in path_res["fh_squad"] or []}
+    for sq in path_res["all_squads"]:
+        meta.update({p["fpl_id"]: p for p in sq})
+
+    def card(pid, g, **extra):
+        p = meta.get(pid, {})
+        return {"fpl_id": pid, "web_name": p.get("web_name", str(pid)), "position": p.get("position"),
+                "team_short": p.get("team_short", "?"), "now_cost": p.get("cost"),
+                "xp": round(xp.get(pid, {}).get(g, 0.0), 2), **extra}
+
+    for c in chips["all"]:
+        c["detail"] = c["detail"].split("; expires after")[0]
+        g = sched.get(c["chip"]) if c["available"] else None
+        if g is not None and not any(o["gw"] == g for o in c["options"]):
+            g = None  # planned in the other half: shown there once that half starts
+        c["plan_gw"], c["play_now"] = g, g == gws[0]
+        c["threshold"] = holds.get(c["chip"], c["threshold"])
+        if g is not None:
+            if c["chip"] == "Free Hit" and path_res.get("fh_squad"):
+                o = next(o for o in c["options"] if o["gw"] == g)
+                base = path_res["all_squads"][path_res["sched_gws"].index(g)]
+                opt = _squad_option(path_res["fh_squad"], base)
+                o["gain"] = round(path_res["fh_value"] - _plan_val_at(base, xp, g)["xi_cap"], 2)
+                o["out"] = [card(i, g) for i in opt["out"]]
+                o["in"] = [card(i, g) for i in opt["in"]]
+                o["squad"] = [card(x["id"], g, is_start=x["start"], is_captain=x["cap"]) for x in opt["squad"]]
+            c["gw"] = g
+            c["gain"] = next(o["gain"] for o in c["options"] if o["gw"] == g)
+            c["detail"] = (f"planned for GW{g} together with your transfers: +{c['gain']:.1f} pts over playing that "
+                           f"week normally")
+        elif c["available"]:
+            c["detail"] = (f"hold: not worth playing in the weeks in view (best GW{c['gw']}, +{c['gain']:.1f}, "
+                           f"below the {c['threshold']:.1f} it's worth keeping it for)" if c["threshold"] > c["gain"] else
+                           f"hold: the plan gets more from your other chips and transfers in these weeks "
+                           f"(best alone: GW{c['gw']}, +{c['gain']:.1f})")
+    planned = sorted((c for c in chips["all"] if c["plan_gw"]), key=lambda c: c["plan_gw"])
+    now = next((c for c in planned if c["play_now"]), None)
+    later = ", ".join(f"{c['chip']} in GW{c['plan_gw']} (+{c['gain']:.1f})" for c in planned if c is not now)
+    if now:
+        chips["reco"] = f"Play {now['chip']} this GW (GW{now['gw']}, +{now['gain']:.1f} xPts) — {now['detail']}."
+        chips["reco"] += f" Planned after: {later}." if later else ""
+    elif planned:
+        chips["reco"] = f"No chip this GW (GW{gws[0]}). Planned: {later}."
+    else:
+        chips["reco"] = f"Hold your chips — none adds enough in the weeks in view (GW{gws[0]} onwards)."
+    chips["now"], chips["best"] = now, now or (planned[0] if planned else None)
 
 
 def _slim(p: dict) -> dict:
@@ -968,9 +1161,18 @@ def run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
     solve_time = min(300.0, 45.0 + 7.0 * len(gws))
     global HIT_COST
     HIT_COST = risk.HIT_COST[profile]  # the hit charged in the plan; FPL's real -4 is what's reported
+    joint = JOINT_CHIPS and ft is not None
     try:
-        path_res = _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw,
-                               ft_unlimited=(ft is None), time_limit=solve_time)
+        if joint:
+            # Chips planned with the transfers, looking ahead to the end of the chips' half (CHIP_TAIL).
+            tail = list(scan or []) if CHIP_TAIL else []
+            avail = state["chips_available"]
+            held = {n for n, code in CHIP_CODES.items() if avail is None or code in avail}
+            path_res = _plan_chips(universe, current + pool, budget, current_ids, ft0, list(gws) + tail, xp_by_gw,
+                                   held, len(tail), time_limit=solve_time, ft_value=FT_VALUE)
+        else:
+            path_res = _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw,
+                                   ft_unlimited=(ft is None), time_limit=solve_time, ft_value=FT_VALUE)
     finally:
         HIT_COST = 4
     risk_info = {"profile": profile}
@@ -1019,6 +1221,8 @@ def run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
     if profile != "balanced":
         _restate_chips(chips, path_res["plan_squads"], path_res["hits_by_gw"], list(gws) + list(scan or []), len(gws),
                        xp_true)
+    if joint:
+        _apply_sched(chips, path_res, gws, xp_true)
     print("\nChip timing:")
     for c in chips["all"]:
         flag = "" if c["available"] else " (used)"

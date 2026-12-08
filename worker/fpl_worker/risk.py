@@ -24,7 +24,9 @@ UPSIDE = 0.25
 DOWNSIDE = 0.25
 OWN_W = 0.15
 ROTATION = 0.9
-HIT_COST = {"safe": 5.0, "balanced": 4.0, "bold": 3.0}
+# Balanced 4 -> 5 (2026-12-08): with chips planned alongside, replay (8 GWs, 3 seasons x 3 runs, avg) 7,102 pts / 22 hits
+# at 5 vs 7,089 / 44 at 4 and 7,086 / 15 at 6. Safe and Bold moved with it, keeping their spacing.
+HIT_COST = {"safe": 6.0, "balanced": 5.0, "bold": 4.0}
 
 # Replay only (past seasons have no simulated ranges): floor and ceiling from expected points, fitted per
 # position on the live model's ranges (GW12-14 2026, single-fixture weeks).

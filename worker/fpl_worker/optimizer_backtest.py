@@ -60,6 +60,38 @@ def projection_cube(season: str) -> pd.DataFrame:
     return cube
 
 
+JITTER: int | None = None
+# Doubles and blanks are announced only weeks ahead (cup ties), but the past-season data knows every one from the
+# start. Rounds this many GWs or more past the deadline are shown as single fixtures: a double's projection is
+# split per fixture and a blank gets the player's usual one-fixture value. None = off (the old, leaky replay).
+KNOWN_AHEAD: int | None = 6
+
+
+def _blind(c: pd.DataFrame, g: int, nfix: dict) -> pd.DataFrame:
+    if KNOWN_AHEAD is None:
+        return c
+    far = c["round"] >= g + KNOWN_AHEAD
+    if not far.any():
+        return c
+    c = c.copy()
+    n = [nfix.get((e, r), 1) for e, r in zip(c.loc[far, "element"], c.loc[far, "round"])]
+    c.loc[far, "pred"] = c.loc[far, "pred"] / pd.Series(n, index=c.index[far]).clip(lower=1)
+    per = c.groupby("element")["pred"].mean()  # usual one-fixture value (doubles already split where far)
+    far_rounds = sorted(set(c.loc[far, "round"]))
+    have = set(zip(c["element"], c["round"]))
+    add = [(e, v, c["asof"].iloc[0], r) for r in far_rounds for e, v in per.items() if (e, r) not in have]
+    if add:
+        c = pd.concat([c, pd.DataFrame(add, columns=["element", "pred", "asof", "round"])], ignore_index=True)
+    return c
+
+
+def _noise(c: pd.DataFrame, seed: int):
+    """Uniform(-1, 1) per (deadline, player, round), fixed by seed, so every run with that seed sees the same."""
+    key = (c["asof"].astype("int64") * 1_000_003 + c["element"].astype("int64") * 101 + c["round"].astype("int64")
+           + seed * 7_919_993)
+    return ((key * 2654435761) % 2**32 / 2**31 - 1.0).to_numpy()
+
+
 def _legal(xi: list[dict]) -> bool:
     n = {P: sum(1 for x in xi if x["position"] == P) for P in ("GK", "DEF", "MID", "FWD")}
     return n["GK"] == 1 and n["DEF"] >= 3 and n["MID"] >= 2 and n["FWD"] >= 1
@@ -127,6 +159,7 @@ def simulate(season: str, horizon: int = 5, verbose: bool = False, chips: bool =
         pos=("pos", "first"), team=("team", "first"), name=("name", "first"),
         selected=("selected", "first")).reset_index()
     rounds = sorted(int(r) for r in df["round"].unique())
+    nfix = df.groupby(["element", "round"]).size().to_dict()  # fixtures per player-round (2 = double)
     squad: list[dict] = []
     buy_price: dict[int, int] = {}
     bank, ft, total, hits_total, log = 1000, 15, 0.0, 0, []
@@ -141,6 +174,9 @@ def simulate(season: str, horizon: int = 5, verbose: bool = False, chips: bool =
         if TOP_SHRINK:  # test a monotone top-end correction on the projections the optimizer sees
             t, k = TOP_SHRINK
             c = c.assign(pred=c["pred"].where(c["pred"] <= t, t + k * (c["pred"] - t)))
+        c = _blind(c, g, nfix)
+        if JITTER is not None:  # replay-noise test: same projections, +-5% per player-GW, seeded
+            c = c.assign(pred=c["pred"] * (1 + 0.05 * _noise(c, JITTER)))
         xp_by_gw: dict[int, dict[int, float]] = {}
         for e, r, v in c[["element", "round", "pred"]].itertuples(index=False):
             xp_by_gw.setdefault(int(e), {})[int(r)] = xp_by_gw.get(int(e), {}).get(int(r), 0.0) + float(v)
@@ -164,18 +200,41 @@ def simulate(season: str, horizon: int = 5, verbose: bool = False, chips: bool =
         optimize._set_horizon_xp(current + pool, xp_by_gw, gws)
         universe = optimize._bounded_universe(current, pool)
         budget = sum(sell.values()) + bank
-        plan = optimize._solve_path(universe, budget, owned, ft, gws, xp_by_gw, ft_unlimited=(g == rounds[0]),
-                                    time_limit=120.0)  # generous, so a busy machine doesn't change the plan
+        joint = chips and optimize.JOINT_CHIPS and g != rounds[0]
+        if joint:
+            half_end = optimize.CHIP_HALF_END if g <= optimize.CHIP_HALF_END else optimize.LAST_GW
+            tail_gws = [r for r in rounds if gws[-1] < r <= half_end and r < g + H_MAX] if optimize.CHIP_TAIL else []
+            tc = _blind(cube[(cube["asof"] == g) & (cube["round"].isin(tail_gws))], g, nfix)
+            if JITTER is not None:
+                tc = tc.assign(pred=tc["pred"] * (1 + 0.05 * _noise(tc, JITTER)))
+            for e, r, v in tc[["element", "round", "pred"]].itertuples(index=False):
+                xp_by_gw.setdefault(int(e), {})[int(r)] = xp_by_gw.get(int(e), {}).get(int(r), 0.0) + float(v)
+            _apply_risk(xp_by_gw, tail_gws, profile, own, now["pos"].to_dict())
+            plan = optimize._plan_chips(universe, current + pool, budget, owned, ft, gws + tail_gws, xp_by_gw, held,
+                                        len(tail_gws), time_limit=120.0, ft_value=optimize.FT_VALUE)
+        else:
+            plan = optimize._solve_path(universe, budget, owned, ft, gws, xp_by_gw, ft_unlimited=(g == rounds[0]),
+                                        time_limit=120.0, ft_value=optimize.FT_VALUE)  # generous time limit
         step = plan["path"][0]
         new = plan["gw0_squad"]
         chip, gw_squad = None, None
-        if chips and g != rounds[0]:
+        if joint:
+            chip = step.get("chip")
+            if chip:
+                held.discard(chip)
+            if chip == "Free Hit":
+                xp_now = {e: v.get(g, 0.0) for e, v in xp_by_gw.items()}
+                gw_squad = _with_roles(plan["fh_squad"], xp_now)  # this GW only; the kept squad continues
+        elif chips and g != rounds[0]:
             codes = [optimize.CHIP_CODES[c] for c in held]
             scan = None
             if optimize.CHIP_SCAN:  # later GWs of this half the cube has projections for (made at this deadline)
                 half_end = optimize.CHIP_HALF_END if g <= optimize.CHIP_HALF_END else optimize.LAST_GW
                 scan = [r for r in rounds if gws[-1] < r <= half_end and r < g + H_MAX]
-                for e, r, v in cube[(cube["asof"] == g) & (cube["round"].isin(scan))][["element", "round", "pred"]].itertuples(index=False):
+                sc = _blind(cube[(cube["asof"] == g) & (cube["round"].isin(scan))], g, nfix)
+                if JITTER is not None:
+                    sc = sc.assign(pred=sc["pred"] * (1 + 0.05 * _noise(sc, JITTER)))
+                for e, r, v in sc[["element", "round", "pred"]].itertuples(index=False):
                     xp_by_gw.setdefault(int(e), {})[int(r)] = xp_by_gw.get(int(e), {}).get(int(r), 0.0) + float(v)
                 _apply_risk(xp_by_gw, scan, profile, own, now["pos"].to_dict())
             cp = optimize._chip_plan(plan["plan_squads"], plan["hits_by_gw"], universe, budget, xp_by_gw, gws, codes,
@@ -241,6 +300,14 @@ def main() -> None:
     parser.add_argument("--hit-payback", type=int, help="hit guard: a hit must pay back within N GWs (optimize.HIT_PAYBACK_GWS)")
     parser.add_argument("--cube-tag", help="build/read projections under .cache/optcube_<tag>")
     parser.add_argument("--crowd-gws", choices=["all", "next"], help="model.CROWD_GWS for the projections built")
+    parser.add_argument("--joint", action="store_true", help="with --chips: chips planned with the transfers")
+    parser.add_argument("--no-tail", action="store_true", help="--joint without the look-ahead to the half's end")
+    parser.add_argument("--hold-scale", type=float, help="--joint: optimize.HOLD_SCALE")
+    parser.add_argument("--hold-visible", type=float, help="--joint: optimize.HOLD_VISIBLE")
+    parser.add_argument("--ft-value", type=float, help="worth of each FT banked at the plan's end (optimize.FT_VALUE)")
+    parser.add_argument("--jitter", type=int, help="seed: perturb projections +-5%% per player-GW (replay noise test)")
+    parser.add_argument("--known-ahead", type=int, help="doubles/blanks visible this many GWs ahead (0 = always: old)")
+    parser.add_argument("--hit-cost", type=float, help="hit cost charged inside the plan (FPL's -4 is what's scored)")
     parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args()
     global TOP_SHRINK, CUBE
@@ -252,6 +319,15 @@ def main() -> None:
     TOP_SHRINK = tuple(args.top_shrink) if args.top_shrink else None
     if args.hit_payback:
         optimize.HIT_PAYBACK_GWS = args.hit_payback
+    global JITTER, KNOWN_AHEAD
+    JITTER = args.jitter
+    if args.known_ahead is not None:
+        KNOWN_AHEAD = args.known_ahead or None
+    optimize.JOINT_CHIPS = args.joint
+    optimize.CHIP_TAIL = not args.no_tail
+    for flag, name in ((args.hold_scale, "HOLD_SCALE"), (args.hold_visible, "HOLD_VISIBLE"), (args.ft_value, "FT_VALUE")):
+        if flag is not None:
+            setattr(optimize, name, flag)
     for s in args.seasons:
         projection_cube(s)
     grid = GRID if args.grid else BENCH_GRID if args.bench_grid else None
@@ -263,11 +339,17 @@ def main() -> None:
         for scale in (args.chip_scales if args.chips else [1.0]):
             optimize.CHIP_THRESHOLDS = {k: v * scale for k, v in base_bars.items()}
             t = time.time()
-            optimize.HIT_COST = risk.HIT_COST[args.risk]
+            optimize.HIT_COST = args.hit_cost if args.hit_cost else risk.HIT_COST[args.risk]
             res = [simulate(s, args.horizon, args.verbose, args.chips, args.risk) for s in args.seasons]
             label = " ".join(f"{k}={v}" for k, v in combo.items()) or "current settings"
             label += f" risk={args.risk}" if args.risk != "balanced" else ""
             label += f" hit-payback={optimize.HIT_PAYBACK_GWS}" if optimize.HIT_PAYBACK_GWS else ""
+            if optimize.JOINT_CHIPS:
+                label += f" joint tail={optimize.CHIP_TAIL} hold={optimize.HOLD_SCALE}/{optimize.HOLD_VISIBLE}"
+            label += f" ft-value={optimize.FT_VALUE}" if optimize.FT_VALUE else ""
+            label += f" hit-cost={optimize.HIT_COST}"
+            label += f" jitter={JITTER}" if JITTER is not None else ""
+            label += f" known-ahead={KNOWN_AHEAD}"
             if args.chips:
                 label += f" chip bars x{scale}"
             print(f"{label} H={args.horizon}: " + " | ".join(

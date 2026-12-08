@@ -45,8 +45,8 @@ export default async function ChipsPage() {
         <ul>
         <li>• What each chip would change in your squad, for any gameweek in your plan</li>
         <li>• Gains are extra projected points compared with playing that week normally</li>
-        <li>• One chip is planned at a time: the one that most clears its bar, played when its best week arrives</li>
-        <li>• The others are held; chips expire at GW19 and GW38</li>
+        <li>• Chips are planned together with your transfers, looking ahead to the end of each half; several can be planned, each in its own week</li>
+        <li>• A chip not planned is held; chips expire at GW19 and GW38</li>
         <li>• The same verdict shows on the Optimizer, This week and in the assistant</li>
         <li>• Tap the i on any player for why he&apos;s in the chip squad</li>
       </ul>
