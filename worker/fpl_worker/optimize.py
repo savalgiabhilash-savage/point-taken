@@ -442,6 +442,14 @@ def _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, ft_unlimited=
                     "is_captain": round(h.val(cap[i][g])) == 1,
                     "_xp": xp[i][g],
                 })
+        if chip_at.get(g) in ("Bench Boost", "Free Hit"):
+            # The solver isn't rewarded for the XI in these weeks (Bench Boost scores all 15; a Free Hit week's
+            # kept squad isn't fielded), so its pick is arbitrary: use the best XI + captain instead.
+            _, xi, _ = _best_xi([{**p, "xp": p["_xp"]} for p in out])
+            ids = {p["fpl_id"] for p in xi}
+            capt = max(xi, key=lambda p: p["xp"])["fpl_id"] if xi else None
+            for p in out:
+                p["is_start"], p["is_captain"] = p["fpl_id"] in ids, p["fpl_id"] == capt
         # Vice-captain: the next-best starter (takes the armband if the captain doesn't play).
         # Bench order: FPL's sub GK sits first; outfield subs ordered by projected points, so the
         # likeliest-to-score comes on first when a starter misses out.
@@ -456,6 +464,7 @@ def _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, ft_unlimited=
             del p["_xp"]
         return out
 
+    idx = {u["fpl_id"]: i for i, u in enumerate(universe)}
     path, xi_by_gw, cap_by_gw, hits_total = [], [], [], 0
     for g in range(H - tail):
         ins = [_slim(universe[i]) for i in range(n) if round(h.val(buy[i][g])) == 1]
@@ -467,8 +476,14 @@ def _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, ft_unlimited=
         added = (sum(xp[i][gj] for i in range(n) if round(h.val(buy[i][g])) == 1 for gj in range(g, H))
                  - sum(xp[i][gj] for i in range(n) if round(h.val(sell[i][g])) == 1 for gj in range(g, H)))
         hits_total += hits_g
-        xi_g = sum(xp[i][g] for i in range(n) if round(h.val(start[i][g])) == 1)
-        cap_g = sum(xp[i][g] for i in range(n) if round(h.val(cap[i][g])) == 1)
+        if chip_at.get(g) in ("Bench Boost", "Free Hit"):
+            # The squad's best XI + captain (see squad_at), so "planned" compares like with like vs holding.
+            sq_g = squad_at(g)
+            xi_g = sum(xp[idx[p["fpl_id"]]][g] for p in sq_g if p["is_start"])
+            cap_g = sum(xp[idx[p["fpl_id"]]][g] for p in sq_g if p["is_captain"])
+        else:
+            xi_g = sum(xp[i][g] for i in range(n) if round(h.val(start[i][g])) == 1)
+            cap_g = sum(xp[i][g] for i in range(n) if round(h.val(cap[i][g])) == 1)
         xi_by_gw.append(round(xi_g, 2))
         cap_by_gw.append(round(cap_g, 2))
         path.append({
