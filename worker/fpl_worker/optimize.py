@@ -502,8 +502,13 @@ def _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, ft_unlimited=
 
 def _fh_squad(fh_pool: list[dict], budget: int, xp_by_gw: dict, g: int) -> tuple[float, list[dict]]:
     """The best one-week squad for GW g within budget (any player): a Free Hit's team, and its XI + captain."""
+    # fh_pool is your squad + every player, so an owned player is listed twice: keep his first (owned) entry,
+    # at his selling price, or the solver can pick both copies (e.g. Haaland twice).
+    first = {}
+    for u in fh_pool:
+        first.setdefault(u["fpl_id"], u)
     uni = [{**u, "is_current": False, "xp5": xp_by_gw.get(u["fpl_id"], {}).get(g, 0.0),
-            "xpn": xp_by_gw.get(u["fpl_id"], {}).get(g, 0.0)} for u in fh_pool]
+            "xpn": xp_by_gw.get(u["fpl_id"], {}).get(g, 0.0)} for u in first.values()]
     uni = [u for u in uni if u["xp5"] > 0.5] or uni
     sq = _solve(uni, budget, current_count=0, free_transfers=15)["squad"]
     return _plan_val_at(sq, xp_by_gw, g)["xi_cap"], sq
