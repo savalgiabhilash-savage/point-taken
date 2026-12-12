@@ -108,6 +108,7 @@ export function Notifications() {
       <h2 className="font-display text-lg">Notifications</h2>
       <ul className="mt-0.5 space-y-0.5 text-sm text-muted-foreground">
         <li>• Deadline reminder about 1½ hours before each deadline, with your plan</li>
+        <li>• Plan-change alert in the last 48 hours if team news changes your transfers, captain or chip</li>
         <li>• Injury alert when a player in your squad is newly flagged</li>
       </ul>
 
@@ -147,6 +148,40 @@ export function Notifications() {
           )}
         </>
       )}
+      {EMAIL_ON ? <EmailDigest /> : null}
     </section>
+  );
+}
+
+// Email reminders are on hold until a sending domain is set up; flip to true to show the Settings toggle.
+const EMAIL_ON = false;
+
+/** Opt-in email version of the deadline reminder (profiles.email_digest, migration 0025). */
+function EmailDigest() {
+  const [state, setState] = React.useState<"loading" | "none" | "missing" | boolean>("loading");
+  React.useEffect(() => {
+    const sb = createBrowserSupabase();
+    sb.auth.getUser().then(async ({ data }) => {
+      if (!data.user) return setState("none");
+      const { data: prof, error } = await sb.from("profiles").select("email_digest").eq("id", data.user.id).maybeSingle();
+      if (error) return setState("missing");
+      setState(prof ? !!prof.email_digest : "none");
+    });
+  }, []);
+  if (state === "loading" || state === "missing") return null;
+  if (state === "none") return <p className="mt-4 text-sm text-muted-foreground">• Email reminders: connect your FPL team above first</p>;
+  const set = async (v: boolean) => {
+    setState(v);
+    const sb = createBrowserSupabase();
+    const { data } = await sb.auth.getUser();
+    const { error } = await sb.from("profiles").update({ email_digest: v }).eq("id", data.user!.id);
+    if (error) { setState(!v); toast("Couldn't save. Try again.", "error", "email"); }
+    else toast(v ? "Email reminders on" : "Email reminders off", "success", "email");
+  };
+  return (
+    <label className="mt-4 flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg border border-border px-3 text-sm">
+      <span>Email me the deadline reminder<span className="block text-xs text-muted-foreground">Your plan and captain, about 1½ hours before each deadline</span></span>
+      <input type="checkbox" checked={state} onChange={(e) => set(e.target.checked)} className="size-5 accent-cyan-400" />
+    </label>
   );
 }

@@ -108,6 +108,17 @@ def players_rows(bootstrap: dict) -> list[dict]:
     return rows
 
 
+def set_piece_rows(bootstrap: dict) -> list[dict]:
+    """Players FPL lists on any set-piece duty, with the order (1 = first choice) for each kind."""
+    rows = []
+    for e in bootstrap.get("elements", []):
+        pen, cor, fk = e.get("penalties_order"), e.get("corners_and_indirect_freekicks_order"), e.get("direct_freekicks_order")
+        if pen or cor or fk:
+            rows.append({"player_id": e["id"], "team_id": e["team"], "penalties_order": pen,
+                         "corners_order": cor, "freekicks_order": fk})
+    return rows
+
+
 def fixtures_rows(fixtures: list) -> list[dict]:
     rows = []
     for f in fixtures:

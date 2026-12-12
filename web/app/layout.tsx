@@ -4,6 +4,7 @@ import { Sidebar, MobileTop, MobileTabs } from "@/components/nav";
 import { Toaster } from "@/components/toast";
 import { SectionPills } from "@/components/shell";
 import { AskBubble } from "@/components/ask-bubble";
+import { Walkthrough } from "@/components/walkthrough";
 import "./globals.css";
 import { OG_IMAGE } from "@/lib/seo";
 
@@ -61,6 +62,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         </div>
         <MobileTabs />
         <AskBubble />
+        <Walkthrough />
         <Toaster />
       </body>
     </html>

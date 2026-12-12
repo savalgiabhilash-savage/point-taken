@@ -18,7 +18,14 @@ type Stats = {
   pro_users?: number; own_key_users?: number; keys_saved?: number; // migration 0021
 };
 
+type Funnel = {
+  cohorts: { week: string; signups: number; connected: number; returned: number }[];
+  weekly_active: { week: string; users: number }[];
+  totals: { signups: number; connected: number; returned: number; email_optin: number };
+};
+
 const fmtN = (n: number) => n.toLocaleString("en-GB");
+const pctOf = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "—");
 const ago = (iso: string | null) => {
   if (!iso) return "—";
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
@@ -30,6 +37,8 @@ export default async function ControlPage() {
   const sb = await createServerSupabase();
   const { data, error } = await sb.rpc("admin_stats");
   const st = (error ? null : data) as Stats | null;
+  const fun = await sb.rpc("admin_funnel");
+  const fn = (fun.error ? null : fun.data) as Funnel | null;
   const dbMb = st ? st.db_bytes / 1e6 : null;
   // Database capacity uses the live size: room left / per-user growth.
   const limits = LIMITS.map((l) =>
@@ -63,6 +72,39 @@ export default async function ControlPage() {
           </div>
         ) : (
           <p className="text-sm text-amber-300">Live numbers need database migration 0020 (admin_stats). Run it in the Supabase SQL editor.</p>
+        )}
+      </Section>
+
+      {/* funnel (migration 0025) */}
+      <Section title="Funnel">
+        {fn ? (
+          <>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <Tile label="Signed up" value={fmtN(fn.totals.signups)} sub="all time" />
+              <Tile label="Connected a team" value={pctOf(fn.totals.connected, fn.totals.signups)} sub={`${fmtN(fn.totals.connected)} of sign-ups`} warn={fn.totals.signups >= 10 && fn.totals.connected / fn.totals.signups < 0.3} />
+              <Tile label="Came back (7+ days)" value={pctOf(fn.totals.returned, fn.totals.connected)} sub={`${fmtN(fn.totals.returned)} of connected`} />
+              <Tile label="Email reminders" value={fmtN(fn.totals.email_optin)} sub="opted in" />
+            </div>
+            <p className="mt-3 text-xs text-muted-foreground">
+              • Roadmap rule: under 30% connecting a team by GW20 → fix onboarding before building more features.
+              {" "}• &quot;Came back&quot; = used the site 7+ days after signing up.
+            </p>
+            <Table
+              head={["Sign-up week", "Signed up", "Connected", "Came back", "Active that week"]}
+              rows={fn.cohorts.map((c) => {
+                const wa = fn.weekly_active.find((w) => w.week === c.week);
+                return [
+                  new Date(c.week).toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
+                  fmtN(c.signups),
+                  `${fmtN(c.connected)} (${pctOf(c.connected, c.signups)})`,
+                  `${fmtN(c.returned)} (${pctOf(c.returned, c.signups)})`,
+                  wa ? fmtN(wa.users) : "—",
+                ];
+              })}
+            />
+          </>
+        ) : (
+          <p className="text-sm text-amber-300">The funnel needs database migration 0025. Run it in the Supabase SQL editor.</p>
         )}
       </Section>
 

@@ -1,5 +1,6 @@
 import { PageHeader } from "@/components/shell";
 import { pageMeta } from "@/lib/seo";
+import { WalkthroughButtons } from "@/components/walkthrough";
 // Static in-app guide: how to use the tool and what every number, colour, and chip means.
 // Kept in sync by hand with the real signals in players-table.tsx / fixtures / the model.
 
@@ -74,6 +75,10 @@ export default function GuidePage() {
       </PageHeader>
 
       <div className="mt-6 grid gap-4">
+        <div id="tour" className="scroll-mt-24 rounded-xl border border-border bg-card p-4">
+          <p className="mb-3 text-sm text-muted-foreground">A 60-second walkthrough of the app, or just the latest features (signed in).</p>
+          <WalkthroughButtons />
+        </div>
         <Card title="The tabs">
           <ul className="space-y-1.5">
             <B>Four tabs (bottom bar on a phone, left side on a computer); each has pill buttons for its pages</B>
@@ -82,17 +87,21 @@ export default function GuidePage() {
             <B>Every transfer, hit, captain, vice, chip and roll in the Optimizer plan shows <b>Why</b> (points gained, when it pays back, next fixtures) and <b>Risk</b> (High / Med / Low with a %: flags, rotation, blank chance, slow payback)</B>
             <B><b>My Team</b> → <b>Transfers</b> → <b>Planner</b>: plan your own transfers week by week: tap a player to sell, pick a replacement you can afford, set a chip, then <b>Next week</b> for another free transfer; shows free transfers left, hits, bank and projected points, and saves to your account</B>
             <B><b>My Team</b> → <b>Chips</b>: for each chip, the best week and the exact moves if you play it in any week</B>
+            <B><b>My Team</b> → <b>Rate</b>: a score out of 100 for any FPL team ID (no sign-in needed): its best XI&apos;s projected points over the next 5 GWs vs the best XI the same budget could buy, the 3 weakest spots with the best transfer for each, and a link and image to share</B>
             <B><b>Scout</b> → <b>Players</b>: every player ranked by projected points; click a row for the breakdown</B>
             <B><b>Scout</b> → <b>Form</b>: clubs and players in form over the last 6 games, hot picks, and a profile for each club</B>
             <B><b>Scout</b> → <b>Differentials</b>: low-owned players the model rates highly, with the reasons</B>
             <B><b>Scout</b> → <b>Fixtures</b>: how easy each club&apos;s next 1, 3, 5 or 8 fixtures are, from opponents&apos; current form and the model; Attack, Defence or Overall view; colours rank each fixture against the others shown</B>
             <B><b>Scout</b> → <b>Compare</b>: 2 or 3 players side by side, Ultimate Team style: an overall rating, six attributes (form, attack, defence, minutes, fixtures, value); then, for a horizon you pick (next GW, 3, 5 or 8 GWs), the app&apos;s pick with reasons, the likely points range, where the points come from, DefCon and defence, attack and minutes, best in each row marked ▲</B>
+            <B><b>Scout</b> → <b>Line-ups</b>: every club&apos;s predicted starting XI for the next gameweek (the same one the model uses), with the source, who&apos;s new and who&apos;s dropped since last week; your players highlighted</B>
+            <B><b>Scout</b> → <b>Set pieces</b>: first, second and third choice for penalties, corners and direct free kicks at every club, from the official FPL data</B>
             <B><b>Predict</b> → <b>Best XI</b> and <b>Accuracy</b>: the best squad for this gameweek, then how the predictions scored against actual points</B>
             <B><b>Help</b> → <b>Guide</b>: this page</B>
             <B><b>Search</b> (top of the sidebar, the magnifier on a phone, or Ctrl+K): type a feature, player or club and jump straight there</B>
             <B><b>Ask AI</b> (the round chat button, bottom right, when signed in): ask about captains, transfers, hits and chips; it only cites real numbers from the app</B>
-            <B>Settings (in the sidebar on a computer; the gear, top right, on a phone): FPL team, sync, play style (Safe, Balanced or Bold, with a short quiz), Dark / Light / Match device, notifications (deadline reminders and injury alerts), and Plan &amp; credits, and your AI usage with an estimated cost for 7 days, 30 days, this month or all time</B>
+            <B>Settings (in the sidebar on a computer; the gear, top right, on a phone): FPL team, sync, play style (Safe, Balanced or Bold, with a short quiz), Dark / Light / Match device, notifications (deadline reminders, plan-change alerts in the last 48 hours, and injury alerts), and Plan &amp; credits, and your AI usage with an estimated cost for 7 days, 30 days, this month or all time</B>
             <B><b>Plans &amp; credits</b> (Help → Pricing): everything is free except what costs money to run. Ask AI uses 1 credit, a screenshot import 2, Optimize my squad 1 (automatic re-plans are free). Free accounts get 20 credits a month; Pro ($3.99 a month) gets 200; top-ups ($3.99 for 300) never expire; the Own-key pass ($9.99 a season) runs AI on your own Claude API key with no credits. Credits left show in Settings and in the Ask AI panel</B>
+            <B><b>Welcome tour</b>: new accounts get a short walkthrough of the app; each release brings a <b>What&apos;s new</b> card with a walkthrough of the new features. Replay either from the top of this page</B>
             <B>Signed out, pointtakenfpl.com opens on a short tour of what the app does; once you&apos;re signed in it goes straight to the app. pointtakenfpl.com/welcome shows the tour any time, with this week&apos;s top player cards, a side-by-side compare and a feature tour</B>
           </ul>
         </Card>

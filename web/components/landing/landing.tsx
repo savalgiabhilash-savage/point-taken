@@ -99,8 +99,9 @@ function Header() {
           <LogoMark className="size-8 drop-shadow-[0_4px_12px_rgba(34,211,238,.35)]" />
           <span className="text-grad">Point Taken</span>
         </Link>
-        <nav className="ml-6 hidden gap-6 text-sm text-muted-foreground md:flex">
+        <nav className="ml-6 hidden gap-5 text-sm text-muted-foreground lg:flex">
           <a href="#how" className="hover:text-foreground">How it works</a>
+          <a href="#rate" className="hover:text-foreground">Rate my team</a>
           <a href="#cards" className="hover:text-foreground">Player cards</a>
           <a href="#tour" className="hover:text-foreground">Tour</a>
           <a href="#features" className="hover:text-foreground">Features</a>
@@ -550,6 +551,30 @@ function Footer() {
   );
 }
 
+// ---- Rate my team: the first thing to try, no sign-in ----
+
+function RateStrip() {
+  return (
+    <section id="rate" className="relative mx-auto max-w-4xl scroll-mt-20 px-4 pt-20 sm:px-6">
+      <Reveal>
+        <div className="lp-glass lp-border flex flex-col items-center gap-5 p-6 text-center sm:p-8 md:flex-row md:text-left">
+          <div className="grid size-20 shrink-0 place-items-center rounded-full border-4 border-brand font-display text-3xl shadow-[0_0_30px_#22d3ee55]">?</div>
+          <div className="flex-1">
+            <h2 className="font-display text-3xl sm:text-4xl">Rate your team in <span className="text-grad">10 seconds</span></h2>
+            <p className="mt-2 text-sm text-muted-foreground">Enter your FPL team ID: get a score out of 100, your 3 weakest spots and the best transfer for each. No sign-in.</p>
+            <form action="/rate" className="mt-4 flex flex-col gap-2 sm:flex-row">
+              <label className="sr-only" htmlFor="lp-rate-id">FPL team ID</label>
+              <input id="lp-rate-id" name="id" inputMode="numeric" pattern="[0-9]*" required placeholder="FPL team ID, e.g. 1234567"
+                className="flex-1 rounded-md border border-border bg-background/70 px-3 py-2.5 font-mono text-sm outline-none focus:border-brand" />
+              <button className="press bg-grad glow rounded-md px-5 py-2.5 text-sm font-semibold">Rate my team</button>
+            </form>
+          </div>
+        </div>
+      </Reveal>
+    </section>
+  );
+}
+
 // ---- Player cards + compare (live data) ----
 
 /** Tilts its child in 3D towards the pointer. */
@@ -880,6 +905,7 @@ export function Landing({ showcase }: { showcase: Showcase | null }) {
       <Header />
       <Hero />
       <Marquee />
+      <RateStrip />
       <How />
       {showcase ? <Cards data={showcase} /> : null}
       {showcase ? <Tour data={showcase} /> : null}

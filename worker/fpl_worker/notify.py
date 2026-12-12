@@ -7,8 +7,14 @@
               not "available", or a different chance of playing). Each status change is sent once. The first
               run for a user only records the current flags, so turning alerts on doesn't send old news.
 
+  --plan-changes  Run by the 2-hourly refresh after re-optimizing: within PLAN_WINDOW_H of the deadline, if a
+              user's plan for the coming GW changed (transfers, captain or chip, e.g. after team news), push
+              "Your GW12 plan changed: …". The first plan seen for a GW is only recorded.
+  Email (with --deadline): users who opted in (profiles.email_digest, migration 0025) also get the deadline
+              reminder by email, once per GW. Needs RESEND_API_KEY and EMAIL_FROM; without them email is skipped.
+
 Who gets what: push_subscriptions (one row per device, with the user's choices); what was sent: push_log.
-Needs VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY (the same pair the website uses); without them it does nothing.
+Push needs VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY (the same pair the website uses); without them push is skipped.
 """
 
 from __future__ import annotations
@@ -18,6 +24,7 @@ import json
 import os
 from datetime import datetime, timezone
 
+import httpx
 from dotenv import load_dotenv
 from pywebpush import WebPushException, webpush
 
@@ -25,6 +32,7 @@ from . import db
 
 SUBJECT = "https://pointtakenfpl.com"
 DEADLINE_WINDOW_H = 3
+PLAN_WINDOW_H = 48
 STATUS = {"d": "doubtful", "i": "injured", "s": "suspended", "u": "unavailable", "n": "not in the squad"}
 
 
@@ -76,13 +84,43 @@ def _log(sb, uid: str, kind: str, refs: list[str], sent: bool) -> None:
                   on_conflict="user_id,kind,ref")
 
 
-def deadline(sb, key: str) -> None:
+def _next_deadline(sb) -> tuple[int, datetime] | None:
     now = datetime.now(timezone.utc)
     nxt = sb.table("gw_deadlines").select("gw, deadline").gt("deadline", now.isoformat()).order("deadline").limit(1).execute().data
     if not nxt:
+        return None
+    return nxt[0]["gw"], datetime.fromisoformat(nxt[0]["deadline"].replace("Z", "+00:00"))
+
+
+def _plan(sb, uid: str) -> tuple[str, str] | None:
+    """The user's plan for the coming GW as one line ("Mbeumo → Le Fée · Bench Boost · captain Haaland") and a
+    signature of its decisions (moves, captain, chip) to spot changes. None without a plan."""
+    run = sb.table("optimizer_runs").select("suggested_squad, transfers").eq("user_id", uid).limit(1).execute().data
+    if not run:
+        return None
+    t, squad = run[0].get("transfers") or {}, run[0].get("suggested_squad") or []
+    step = (t.get("path") or [None])[0] or {}
+    cap = next((p["web_name"] for p in squad if p.get("is_captain")), None)
+    if step.get("num"):
+        text = ", ".join(f"{o['web_name']} → {i['web_name']}" for o, i in zip(step["out"], step["in"]))
+        text += f" (−{step['hits'] * 4})" if step.get("hits") else ""
+    else:
+        text = "No transfer: roll it"
+    if step.get("chip"):
+        text += f" · play {step['chip']}"
+    if cap:
+        text += f" · captain {cap}"
+    sig = "|".join([",".join(sorted(str(i.get("fpl_id", i.get("web_name"))) for i in step.get("in") or [])),
+                    str(cap), str(step.get("chip"))])
+    return text, sig
+
+
+def deadline(sb, key: str) -> None:
+    nd = _next_deadline(sb)
+    if not nd:
         return
-    gw, dl = nxt[0]["gw"], datetime.fromisoformat(nxt[0]["deadline"].replace("Z", "+00:00"))
-    left = dl - now
+    gw, dl = nd
+    left = dl - datetime.now(timezone.utc)
     if left.total_seconds() > DEADLINE_WINDOW_H * 3600:
         print(f"  notify: GW{gw} deadline is {left} away — reminders not due yet")
         return
@@ -91,22 +129,91 @@ def deadline(sb, key: str) -> None:
     for uid, subs in _subs(sb, "deadline").items():
         if ref in _logged(sb, uid, "deadline"):
             continue
-        run = sb.table("optimizer_runs").select("suggested_squad, transfers").eq("user_id", uid).limit(1).execute().data
-        plan = "Check your team before the deadline"
-        if run:
-            t, squad = run[0].get("transfers") or {}, run[0].get("suggested_squad") or []
-            step = (t.get("path") or [None])[0]
-            cap = next((p["web_name"] for p in squad if p.get("is_captain")), None)
-            if step and step.get("num"):
-                moves = ", ".join(f"{o['web_name']} → {i['web_name']}" for o, i in zip(step["out"], step["in"]))
-                plan = moves + (f" (−{step['hits'] * 4})" if step.get("hits") else "")
-            else:
-                plan = "No transfer: roll it"
-            if cap:
-                plan += f" · captain {cap}"
-        n = _send(sb, subs, {"title": f"GW{gw} deadline in {h}h {m:02d}m", "body": plan, "url": "/team", "tag": f"deadline-{gw}"})
+        p = _plan(sb, uid)
+        plan = p[0] if p else "Check your team before the deadline"
+        n = _send(sb, subs, {"title": f"GW{gw} deadline in {h}h {m:02d}m", "body": plan, "url": "/team", "tag": f"deadline-{gw}"}, key)
         _log(sb, uid, "deadline", [ref], sent=n > 0)
         print(f"  notify: deadline GW{gw} → {uid[:8]} ({n} device(s))")
+
+
+def plan_changes(sb, key: str) -> None:
+    """Push when a user's plan for the coming GW changes close to the deadline (after team news, injuries)."""
+    nd = _next_deadline(sb)
+    if not nd:
+        return
+    gw, dl = nd
+    if (dl - datetime.now(timezone.utc)).total_seconds() > PLAN_WINDOW_H * 3600:
+        return
+    for uid, subs in _subs(sb, "deadline").items():
+        p = _plan(sb, uid)
+        if not p:
+            continue
+        text, sig = p
+        ref = f"gw{gw}:{sig}"
+        seen = {r for r in _logged(sb, uid, "plan") if r.startswith(f"gw{gw}:")}
+        if ref in seen:
+            continue
+        if not seen:  # first plan seen for this GW: the starting point, not a change
+            _log(sb, uid, "plan", [ref], sent=False)
+            continue
+        n = _send(sb, subs, {"title": f"Your GW{gw} plan changed", "body": text, "url": "/optimizer", "tag": f"plan-{gw}"}, key)
+        _log(sb, uid, "plan", [ref], sent=n > 0)
+        print(f"  notify: plan change GW{gw} → {uid[:8]} ({n} device(s))")
+
+
+def email_deadline(sb) -> None:
+    """The deadline reminder by email for users who opted in (profiles.email_digest), once per GW."""
+    api_key, sender = _clean(os.environ.get("RESEND_API_KEY")), _clean(os.environ.get("EMAIL_FROM"))
+    if not api_key or not sender:
+        print("  notify: RESEND_API_KEY / EMAIL_FROM not set — email skipped")
+        return
+    nd = _next_deadline(sb)
+    if not nd:
+        return
+    gw, dl = nd
+    left = dl - datetime.now(timezone.utc)
+    if left.total_seconds() > DEADLINE_WINDOW_H * 3600:
+        return
+    try:
+        users = sb.table("profiles").select("id").eq("email_digest", True).execute().data
+    except Exception:  # noqa: BLE001 — migration 0025 not applied yet
+        print("  notify: profiles.email_digest missing (migration 0025) — email skipped")
+        return
+    h, m = int(left.total_seconds() // 3600), int(left.total_seconds() % 3600 // 60)
+    ref = f"gw{gw}"
+    for u in users:
+        uid = u["id"]
+        if ref in _logged(sb, uid, "email"):
+            continue
+        try:
+            email = sb.auth.admin.get_user_by_id(uid).user.email
+        except Exception:  # noqa: BLE001
+            email = None
+        if not email:
+            continue
+        p = _plan(sb, uid)
+        plan = p[0] if p else "Check your team before the deadline"
+        html = (
+            f"<div style='font-family:system-ui,sans-serif;max-width:520px'>"
+            f"<h2 style='margin:0 0 8px'>GW{gw} deadline in {h}h {m:02d}m</h2>"
+            f"<p style='font-size:16px;margin:0 0 16px'>{_esc(plan)}</p>"
+            f"<p><a href='{SUBJECT}/team' style='background:#22d3ee;color:#0a1024;padding:10px 16px;border-radius:6px;"
+            f"text-decoration:none;font-weight:600'>Review your team</a></p>"
+            f"<p style='color:#64748b;font-size:12px;margin-top:24px'>You get this because you turned on email reminders. "
+            f"<a href='{SUBJECT}/settings'>Turn them off in Settings</a>.</p></div>"
+        )
+        try:
+            r = httpx.post("https://api.resend.com/emails", headers={"Authorization": f"Bearer {api_key}"}, timeout=20,
+                           json={"from": sender, "to": [email], "subject": f"GW{gw} deadline: {plan}"[:120], "html": html})
+            ok = r.status_code < 300
+        except httpx.HTTPError:
+            ok = False
+        _log(sb, uid, "email", [ref], sent=ok)
+        print(f"  notify: email GW{gw} → {uid[:8]} ({'sent' if ok else 'failed'})")
+
+
+def _esc(t: str) -> str:
+    return t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
 def injuries(sb, key: str) -> None:
@@ -134,7 +241,7 @@ def injuries(sb, key: str) -> None:
             news = (p.get("news") or "").strip()
             lines.append(f"{p['web_name']} ({(p.get('team') or {}).get('short_name', '')}): {what}" + (f", {news}" if news else ""))
         title = f"{new[0]['web_name']} flagged" if len(new) == 1 else f"{len(new)} of your players flagged"
-        n = _send(sb, subs, {"title": title, "body": "\n".join(lines)[:300], "url": "/team", "tag": "injuries"})
+        n = _send(sb, subs, {"title": title, "body": "\n".join(lines)[:300], "url": "/team", "tag": "injuries"}, key)
         _log(sb, uid, "flag", [r for r, p in refs.items() if p in new], sent=n > 0)
         print(f"  notify: {len(new)} flag(s) → {uid[:8]} ({n} device(s))")
 
@@ -143,17 +250,22 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Push notifications: deadline reminders and injury alerts.")
     parser.add_argument("--deadline", action="store_true")
     parser.add_argument("--injuries", action="store_true")
+    parser.add_argument("--plan-changes", action="store_true")
     args = parser.parse_args()
     load_dotenv()
+    sb = db.get_client()
+    if args.deadline:
+        email_deadline(sb)  # independent of push keys
     key = _clean(os.environ.get("VAPID_PRIVATE_KEY"))
     if not key:
-        print("notify: VAPID_PRIVATE_KEY not set — skipped")
+        print("notify: VAPID_PRIVATE_KEY not set — push skipped")
         return
-    sb = db.get_client()
     if args.deadline:
         deadline(sb, key)
     if args.injuries:
         injuries(sb, key)
+    if args.plan_changes:
+        plan_changes(sb, key)
 
 
 if __name__ == "__main__":

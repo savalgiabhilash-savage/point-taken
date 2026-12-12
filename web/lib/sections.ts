@@ -17,6 +17,7 @@ export const SECTIONS: Section[] = [
       { href: "/team", label: "Live & squad" },
       { href: "/optimizer", label: "Transfers" },
       { href: "/chips", label: "Chips" },
+      { href: "/rate", label: "Rate" },
     ],
   },
   {
@@ -27,6 +28,8 @@ export const SECTIONS: Section[] = [
       { href: "/differentials", label: "Differentials" },
       { href: "/fixtures", label: "Fixtures" },
       { href: "/compare", label: "Compare" },
+      { href: "/lineups", label: "Line-ups" },
+      { href: "/set-pieces", label: "Set pieces" },
     ],
   },
   {

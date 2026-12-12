@@ -43,6 +43,8 @@ const AWAY_MS = 7 * 24 * 60 * 60 * 1000;
 async function markSeen(supabase: ReturnType<typeof createServerClient>, userId: string, response: NextResponse) {
   try {
     response.cookies.set(SEEN_COOKIE, "1", { maxAge: SEEN_EVERY_S, httpOnly: true, sameSite: "lax", path: "/" });
+    // One row per user per day for the Control room funnel (migration 0025; fails quietly before it runs).
+    await supabase.from("user_activity").upsert({ user_id: userId }, { onConflict: "user_id,day", ignoreDuplicates: true });
     const { data: prof, error } = await supabase.from("profiles").select("last_seen_at, fpl_entry_id").eq("id", userId).maybeSingle();
     if (error) return; // e.g. column missing before migration 0013; retried after the cookie expires
     if (!prof) return; // no profile yet (connects their FPL team in Settings first)

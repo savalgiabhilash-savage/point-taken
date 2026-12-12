@@ -73,7 +73,8 @@ jobs:
       - name: Optimize (multi-week + chips)
         run: uv run python -m fpl_worker.optimize --plan
 
-      # 7) Push alerts: a player in a subscriber's squad newly flagged (needs VAPID secrets; skips without).
-      - name: Notify (injury alerts)
+      # 7) Push alerts: a player in a subscriber's squad newly flagged, and (within 48 h of the deadline) a
+      #    changed plan for the coming GW (needs VAPID secrets; skips without).
+      - name: Notify (injury + plan-change alerts)
         continue-on-error: true
-        run: uv run python -m fpl_worker.notify --injuries
+        run: uv run python -m fpl_worker.notify --injuries --plan-changes

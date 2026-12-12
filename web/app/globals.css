@@ -252,3 +252,8 @@ body::before {
 @keyframes lp-float { 50% { translate: 0 -10px; } }
 .lp-float { animation: lp-float 5s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .lp-grow-l, .lp-progress, .lp-float { animation: none; } }
+
+/* Rate my team: score ring draws in */
+.lp-ring { animation: lp-ring 1.2s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes lp-ring { from { stroke-dasharray: 0 400; } }
+@media (prefers-reduced-motion: reduce) { .lp-ring { animation: none; } }

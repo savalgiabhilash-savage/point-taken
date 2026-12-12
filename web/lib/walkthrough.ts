@@ -1,0 +1,39 @@
+// Onboarding walkthrough (shown once to new signed-in users) and "What's new" release notes (one card per
+// release, opening a walkthrough of its features). What each user has seen is kept in their Supabase auth
+// user_metadata (onboarded, seen_release), so it follows them across devices without a migration.
+// Adding a feature: add a release at the top of RELEASES (newest first) with a new id.
+
+export type Step = { icon: string; title: string; body: string; href?: string; cta?: string };
+export type Release = { id: string; date: string; title: string; steps: Step[] };
+
+export const ONBOARDING: Step[] = [
+  { icon: "Sparkles", title: "Welcome to Point Taken", body: "Projected points for every player, then a week-by-week plan for your transfers, captain and chips, with the reasons. Here's a 60-second tour." },
+  { icon: "ScanLine", title: "1. Connect your FPL team", body: "Add your public FPL team ID in Settings (no password). Your squad, bank, free transfers and chips then sync automatically.", href: "/settings#team", cta: "Connect my team" },
+  { icon: "Shirt", title: "2. My Team: live & this week", body: "Your squad on a pitch, live points and mini-league ranks during a gameweek, and a checklist of what to set before the deadline.", href: "/team", cta: "Open My Team" },
+  { icon: "Wand2", title: "3. Your transfer plan", body: "The optimizer plans when to transfer, roll or take a hit over the weeks ahead. Every move shows Why it helps and how risky it is. Re-planned every 2 hours.", href: "/optimizer", cta: "See my plan" },
+  { icon: "Layers", title: "4. Chips", body: "The best week for Wildcard, Free Hit, Bench Boost and Triple Captain, timed together with your transfers.", href: "/chips", cta: "Open Chips" },
+  { icon: "Gauge", title: "5. Rate my team", body: "A score out of 100, your 3 weakest spots and the best transfer for each. Share it with your mini-league.", href: "/rate", cta: "Rate my team" },
+  { icon: "Search", title: "6. Scout", body: "Players and how every projection is built, form, differentials, the fixture ticker, compare, predicted line-ups and set-piece takers.", href: "/players", cta: "Open Scout" },
+  { icon: "Brain", title: "7. Ask AI", body: "The round chat button, bottom right: ask about captains, hits or chips. It answers from the app's real numbers.", },
+  { icon: "Bell", title: "8. Never miss a deadline", body: "Turn on notifications for deadline reminders, plan changes after team news and injury alerts.", href: "/settings#notifications", cta: "Turn on reminders" },
+];
+
+export const RELEASES: Release[] = [
+  {
+    id: "2026-12-12",
+    date: "12 Dec 2026",
+    title: "Rate my team, line-ups, set pieces and smarter alerts",
+    steps: [
+      { icon: "Gauge", title: "Rate my team", body: "Any FPL team ID gets a score out of 100, its 3 weakest spots with the best transfer for each, and an image to share.", href: "/rate", cta: "Rate my team" },
+      { icon: "Users", title: "Predicted line-ups", body: "Every club's predicted XI for the next gameweek, who's new and who's dropped, with your players highlighted.", href: "/lineups", cta: "See line-ups" },
+      { icon: "Target", title: "Set pieces", body: "Penalty, corner and free-kick takers at every club, first to third choice.", href: "/set-pieces", cta: "See set pieces" },
+      { icon: "Bell", title: "Plan-change alerts", body: "In the last 48 hours before a deadline, a push if team news changes your transfers, captain or chip. The deadline reminder now names your chip too.", href: "/settings#notifications", cta: "Notification settings" },
+    ],
+  },
+];
+
+export const LATEST_RELEASE = RELEASES[0].id;
+export const WALKTHROUGH_EVENT = "pt-walkthrough";
+export function openWalkthrough(which: "onboarding" | "new") {
+  window.dispatchEvent(new CustomEvent(WALKTHROUGH_EVENT, { detail: which }));
+}

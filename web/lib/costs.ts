@@ -35,6 +35,7 @@ export const FIXED = [
   { item: "Hosting: Vercel Hobby, Supabase Free, GitHub Actions (public repo)", usd: 0 },
   { item: "News sentiment: ~180 Claude Haiku 4.5 reads a run (~900 tokens in, ~120 out, ≈$0.0015 each), 2 runs a day + deadline runs", usd: 18 },
   { item: "Line-up check before each deadline: one Claude Opus 5 call with web search (~$0.30)", usd: 2 },
+  { item: "Deadline reminder emails (opt-in): Resend free plan, 3,000 emails a month and 100 a day (one email per opted-in user a gameweek; past ~100 opted-in users needs Resend Pro, $20/mo)", usd: 0 },
   { item: "Goalscorer odds: The Odds API free plan (500 credits a month; ~150 used at ~3 pulls of 10 matches a GW)", usd: 0 },
 ];
 export const FIXED_USD = FIXED.reduce((s, f) => s + f.usd, 0);
@@ -70,6 +71,7 @@ export const LINKS: { group: string; items: { label: string; href: string; note?
     items: [
       { label: "Supabase dashboard", href: "https://supabase.com/dashboard/projects", note: "tables, auth users, SQL editor, usage" },
       { label: "Anthropic console: usage & billing", href: "https://console.anthropic.com/usage" },
+      { label: "Resend dashboard", href: "https://resend.com/emails", note: "deadline reminder emails, domain, sending limits" },
       { label: "Dodo Payments dashboard", href: "https://app.dodopayments.com", note: "payments, subscriptions, payouts, webhooks" },
       { label: "FPL API (bootstrap)", href: "https://fantasy.premierleague.com/api/bootstrap-static/" },
     ],
@@ -94,6 +96,6 @@ export const STACK: { layer: string; tools: string }[] = [
   { layer: "Model & optimizer", tools: "Python worker (uv, httpx, soccerdata, rapidfuzz, HiGHS MILP) run by GitHub Actions: refresh every 2 h, news twice a day, deadline run, weekly retune" },
   { layer: "AI", tools: "Claude Haiku 4.5 (Ask AI, news sentiment, screenshot import); Claude Opus 5 with web search (line-up check)" },
   { layer: "Data sources", tools: "FPL API, Understat xG (soccerdata), football-data.co.uk bookmaker odds, The Odds API goalscorer odds, Google News RSS" },
-  { layer: "Notifications", tools: "Web Push (VAPID) from the worker" },
+  { layer: "Notifications", tools: "Web Push (VAPID) from the worker; opt-in deadline emails through Resend" },
   { layer: "Docs", tools: "Blueprint (web/content/architecture.html) served at /docs, published as a Claude artifact and mirrored to Google Docs; Guide at /guide" },
 ];
