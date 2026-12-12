@@ -24,6 +24,11 @@ type Funnel = {
   totals: { signups: number; connected: number; returned: number; email_optin: number };
 };
 
+type UserRow = { email: string | null; name: string | null; team_id: number | null; joined: string; last_active: string | null };
+
+// Active within the last hour (admin_users' last_active is accurate to about an hour).
+const isLive = (iso: string | null) => iso != null && Date.now() - Date.parse(iso) < 60 * 60 * 1000;
+
 const fmtN = (n: number) => n.toLocaleString("en-GB");
 const pctOf = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "—");
 const ago = (iso: string | null) => {
@@ -39,6 +44,9 @@ export default async function ControlPage() {
   const st = (error ? null : data) as Stats | null;
   const fun = await sb.rpc("admin_funnel");
   const fn = (fun.error ? null : fun.data) as Funnel | null;
+  const ur = await sb.rpc("admin_users");
+  const users = (ur.error ? null : ur.data) as UserRow[] | null;
+  const online = (users ?? []).filter((u) => isLive(u.last_active)).length;
   const dbMb = st ? st.db_bytes / 1e6 : null;
   // Database capacity uses the live size: room left / per-user growth.
   const limits = LIMITS.map((l) =>
@@ -72,6 +80,50 @@ export default async function ControlPage() {
           </div>
         ) : (
           <p className="text-sm text-amber-300">Live numbers need database migration 0020 (admin_stats). Run it in the Supabase SQL editor.</p>
+        )}
+      </Section>
+
+      {/* users (migration 0027) */}
+      <Section title="Users">
+        {users ? (
+          <>
+            <p className="mb-2 text-sm text-muted-foreground">
+              <span className="font-semibold text-emerald-400">{online} active in the last hour</span> · {users.length} accounts, most recent first.
+              Accurate to about an hour (session refreshes and page visits).
+            </p>
+            <div className="max-h-[420px] overflow-auto rounded-xl border">
+              <table className="w-full text-sm">
+                <thead className="sticky top-0 bg-card text-left text-xs text-muted-foreground">
+                  <tr><th className="px-3 py-2">User</th><th className="px-3 py-2">FPL team</th><th className="px-3 py-2">Joined</th><th className="px-3 py-2">Last active</th></tr>
+                </thead>
+                <tbody>
+                  {users.map((u, i) => {
+                    const live = isLive(u.last_active);
+                    return (
+                      <tr key={i} className="border-t">
+                        <td className="px-3 py-2">
+                          <div className="flex items-center gap-2">
+                            <span className={`size-2 shrink-0 rounded-full ${live ? "bg-emerald-400" : "bg-muted"}`} />
+                            <div className="min-w-0">
+                              <div className="truncate font-medium">{u.name ?? u.email ?? "—"}</div>
+                              {u.name && u.email && <div className="truncate text-xs text-muted-foreground">{u.email}</div>}
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-3 py-2">
+                          {u.team_id ? <a className="text-brand hover:underline" href={`https://fantasy.premierleague.com/entry/${u.team_id}/history`} target="_blank" rel="noreferrer">{u.team_id}</a> : <span className="text-muted-foreground">not connected</span>}
+                        </td>
+                        <td className="px-3 py-2 text-muted-foreground">{new Date(u.joined).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</td>
+                        <td className={`px-3 py-2 ${live ? "text-emerald-400" : "text-muted-foreground"}`}>{ago(u.last_active)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
+        ) : (
+          <p className="text-sm text-amber-300">The user list needs database migration 0027 (admin_users). Run it in the Supabase SQL editor.</p>
         )}
       </Section>
 
