@@ -23,8 +23,25 @@ DATA_DIR = Path(__file__).resolve().parent.parent / "data" / "understat"
 logging.getLogger("soccerdata").setLevel(logging.WARNING)
 
 
+def understat_reader(season: str = BASELINE_SEASON) -> sd.Understat:
+    """soccerdata's Understat reader on the repo copy. Before any read it opens understat.com once for cookies;
+    that request can't fail the run: if the site is unreachable the copy is still read, and only a read that
+    really needs the site (data missing from the copy) fails."""
+    us = sd.Understat(leagues=LEAGUE, seasons=season, data_dir=DATA_DIR)
+    warm_up = us._ensure_cookies
+
+    def ensure_cookies() -> None:
+        try:
+            warm_up()
+        except Exception as exc:  # noqa: BLE001 — cookies only matter for live requests
+            print(f"  understat.com unreachable for cookies ({exc.__class__.__name__}); reading the stored copy")
+            us._cookies_initialized = True
+
+    us._ensure_cookies = ensure_cookies
+    return us
+
+
 def understat_player_season(season: str = BASELINE_SEASON) -> pd.DataFrame:
     """Per-player season aggregates: team, player, player_id, minutes, xg, np_xg, xa,
     xg_chain, xg_buildup, shots, key_passes, goals, assists, ..."""
-    us = sd.Understat(leagues=LEAGUE, seasons=season, data_dir=DATA_DIR)
-    return us.read_player_season_stats().reset_index()
+    return understat_reader(season).read_player_season_stats().reset_index()

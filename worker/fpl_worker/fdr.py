@@ -11,17 +11,15 @@ take a fallback rating equal to the weakest returning team.
 
 from __future__ import annotations
 
-import soccerdata as sd
-
 from .crosswalk import UNDERSTAT_TO_FPL_TEAM
-from .soccer_stats import BASELINE_SEASON, DATA_DIR, LEAGUE
+from .soccer_stats import BASELINE_SEASON, understat_reader
 
 HOME_ADVANTAGE = 0.25  # on the 1-5 scale: home fixtures a touch easier, away a touch harder
 
 
 def team_ratings(season: str = BASELINE_SEASON) -> dict[str, dict]:
     """Understat team match stats -> {fpl_team_name: {xgf_pg, xga_pg, rating}}."""
-    us = sd.Understat(leagues=LEAGUE, seasons=season, data_dir=DATA_DIR)
+    us = understat_reader(season)
     df = us.read_team_match_stats().reset_index()
 
     acc: dict[str, list[float]] = {}  # team -> [xg_for, xg_against, games]
@@ -58,7 +56,7 @@ def understat_matches(season: str = BASELINE_SEASON) -> list[dict]:
     for the team goals model (team_model.fit)."""
     import pandas as pd
 
-    df = sd.Understat(leagues=LEAGUE, seasons=season, data_dir=DATA_DIR).read_team_match_stats().reset_index()
+    df = understat_reader(season).read_team_match_stats().reset_index()
     out = []
     for _, r in df.iterrows():
         if pd.isna(r["home_xg"]) or pd.isna(r["away_xg"]):
