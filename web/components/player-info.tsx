@@ -2,7 +2,9 @@
 
 import * as React from "react";
 import type { Insight } from "@/lib/insight";
+import Link from "next/link";
 import { CompareLink } from "@/components/compare-link";
+import { playerHref } from "@/lib/player-slug";
 
 // The "i" on every recommended player. Click opens a panel explaining the pick factor by factor:
 // page-specific reasons first ("why"), then the model's own reasoning from /api/insight.
@@ -109,7 +111,12 @@ function InsightDialog({
         {error ? <p className="mt-4 text-sm text-rose-400">{error}</p> : null}
         {!data && !error ? <p className="mt-4 text-sm text-muted-foreground">Loading the model&apos;s reasoning…</p> : null}
         {data?.sections.map((s) => <Section key={s.title} title={s.title} bullets={s.bullets} />)}
-        {data ? <CompareLink playerId={playerId} className="mt-4" /> : null}
+        {data ? (
+          <div className="mt-4 flex flex-wrap gap-2">
+            <CompareLink playerId={playerId} />
+            <Link href={playerHref(playerId, data.player.name)} className="press inline-flex h-9 items-center rounded-md border border-border bg-card px-3 font-display text-sm hover:border-brand/60">Full player page</Link>
+          </div>
+        ) : null}
       </div>
     </div>
   );

@@ -51,7 +51,7 @@ export async function loadShowcase(): Promise<Showcase | null> {
     const xiPlayers = [...pick("GK", 1), ...mid(pick("DEF", 3)), ...mid(pick("MID", 4)), ...mid(pick("FWD", 3))];
     const capId = xiPlayers.reduce((c, p) => (p.xp1 > c.xp1 ? p : c), xiPlayers[0])?.id;
     const heroXi = xiPlayers.length === 11
-      ? xiPlayers.map((p) => ({ name: p.name, photo: p.photo, xp: p.xp1, cap: p.id === capId }))
+      ? xiPlayers.map((p) => ({ name: p.name, photo: p.photo, xp: p.xp1, cap: p.id === capId, card: p }))
       : null;
     return { cards: players.slice(0, 3), pair: [top, rival], ticker, diffs, gws, pool, deadline, heroXi };
   } catch {

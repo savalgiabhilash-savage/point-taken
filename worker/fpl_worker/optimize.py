@@ -41,6 +41,10 @@ BENCH_WEIGHT = 0.1      # outfield bench: the share of his points expected to co
 BENCH_WEIGHT_GK = 0.1   # bench GK: only plays if your starting GK misses. 0 / 0.03 tested 2026-10-18: one season
                         # +140-160, another -70; no consistent gain. Outfield 0.2 / 0.3 were worse almost everywhere.
 HIT_COST = 4
+# Lock / ban (profiles.plan_lock / plan_ban, migration 0026), set per user by run_plan like HIT_COST: a locked
+# player is in the squad in every GW of the plan, a banned one in none (owned → sold this GW). Free Hit teams
+# respect bans but not locks (a one-week team).
+FORCE: dict[str, set[int]] = {"lock": set(), "ban": set()}
 FT_CAP = 5              # 2026/27: free transfers accumulate up to 5
 DECAY = 0.9            # discount future GWs in the objective (uncertainty grows with distance)
 # Hit guard: a -4 this GW must pay for itself within this many GWs (the hit plan's projected XI points over
@@ -355,6 +359,10 @@ def _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, ft_unlimited=
     pen = [h.addVariable(0, 15) for _ in range(H)]        # paid (hit) transfers at GW g
 
     teams = set(team)
+    for i in range(n):
+        if ids[i] in FORCE["lock"] or ids[i] in FORCE["ban"]:
+            for g in range(H):
+                h.addConstr(own[i][g] == (1 if ids[i] in FORCE["lock"] else 0))
     for g in range(H):
         h.addConstr(sum(own[i][g] for i in range(n)) == 15)
         h.addConstr(sum(cost[i] * own[i][g] for i in range(n)) <= budget)
@@ -523,7 +531,8 @@ def _fh_squad(fh_pool: list[dict], budget: int, xp_by_gw: dict, g: int) -> tuple
     # at his selling price, or the solver can pick both copies (e.g. Haaland twice).
     first = {}
     for u in fh_pool:
-        first.setdefault(u["fpl_id"], u)
+        if u["fpl_id"] not in FORCE["ban"]:
+            first.setdefault(u["fpl_id"], u)
     uni = [{**u, "is_current": False, "xp5": xp_by_gw.get(u["fpl_id"], {}).get(g, 0.0),
             "xpn": xp_by_gw.get(u["fpl_id"], {}).get(g, 0.0)} for u in first.values()]
     uni = [u for u in uni if u["xp5"] > 0.5] or uni
@@ -1142,7 +1151,38 @@ def _last_horizon(sb, user_id, default=DEFAULT_HORIZON):
         return default
 
 
+def _lock_ban(sb, user_id) -> tuple[set[int], set[int]]:
+    """The user's locked and banned players (migration 0026); none if unset or the columns don't exist yet."""
+    if user_id == "me":
+        return set(), set()
+    try:
+        rows = sb.table("profiles").select("plan_lock, plan_ban").eq("id", user_id).limit(1).execute().data
+        r = rows[0] if rows else {}
+        return set(r.get("plan_lock") or []), set(r.get("plan_ban") or [])
+    except Exception:  # noqa: BLE001 — before migration 0026
+        return set(), set()
+
+
 def run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
+    lock, ban = _lock_ban(sb, user_id)
+    FORCE["lock"], FORCE["ban"] = lock - ban, ban
+    try:
+        try:
+            _run_plan(sb, user_id, horizon, profile)
+        except RuntimeError as exc:
+            if not (lock or ban):
+                raise
+            # No legal squad with these locks/bans (budget, 3-per-club, position counts): plan without them and
+            # say so on the Optimizer page (transfers.forced.ignored).
+            print(f"  lock/ban made the plan impossible ({exc}); planning without them")
+            FORCE["lock"], FORCE["ban"], FORCE["ignored"] = set(), set(), {1}
+            _run_plan(sb, user_id, horizon, profile)
+    finally:
+        FORCE.pop("ignored", None)
+        FORCE["lock"], FORCE["ban"] = set(), set()
+
+
+def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
     pool, all_gws, short_by_id, xp5_by_id, xpn_by_id, xp_by_gw = load_pool(sb)
     if not all_gws:
         print("No projections found — run the model first.")
@@ -1189,6 +1229,13 @@ def run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
     owned = [{"fpl_id": c["fpl_id"], "web_name": c["web_name"], "position": c["position"],
               "team_short": c["team_short"]} for c in current]
     universe = _bounded_universe(current, pool)
+    if FORCE["lock"] or FORCE["ban"]:
+        # Locked players must be in the solver's pool; banned ones you don't own are dropped (owned ones stay so
+        # the MILP can sell them).
+        have = {u["fpl_id"] for u in universe}
+        universe += [p for p in pool if p["fpl_id"] in FORCE["lock"] and p["fpl_id"] not in have]
+        universe = [u for u in universe if u["fpl_id"] not in FORCE["ban"] or u["fpl_id"] in current_ids]
+        print(f"  locked {sorted(FORCE['lock'])}, banned {sorted(FORCE['ban'])}")
 
     budget = sum(c["cost"] for c in current) + state["bank"]
     ft = state["free_transfers"]
@@ -1294,6 +1341,8 @@ def run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
         # The squad this plan was computed against, so the web can detect when the user's team has
         # changed since (upload/sync) and flag the plan as stale until the next optimize run.
         "based_on": sorted(current_ids),
+        # Lock / ban applied to this plan (ignored = they made it impossible, so it was planned without them).
+        "forced": {"lock": sorted(FORCE["lock"]), "ban": sorted(FORCE["ban"]), "ignored": bool(FORCE.get("ignored"))},
         # Selling price of each owned player (tenths of £m; purchase + half the rise), for the web Planner's
         # budget. Empty when FPL's transfer history couldn't be read (the Planner then uses current prices).
         "sell": {str(k): v for k, v in sell.items()},

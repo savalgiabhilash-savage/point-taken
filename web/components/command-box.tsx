@@ -1,5 +1,6 @@
 "use client";
 
+import { playerHref } from "@/lib/player-slug";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -91,7 +92,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
           key: `c${c.short}`, href: `/form/${c.short.toLowerCase()}`, label: c.name, sub: "Club · form, key players and fixtures", kind: "club" as const,
         })),
         ...nameMatches(q, names?.players ?? [], (p) => [p.name, p.full]).slice(0, 5).map((p) => ({
-          key: `p${p.id}`, href: `/compare?p=${p.id}`, label: p.name, sub: `${p.team} · ${p.own.toFixed(1)}% owned · open in Compare`, kind: "player" as const,
+          key: `p${p.id}`, href: playerHref(p.id, p.name), label: p.name, sub: `${p.team} · ${p.own.toFixed(1)}% owned · player page`, kind: "player" as const,
         })),
       ]
     : FEATURES.filter((f) => POPULAR.includes(f.href)).map((f) => ({ key: `f${f.href}${f.label}`, href: f.href, label: f.label, sub: `${f.where} · ${f.desc}`, kind: "feature" as const }));

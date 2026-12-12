@@ -8,6 +8,7 @@ import { Loader2 } from "lucide-react";
 import { RECOMMENDED_HORIZON, furthestSkill, replayFor } from "@/lib/horizon";
 import { RiskSwitch } from "@/components/play-style";
 import { RISK, type Risk } from "@/lib/play-style";
+import { LockBan, type Pinned } from "@/components/lock-ban";
 
 // Horizon slider (1..gameweeks left) + "Optimize my squad" button. The optimizer is a Python MILP
 // that runs on GitHub Actions (it can't run in a serverless function), so this fires a cloud run for
@@ -18,12 +19,16 @@ export function OptimizeControls({
   userId,
   lastComputedAt,
   risk = "balanced",
+  lock = [],
+  ban = [],
 }: {
   initialHorizon: number;
   maxHorizon: number;
   userId: string;
   lastComputedAt: string | null;
   risk?: Risk;
+  lock?: Pinned[];
+  ban?: Pinned[];
 }) {
   const router = useRouter();
   const cap = Math.max(1, Math.min(maxHorizon || 5, 38));
@@ -126,6 +131,16 @@ export function OptimizeControls({
           {busy ? "Optimizing…" : "Optimize my squad"}
         </button>
       </div>
+      <LockBan
+        lock={lock}
+        ban={ban}
+        disabled={busy}
+        onReplan={() => {
+          setBusy(true);
+          setMsg("Re-planning with your locks and bans — runs in the cloud, ~1–2 min.");
+          follow();
+        }}
+      />
       <p className="mt-2 text-xs text-muted-foreground">
         Choose how many upcoming gameweeks to plan over — 1 to {cap} (the gameweeks left with projections).
       </p>

@@ -80,6 +80,7 @@ type Transfers = {
   based_on?: number[]; // the squad (element ids) this plan was computed against
   sell?: Record<string, number>; // selling price of each owned player (tenths of £m)
   risk?: { profile: string; cost_gw?: number; cost_plan?: number; balanced_captain?: string | null };
+  forced?: { lock: number[]; ban: number[]; ignored: boolean };
 };
 
 const POS_ACCENT: Record<Position, string> = {
@@ -256,6 +257,12 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
   const { data: prof } = await supabase.from("profiles").select("risk").eq("id", userId).maybeSingle();
   const risk = asRisk(prof?.risk);
   const transfers = (run.transfers ?? null) as Transfers | null;
+  // Lock / ban (migration 0026; separate query so a missing column doesn't lose the risk profile above).
+  const { data: lb } = await supabase.from("profiles").select("plan_lock, plan_ban").eq("id", userId).maybeSingle();
+  const lbIds = [...((lb?.plan_lock as number[] | null) ?? []), ...((lb?.plan_ban as number[] | null) ?? [])];
+  const { data: lbNames } = lbIds.length ? await supabase.from("players").select("fpl_id, web_name").in("fpl_id", lbIds) : { data: [] };
+  const nameOf = new Map((lbNames ?? []).map((p) => [p.fpl_id as number, p.web_name as string]));
+  const pinned = (ids: number[] | null) => (ids ?? []).map((id) => ({ id, name: nameOf.get(id) ?? `#${id}` }));
 
   // Staleness: the optimizer runs on a schedule (and after a team change), NOT live on this page.
   // Compare the user's current squad to the one the plan was computed against; if they differ, the
@@ -390,7 +397,14 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
         userId={userId}
         lastComputedAt={(run.created_at as string | null) ?? null}
         risk={risk}
+        lock={pinned(lb?.plan_lock as number[] | null)}
+        ban={pinned(lb?.plan_ban as number[] | null)}
       />
+      {transfers?.forced?.ignored ? (
+        <p className="mt-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+          Your locks and bans left no legal squad (budget, 3 per club or positions), so this plan ignores them. Remove one and re-plan.
+        </p>
+      ) : null}
 
       {stale && (
         <div className="mt-5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3">

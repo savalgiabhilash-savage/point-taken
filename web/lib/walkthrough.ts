@@ -20,6 +20,18 @@ export const ONBOARDING: Step[] = [
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-12b",
+    date: "12 Dec 2026",
+    title: "Rivals, lock / ban, previews, player pages and weekly report cards",
+    steps: [
+      { icon: "Brain", title: "Gameweek preview", body: "Captains, transfers, differentials, fixtures and injuries for the week ahead, written from our numbers about two days before each deadline.", href: "/preview", cta: "Read the preview" },
+      { icon: "Users", title: "Mini-league rivals", body: "Every rival's captain, chips left and the players that decide your league, with your chance to win it.", href: "/leagues", cta: "See my rivals" },
+      { icon: "Wand2", title: "Lock / ban in the optimizer", body: "Force a player into your plan or keep one out, then re-plan for free.", href: "/optimizer", cta: "Open Transfers" },
+      { icon: "Search", title: "Player pages", body: "Every player's projected points for 5 gameweeks and how each is built, fixtures and news. Search a player to open one.", href: "/players", cta: "Open Scout" },
+      { icon: "Target", title: "We said / it happened", body: "A shareable card each gameweek: what we projected against what actually happened, hits and misses included.", href: "/accuracy", cta: "See Accuracy" },
+    ],
+  },
+  {
     id: "2026-12-12",
     date: "12 Dec 2026",
     title: "Rate my team, line-ups, set pieces and smarter alerts",

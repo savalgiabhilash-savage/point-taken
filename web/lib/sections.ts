@@ -17,6 +17,7 @@ export const SECTIONS: Section[] = [
       { href: "/team", label: "Live & squad" },
       { href: "/optimizer", label: "Transfers" },
       { href: "/chips", label: "Chips" },
+      { href: "/leagues", label: "Rivals" },
       { href: "/rate", label: "Rate" },
     ],
   },
@@ -36,6 +37,7 @@ export const SECTIONS: Section[] = [
     key: "predict", label: "Predict", Icon: Sparkles, color: "#818cf8",
     pages: [
       { href: "/best", label: "Best XI" },
+      { href: "/preview", label: "Preview" },
       { href: "/accuracy", label: "Accuracy" },
     ],
   },

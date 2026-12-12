@@ -1,5 +1,6 @@
 import { createSupabaseServerClient } from "@/lib/supabase";
 import { createServerSupabase } from "@/lib/supabase/server";
+import Link from "next/link";
 import { PageHeader } from "@/components/shell";
 
 
@@ -127,6 +128,16 @@ export default async function AccuracyPage() {
         <li>• Lower RMSE is better; rank correlation (ρ) and top-20 points are higher-is-better</li>
       </ul>
       </PageHeader>
+
+      {perGw.length ? (
+        <section className="mt-6 rounded-2xl border border-brand/30 bg-brand-soft p-4">
+          <h2 className="font-display text-lg">We said / it happened</h2>
+          <p className="text-sm text-muted-foreground">A shareable card for each finished gameweek: the Best XI and captain against real points, top hits and misses.</p>
+          <div className="mt-3 flex flex-wrap gap-1.5 text-sm">
+            {perGw.map((g) => <Link key={g.gw} href={`/accuracy/gw/${g.gw}`} className="rounded-md border border-border bg-card px-2.5 py-1 hover:border-brand">GW{g.gw}</Link>)}
+          </div>
+        </section>
+      ) : null}
 
       <section className="mt-6 rounded-2xl border border-border bg-card p-4">
         <h2 className="font-display text-lg">Data health</h2>

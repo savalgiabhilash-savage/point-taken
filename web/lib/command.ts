@@ -29,6 +29,10 @@ export const FEATURES: Feature[] = [
   { href: "/compare", label: "Compare players", where: "Scout › Compare", desc: "2 or 3 players side by side", words: "compare vs versus head to head or which" },
   // Predict
   { href: "/best", label: "Best XI", where: "Predict › Best XI", desc: "The best possible team this gameweek", words: "best xi best team dream team eleven" },
+  { href: "/preview", label: "Gameweek preview", where: "Predict › Preview", desc: "This week's captains, transfers, differentials, fixtures and injuries, written from our numbers", words: "preview gameweek preview weekly article captains transfers differentials fixtures injuries blog" },
+  { href: "/leagues", label: "Mini-league rivals", where: "My Team › Rivals", desc: "Rivals' captains, chips left, the players that decide your league and your chance to win it", words: "rivals mini league mini-league league h2h chance to win captains chips threats differentials" },
+  { href: "/optimizer", label: "Lock / ban players", where: "My Team › Transfers", desc: "Force a player into your plan or keep one out, then re-plan", words: "lock ban force exclude keep must have avoid optimizer plan" },
+  { href: "/accuracy", label: "We said / it happened", where: "Predict › Accuracy", desc: "A shareable card per gameweek: our predictions against actual points", words: "we said it happened gameweek review weekly accuracy card hits misses share" },
   { href: "/accuracy", label: "Accuracy", where: "Predict › Accuracy", desc: "How the predictions scored against actual points", words: "accuracy accurate predictions track record how good" },
   // Help & settings
   { href: "/guide#tour", label: "Welcome tour & what's new", where: "Help › Guide", desc: "Replay the feature walkthrough or see what's new", words: "tour walkthrough onboarding welcome tutorial what's new whats new updates release new features changelog" },

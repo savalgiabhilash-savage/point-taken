@@ -40,3 +40,9 @@ jobs:
         run: uv run python -m fpl_worker.news_job --run
 
       # Predicted line-ups run once per GW, in the pre-deadline run (deadline.yml), to save Claude credits.
+
+      # Weekly GW preview (Claude, from our numbers): writes once per GW, inside 48 h of the deadline.
+      - name: GW preview
+        if: ${{ env.ANTHROPIC_API_KEY != '' }}
+        continue-on-error: true
+        run: uv run python -m fpl_worker.preview --run

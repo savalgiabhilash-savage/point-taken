@@ -34,6 +34,7 @@ export const usersFor = (l: Limit) => Math.floor(l.free / l.perUser);
 export const FIXED = [
   { item: "Hosting: Vercel Hobby, Supabase Free, GitHub Actions (public repo)", usd: 0 },
   { item: "News sentiment: ~180 Claude Haiku 4.5 reads a run (~900 tokens in, ~120 out, ≈$0.0015 each), 2 runs a day + deadline runs", usd: 18 },
+  { item: "Gameweek preview: one Claude Opus 5 call a gameweek (~6k tokens in, ~1.5k out, ~$0.10; a second call only if a number fails the check)", usd: 1 },
   { item: "Line-up check before each deadline: one Claude Opus 5 call with web search (~$0.30)", usd: 2 },
   { item: "Deadline reminder emails (opt-in): Resend free plan, 3,000 emails a month and 100 a day (one email per opted-in user a gameweek; past ~100 opted-in users needs Resend Pro, $20/mo)", usd: 0 },
   { item: "Goalscorer odds: The Odds API free plan (500 credits a month; ~150 used at ~3 pulls of 10 matches a GW)", usd: 0 },

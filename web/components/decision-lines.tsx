@@ -6,11 +6,22 @@ const TONE: Record<Level, string> = {
   Low: "bg-emerald-500/15 text-emerald-300",
 };
 
-/** The two lines shown under every optimizer decision: Why, then each risk with its level. */
+/** Why + risks for an optimizer decision, folded behind an "i" button (only the label shows until opened).
+ *  Native <details>, so it works in server components with no client JS. */
 export function DecisionLines({ lines, label }: { lines: Lines; label?: string }) {
   return (
-    <div className="space-y-0.5 text-xs leading-snug">
-      {label ? <div className="font-semibold text-foreground">{label}</div> : null}
+    <details className="group text-xs leading-snug">
+      <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden">
+        {label ? <span className="font-semibold text-foreground">{label}</span> : <span className="text-muted-foreground">Why &amp; risks</span>}
+        <span
+          className="inline-flex size-4 items-center justify-center rounded-full border border-border text-[10px] font-bold italic text-muted-foreground group-open:border-brand group-open:text-brand"
+          aria-label="Why and risks"
+          title="Why and risks"
+        >
+          i
+        </span>
+      </summary>
+      <div className="mt-1 space-y-0.5">
       <div className="text-muted-foreground">
         <span className="font-semibold text-foreground">Why: </span>
         {lines.why}
@@ -25,6 +36,7 @@ export function DecisionLines({ lines, label }: { lines: Lines; label?: string }
           </span>
         ))}
       </div>
-    </div>
+      </div>
+    </details>
   );
 }

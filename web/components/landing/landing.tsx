@@ -149,8 +149,9 @@ function Hero({ deadline, xi }: { deadline: Showcase["deadline"]; xi: HeroPlayer
         <div className="lp-beam lp-beam-l" />
         <div className="lp-beam lp-beam-r" />
         <div className="lp-grid absolute inset-0" />
-        <HeroCanvas progress={progress} xi={xi} />
+        <HeroCanvas progress={progress} xi={xi} bare={!!xi?.every((p) => p.card)} />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-background to-transparent" />
+        {xi?.every((p) => p.card) ? <HeroCards xi={xi} /> : null}
 
         {/* Phase A: the promise */}
         <div className="lp-phase-a absolute inset-x-0 top-0 flex flex-col items-center px-5 pt-28 text-center sm:pt-32">
@@ -191,6 +192,43 @@ function Hero({ deadline, xi }: { deadline: Showcase["deadline"]; xi: HeroPlayer
         </div>
       </div>
     </section>
+  );
+}
+
+// The real best 3-4-3 as full FUT cards over the pitch, back line (forwards) to front (keeper), each row a little
+// bigger as it nears the camera. --cw (the keeper card's width) fits 4 rows in the space under the caption.
+// Rows rise in one after another as the scroll finishes the pitch (--p from the sticky hero).
+const XI_ROWS: { from: number; to: number; scale: number }[] = [
+  { from: 8, to: 11, scale: 0.8 }, // FWD
+  { from: 4, to: 8, scale: 0.87 }, // MID
+  { from: 1, to: 4, scale: 0.93 }, // DEF
+  { from: 0, to: 1, scale: 1 }, // GK
+];
+
+function HeroCards({ xi }: { xi: HeroPlayer[] }) {
+  return (
+    <div className="pointer-events-none absolute inset-x-0 bottom-[3vh] flex flex-col items-center gap-[1.2vh] [--cw:min(21vw,calc((100dvh-330px)/5.2))] sm:[--cw:min(10vw,150px,calc((100dvh-310px)/5.2))]">
+      {XI_ROWS.map((r, k) => (
+        <div
+          key={k}
+          className="flex justify-center gap-[2vw] sm:gap-[1.6vw]"
+          style={{
+            opacity: `clamp(0, calc((var(--p) - ${0.66 + k * 0.05}) / 0.1), 1)`,
+            transform: `translateY(calc((1 - clamp(0, calc((var(--p) - ${0.66 + k * 0.05}) / 0.1), 1)) * 40px))`,
+          }}
+        >
+          {xi.slice(r.from, r.to).map((pl) => (
+            <div key={pl.name} className="relative" style={{ width: `calc(var(--cw) * ${r.scale})` }}>
+              <FutCard p={pl.card!} />
+              <span className={`absolute -bottom-[0.6vh] left-1/2 inline-flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[clamp(9px,0.8vw,12px)] font-bold backdrop-blur ${pl.cap ? "border-brand bg-[#0a1024]/90 text-brand" : "border-brand/40 bg-[#0a1024]/85 text-foreground"}`}>
+                {pl.cap ? <span className="grid size-[1.3em] place-items-center rounded-full bg-brand text-[0.8em] text-[#06132a]">C</span> : null}
+                {pl.xp.toFixed(1)} xP
+              </span>
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
   );
 }
 

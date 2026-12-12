@@ -1,13 +1,14 @@
 "use client";
 
 import * as React from "react";
+import type { ComparePlayer } from "@/lib/compare";
 
 // Landing hero: a field of floodlit particles that assembles itself into a football pitch (seen from behind one
 // goal, in perspective) with a projected XI, as the visitor scrolls. `progress` (0..1) comes from the sticky
 // hero's scroll position; 0 = loose particles, 1 = pitch and XI fully formed with xPts pills.
 // Pure canvas, no libraries. Reduced motion: drawn once, fully formed.
 // With `xi` (this week's real best 3-4-3) each spot shows the player's FPL photo, name and next-GW xPts;
-// without it, the example labels below.
+// without it, the example labels below. `bare`: pitch only (the landing lays full FUT cards over it instead).
 
 type P = { sx: number; sy: number; vx: number; vy: number; tx: number; tz: number; delay: number; hue: number; r: number };
 
@@ -44,9 +45,10 @@ const XI: { x: number; z: number; pos: string; xp: string; cap?: boolean }[] = [
   { x: -20, z: 68, pos: "FWD", xp: "5.3" }, { x: 0, z: 72, pos: "FWD", xp: "6.8", cap: true }, { x: 20, z: 68, pos: "FWD", xp: "4.7" },
 ];
 
-export type HeroPlayer = { name: string; photo: string | null; xp: number; cap: boolean };
+export type HeroPlayer = { name: string; photo: string | null; xp: number; cap: boolean; card?: ComparePlayer };
 
-export function HeroCanvas({ progress, xi }: { progress: React.RefObject<number>; xi?: HeroPlayer[] | null }) {
+// bare: the pitch only (the hero lays the real players over it as full cards).
+export function HeroCanvas({ progress, xi, bare = false }: { progress: React.RefObject<number>; xi?: HeroPlayer[] | null; bare?: boolean }) {
   const ref = React.useRef<HTMLCanvasElement>(null);
 
   React.useEffect(() => {
@@ -190,7 +192,7 @@ export function HeroCanvas({ progress, xi }: { progress: React.RefObject<number>
       }
       // Player glows and xPts pills once the XI has formed.
       const lab = ease((p - 0.66) / 0.22);
-      if (lab > 0) {
+      if (lab > 0 && !bare) {
         XI.forEach((pl, i) => {
           const [x, y, s] = project(pl.x, pl.z, sway);
           const pulse = 1 + 0.15 * Math.sin(t * 2 + i);
@@ -259,7 +261,7 @@ export function HeroCanvas({ progress, xi }: { progress: React.RefObject<number>
       window.removeEventListener("resize", onResize);
       window.removeEventListener("pointermove", onMove);
     };
-  }, [progress, xi]);
+  }, [progress, xi, bare]);
 
   return <canvas ref={ref} aria-hidden className="absolute inset-0 size-full" />;
 }

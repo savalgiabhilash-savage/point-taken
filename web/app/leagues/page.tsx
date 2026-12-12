@@ -1,0 +1,144 @@
+import Link from "next/link";
+import { PageHeader } from "@/components/shell";
+import { createServerSupabase } from "@/lib/supabase/server";
+import { myLeagues, rivalView, type KeyPlayer, type RivalView } from "@/lib/rivals";
+import { playerHref } from "@/lib/player-slug";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Mini-league rivals", robots: { index: false } };
+
+// Mini-league rival view (lib/rivals.ts): standings, rivals' captains and chips, the players that decide the
+// league, and each manager's chance to win it.
+
+function Players({ title, sub, list }: { title: string; sub: string; list: KeyPlayer[] }) {
+  return (
+    <div className="rounded-2xl border border-border bg-card p-4">
+      <h2 className="font-display text-lg">{title}</h2>
+      <p className="text-xs text-muted-foreground">{sub}</p>
+      {list.length ? (
+        <table className="mt-3 w-full text-sm">
+          <thead><tr className="text-left text-[10px] uppercase tracking-wide text-muted-foreground"><th className="pb-1 font-medium">Player</th><th className="pb-1 text-right font-medium">Rivals</th><th className="pb-1 text-right font-medium">You</th><th className="pb-1 text-right font-medium">xPts</th><th className="pb-1 text-right font-medium">Swing</th></tr></thead>
+          <tbody>
+            {list.map((p) => (
+              <tr key={p.id} className="border-t border-border/60">
+                <td className="py-1.5"><Link href={playerHref(p.id, p.name)} className="hover:text-brand">{p.name}</Link> <span className="text-xs text-muted-foreground">{p.team}</span></td>
+                <td className="py-1.5 text-right font-mono tabular-nums">{Math.round(p.eo * 100)}%</td>
+                <td className="py-1.5 text-right font-mono tabular-nums">{p.mine === 0 ? "—" : p.mine === 1 ? "XI" : `×${p.mine}`}</td>
+                <td className="py-1.5 text-right font-mono tabular-nums">{p.xp.toFixed(1)}</td>
+                <td className={`py-1.5 text-right font-mono tabular-nums ${p.impact >= 0 ? "text-emerald-300" : "text-rose-300"}`}>{p.impact >= 0 ? "+" : ""}{p.impact.toFixed(1)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : <p className="mt-3 text-sm text-muted-foreground">None this week.</p>}
+    </div>
+  );
+}
+
+export default async function LeaguesPage({ searchParams }: { searchParams: Promise<{ l?: string }> }) {
+  const sp = await searchParams;
+  const sb = await createServerSupabase();
+  const { data: auth } = await sb.auth.getUser();
+  const header = (
+    <PageHeader title="Rivals">
+      <ul>
+        <li>• Your mini-league up to 50 managers: who&apos;s chasing, their captains and chips left, and the players that decide it</li>
+        <li>• Chance to win: thousands of simulated finishes from each manager&apos;s points per gameweek against the league average so far</li>
+        <li>• Rivals&apos; squads are from the last deadline; FPL hides the next ones until the deadline passes</li>
+      </ul>
+    </PageHeader>
+  );
+  const wrap = (body: React.ReactNode) => <main className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-8">{header}{body}</main>;
+
+  if (!auth.user) return wrap(<p className="mt-4 text-sm text-muted-foreground"><Link href="/login" className="text-brand hover:underline">Log in</Link> and connect your FPL team to see your rivals.</p>);
+  const { data: st } = await sb.from("user_team_state").select("fpl_entry_id").eq("user_id", auth.user.id).order("gw", { ascending: false }).limit(1);
+  const entryId = (st?.[0]?.fpl_entry_id as number | null) ?? null;
+  if (!entryId) return wrap(<p className="mt-4 text-sm text-muted-foreground">Connect your FPL team in <Link href="/settings#team" className="text-brand hover:underline">Settings</Link> to see your rivals.</p>);
+
+  let view: RivalView | null = null;
+  let error = "";
+  let leagues: Awaited<ReturnType<typeof myLeagues>>["leagues"] = [];
+  try {
+    const mine = await myLeagues(entryId);
+    leagues = mine.leagues;
+    const pick = leagues.find((l) => String(l.id) === sp.l) ?? leagues[0];
+    if (pick && mine.gw) view = await rivalView(sb, entryId, pick, mine.gw);
+  } catch (e) {
+    error = e instanceof Error ? e.message : "FPL didn't answer";
+  }
+  if (!leagues.length && !error) return wrap(<p className="mt-4 text-sm text-muted-foreground">You&apos;re not in a private classic league of 50 managers or fewer. Join one on the FPL site and it shows up here.</p>);
+  if (!view) return wrap(<p className="mt-4 text-sm text-amber-400">Couldn&apos;t load your leagues from FPL ({error}). Try again in a minute.</p>);
+
+  const me = view.rows.find((r) => r.me);
+  const leader = view.rows[0];
+  const sameCap = me?.captain ? view.rows.filter((r) => !r.me && r.captain === me.captain).length : 0;
+
+  return wrap(
+    <>
+      {leagues.length > 1 ? (
+        <nav className="mt-5 flex flex-wrap gap-1.5" aria-label="Leagues">
+          {leagues.map((l) => (
+            <Link key={l.id} href={`/leagues?l=${l.id}`} className={`rounded-full border px-3 py-1.5 text-sm ${l.id === view!.league.id ? "border-brand bg-brand-soft" : "border-border text-muted-foreground hover:text-foreground"}`}>{l.name}</Link>
+          ))}
+        </nav>
+      ) : null}
+
+      <section className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[
+          ["Your rank", me ? `${me.rank} of ${view.rows.length}` : "—"],
+          ["Gap to 1st", me ? (me.rank === 1 ? `+${me.total - (view.rows[1]?.total ?? me.total)} ahead` : `${me.total - leader.total} pts`) : "—"],
+          ["Chance to win", me ? `${me.winPct < 1 && me.winPct > 0 ? "<1" : Math.round(me.winPct)}%` : "—"],
+          ["GWs left", String(view.gwsLeft)],
+        ].map(([l, v]) => (
+          <div key={l} className="rounded-lg border border-border bg-card p-3">
+            <div className="text-[11px] text-muted-foreground">{l}</div>
+            <div className="mt-0.5 font-display text-2xl">{v}</div>
+          </div>
+        ))}
+      </section>
+
+      <section className="mt-6 overflow-x-auto rounded-2xl border border-border">
+        <table className="w-full min-w-[640px] text-sm">
+          <thead>
+            <tr className="bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+              <th className="px-3 py-2">#</th><th className="px-3 py-2">Team</th><th className="px-3 py-2 text-right">Total</th><th className="px-3 py-2 text-right">Gap</th>
+              <th className="px-3 py-2 text-right">GW{view.gw}</th><th className="px-3 py-2">Captain</th><th className="px-3 py-2">Chips left</th><th className="px-3 py-2 text-right">Win</th>
+            </tr>
+          </thead>
+          <tbody>
+            {view.rows.map((r) => (
+              <tr key={r.entry} className={`border-t border-border/60 ${r.me ? "bg-brand-soft" : ""}`}>
+                <td className="px-3 py-2 tabular-nums text-muted-foreground">{r.rank}</td>
+                <td className="px-3 py-2"><div className="font-medium">{r.team}</div><div className="text-xs text-muted-foreground">{r.manager}</div></td>
+                <td className="px-3 py-2 text-right font-mono tabular-nums">{r.total}</td>
+                <td className={`px-3 py-2 text-right font-mono tabular-nums ${r.me ? "text-muted-foreground" : r.gap > 0 ? "text-rose-300" : "text-emerald-300"}`}>{r.me ? "—" : `${r.gap > 0 ? "+" : ""}${r.gap}`}</td>
+                <td className="px-3 py-2 text-right font-mono tabular-nums">{r.lastGw}</td>
+                <td className="px-3 py-2">{r.captain ?? "—"}{r.chipPlayed ? <span className="ml-1 rounded bg-amber-400/15 px-1 text-[10px] text-amber-200">{r.chipPlayed}</span> : null}</td>
+                <td className="px-3 py-2"><div className="flex gap-1">{r.chipsLeft.length ? r.chipsLeft.map((c) => <span key={c} className="rounded border border-border px-1 text-[10px]">{c}</span>) : <span className="text-xs text-muted-foreground">none</span>}</div></td>
+                <td className="px-3 py-2 text-right font-mono tabular-nums">{r.winPct < 1 && r.winPct > 0 ? "<1" : Math.round(r.winPct)}%</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <section className="mt-6 grid gap-4 md:grid-cols-2">
+        <Players title="Threats" sub={`Players your rivals have that you don't start; swing = next-GW xPts × (your share − theirs)`} list={view.threats} />
+        <Players title="Your edges" sub="Players you start that few rivals have" list={view.edges} />
+      </section>
+
+      {view.captains.length ? (
+        <section className="mt-6 rounded-2xl border border-border bg-card p-4">
+          <h2 className="font-display text-lg">Captains, GW{view.gw}</h2>
+          <p className="text-xs text-muted-foreground">{me?.captain ? (sameCap ? `${sameCap} of ${view.rows.length - 1} rivals also captained ${me.captain}: no gain or loss on them there.` : `No rival captained ${me.captain}: a differential captain.`) : ""}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {view.captains.map((c) => (
+              <span key={c.name} className={`rounded-full border px-3 py-1 text-sm ${c.mine ? "border-brand bg-brand-soft" : "border-border"}`}>{c.name} <b className="font-mono">{c.count}</b></span>
+            ))}
+          </div>
+        </section>
+      ) : null}
+      <p className="mt-4 text-xs text-muted-foreground">Chance to win assumes half of each manager&apos;s edge over the league average so far carries on, with their usual week-to-week spread. It&apos;s an estimate, not a forecast of anyone&apos;s transfers or chips.</p>
+    </>,
+  );
+}

@@ -28,6 +28,7 @@ export const PUBLIC_PAGES: { path: string; priority: number; freq: "hourly" | "d
   { path: "/lineups", priority: 0.8, freq: "daily" },
   { path: "/set-pieces", priority: 0.7, freq: "daily" },
   { path: "/accuracy", priority: 0.6, freq: "weekly" },
+  { path: "/preview", priority: 0.8, freq: "daily" },
   { path: "/guide", priority: 0.5, freq: "monthly" },
   { path: "/pricing", priority: 0.5, freq: "monthly" },
   { path: "/terms", priority: 0.2, freq: "monthly" },
