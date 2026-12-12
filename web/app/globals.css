@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+/* Tailwind's automatic scan skips app/preview (a folder named "preview"), so list it explicitly. */
+@source "./preview";
 
 /* `dark:` follows the app theme (data-mode is set before paint by the script in layout.tsx). */
 @custom-variant dark (&:where(:root:not([data-mode="light"]) *));
