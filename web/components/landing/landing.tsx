@@ -10,6 +10,10 @@ import { LogoMark } from "@/components/nav";
 import { HeroCanvas } from "@/components/landing/hero-canvas";
 import { CREDIT_COST, FREE_CREDITS, PRODUCTS, PRO_CREDITS } from "@/lib/pricing";
 import { FAQ } from "@/lib/landing-content";
+import { FutCard, ATTRS } from "@/components/fut-card";
+import { fdrClass } from "@/components/compare-detail";
+import type { ComparePlayer } from "@/lib/compare";
+import type { Showcase } from "@/lib/landing-data";
 
 // Public landing page (signed-out visitors at /). Matchday skin tokens only, so it matches the app. Effects are
 // code-only: a scroll-assembled particle pitch (hero-canvas.tsx), a sticky three-step story with live mock
@@ -97,6 +101,8 @@ function Header() {
         </Link>
         <nav className="ml-6 hidden gap-6 text-sm text-muted-foreground md:flex">
           <a href="#how" className="hover:text-foreground">How it works</a>
+          <a href="#cards" className="hover:text-foreground">Player cards</a>
+          <a href="#tour" className="hover:text-foreground">Tour</a>
           <a href="#features" className="hover:text-foreground">Features</a>
           <a href="#pricing" className="hover:text-foreground">Pricing</a>
           <a href="#faq" className="hover:text-foreground">FAQ</a>
@@ -544,13 +550,339 @@ function Footer() {
   );
 }
 
-export function Landing() {
+// ---- Player cards + compare (live data) ----
+
+/** Tilts its child in 3D towards the pointer. */
+function Tilt({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const move = (e: React.PointerEvent) => {
+    const el = ref.current;
+    if (!el || e.pointerType !== "mouse") return;
+    const r = el.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+    el.style.transform = `perspective(900px) rotateY(${x * 16}deg) rotateX(${-y * 16}deg) translateY(-6px)`;
+  };
+  const leave = () => { if (ref.current) ref.current.style.transform = ""; };
+  return (
+    <div ref={ref} onPointerMove={move} onPointerLeave={leave} className={`transition-transform duration-200 ease-out will-change-transform ${className}`}>
+      {children}
+    </div>
+  );
+}
+
+const ROWS: { k: string; l: string; get: (p: ComparePlayer) => number }[] = [
+  { k: "OVR", l: "Overall", get: (p) => p.ovr },
+  ...ATTRS.map((a) => ({ k: a.key, l: a.label, get: (p: ComparePlayer) => p.attrs[a.key] })),
+];
+
+function CompareGlimpse({ a, b }: { a: ComparePlayer; b: ComparePlayer }) {
+  const pick = a.xp5 >= b.xp5 ? a : b;
+  const gap = Math.abs(a.xp5 - b.xp5);
+  const stats: { l: string; va: string; vb: string; win: number }[] = [
+    { l: "Next GW xPts", va: a.xp1.toFixed(1), vb: b.xp1.toFixed(1), win: Math.sign(a.xp1 - b.xp1) },
+    { l: "Next 5 GWs xPts", va: a.xp5.toFixed(1), vb: b.xp5.toFixed(1), win: Math.sign(a.xp5 - b.xp5) },
+    { l: "Chance to start", va: `${Math.round(a.start * 100)}%`, vb: `${Math.round(b.start * 100)}%`, win: Math.sign(a.start - b.start) },
+    { l: "Price", va: `£${a.price.toFixed(1)}m`, vb: `£${b.price.toFixed(1)}m`, win: Math.sign(b.price - a.price) },
+    { l: "Owned by", va: `${a.own.toFixed(1)}%`, vb: `${b.own.toFixed(1)}%`, win: 0 },
+  ];
+  const tri = (on: boolean) => <span className={`text-[10px] text-brand ${on ? "" : "invisible"}`}>▲</span>;
+  return (
+    <div className="lp-glass lp-border p-5 sm:p-7">
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-center">
+        <div className="truncate font-display text-2xl sm:text-3xl">{a.name}</div>
+        <span className="rounded-full border border-border px-2.5 py-1 text-xs text-muted-foreground">vs</span>
+        <div className="truncate font-display text-2xl sm:text-3xl">{b.name}</div>
+      </div>
+      <div className="mt-6 space-y-2.5">
+        {ROWS.map((r, i) => {
+          const va = r.get(a), vb = r.get(b);
+          return (
+            <div key={r.k} className="grid grid-cols-[2.2rem_1fr_5.5rem_1fr_2.2rem] items-center gap-2 text-sm">
+              <span className="flex items-center justify-end gap-0.5 font-mono tabular-nums">{tri(va > vb)}{va}</span>
+              <div className="flex h-2 justify-end overflow-hidden rounded-full bg-muted">
+                <div style={{ width: `${va}%`, animationDelay: `${i * 80}ms` }} className={`lp-grow-l h-full rounded-full ${va >= vb ? "bg-grad" : "bg-muted-foreground/50"}`} />
+              </div>
+              <span className="text-center text-xs text-muted-foreground">{r.l}</span>
+              <div className="flex h-2 overflow-hidden rounded-full bg-muted">
+                <div style={{ width: `${vb}%`, animationDelay: `${i * 80}ms` }} className={`lp-grow h-full rounded-full ${vb >= va ? "bg-grad" : "bg-muted-foreground/50"}`} />
+              </div>
+              <span className="flex items-center gap-0.5 font-mono tabular-nums">{vb}{tri(vb > va)}</span>
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-6 grid gap-2 sm:grid-cols-5">
+        {stats.map((s) => (
+          <div key={s.l} className="flex items-center justify-between rounded-md border border-border bg-background/50 px-3 py-2 sm:block sm:p-2.5 sm:text-center">
+            <div className="text-[11px] text-muted-foreground">{s.l}</div>
+            <div className="flex items-center justify-center gap-2 font-mono text-sm sm:mt-1">
+              <span className={s.win > 0 ? "text-brand" : ""}>{s.va}</span>
+              <span className="text-muted-foreground">·</span>
+              <span className={s.win < 0 ? "text-brand" : ""}>{s.vb}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="mt-5 space-y-2">
+        {[a, b].map((p) => (
+          <div key={p.id} className="flex items-center gap-2 overflow-x-auto [scrollbar-width:none]">
+            <span className="w-24 shrink-0 truncate text-xs text-muted-foreground">{p.name}</span>
+            {p.fixtures.slice(0, 5).map((f, i) => (
+              <span key={i} className={`shrink-0 rounded px-2 py-1 text-[11px] font-medium ${fdrClass(f.fdr)}`}>
+                <span className="mr-1 opacity-60">GW{f.gw}</span>{f.opp}
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
+      <div className="mt-6 flex flex-wrap items-center gap-3 rounded-md border border-brand/30 bg-brand-soft p-3 text-sm">
+        <Sparkles className="size-4 text-brand" />
+        <span>Over the next 5 gameweeks the model picks <b>{pick.name}</b>{gap >= 0.1 ? <> by <b>{gap.toFixed(1)} pts</b></> : null}.</span>
+        <Link href={`/compare?p=${a.id},${b.id}`} className="ml-auto inline-flex items-center gap-1 font-semibold text-brand hover:underline">
+          Compare any players <ArrowRight className="size-3.5" />
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function Cards({ data }: { data: Showcase }) {
+  return (
+    <section id="cards" className="relative mx-auto max-w-6xl scroll-mt-20 px-4 py-24 sm:px-6">
+      <Reveal className="mx-auto max-w-2xl text-center">
+        <p className="text-sm font-semibold uppercase tracking-widest text-brand">Player cards · live</p>
+        <h2 className="font-display mt-3 text-[clamp(2rem,5vw,3.6rem)]">Every player, rated <span className="text-grad">like a card</span></h2>
+        <p className="mt-4 text-muted-foreground">
+          An overall rating and six attributes (form, attack, defence, minutes, fixtures, value), all built from the
+          same projections as the plan. These are this week&apos;s top three, straight from the model.
+        </p>
+      </Reveal>
+      <div className="mt-14 grid grid-cols-3 justify-items-center gap-3 sm:gap-8">
+        {data.cards.map((p, i) => (
+          <Reveal key={p.id} delay={i * 120} className="w-full max-w-[230px]">
+            <div className="lp-float" style={{ animationDelay: `${i * -1.6}s` }}><Tilt><FutCard p={p} /></Tilt></div>
+          </Reveal>
+        ))}
+      </div>
+      <div className="mt-6 flex flex-wrap justify-center gap-2 text-[11px] text-muted-foreground">
+        {[["90+", "Elite"], ["80+", "Gold"], ["70+", "Silver"], ["<70", "Bronze"]].map(([n, t]) => (
+          <span key={t} className="rounded-full border border-border px-2.5 py-1">{t} {n}</span>
+        ))}
+      </div>
+      <Reveal className="mx-auto mt-16 max-w-4xl">
+        <h3 className="mb-5 text-center text-sm font-semibold uppercase tracking-widest text-muted-foreground">Side by side</h3>
+        <CompareGlimpse a={data.pair[0]} b={data.pair[1]} />
+      </Reveal>
+    </section>
+  );
+}
+
+// ---- Feature tour: live where we have it, labelled examples where it's about your own team ----
+
+function TourTicker({ data }: { data: Showcase }) {
+  return (
+    <div>
+      <div className="mb-3 text-xs text-muted-foreground">Easiest next 5 fixtures, live · green easy, red hard</div>
+      <div className="space-y-1.5">
+        {data.ticker.map((r, i) => (
+          <div key={r.team} style={{ animationDelay: `${i * 90}ms` }} className="lp-pop grid grid-cols-[3rem_repeat(5,1fr)] items-center gap-1.5">
+            <span className="text-sm font-semibold">{r.team}</span>
+            {r.fixtures.map((f, j) => (
+              <span key={j} className={`truncate rounded px-1 py-1.5 text-center text-[11px] font-medium ${fdrClass(f.fdr)}`}>{f.opp}</span>
+            ))}
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 grid grid-cols-[3rem_repeat(5,1fr)] gap-1.5 text-center font-mono text-[10px] text-muted-foreground">
+        <span />{data.gws.map((g) => <span key={g}>GW{g}</span>)}
+      </div>
+    </div>
+  );
+}
+
+function TourDiffs({ data }: { data: Showcase }) {
+  return (
+    <div>
+      <div className="mb-3 text-xs text-muted-foreground">Under 10% owned, highest projected over the next 5 GWs · live</div>
+      <div className="space-y-2">
+        {data.diffs.map((d, i) => (
+          <div key={d.id} style={{ animationDelay: `${i * 90}ms` }} className="lp-pop flex items-center gap-3 rounded-md border border-border bg-background/50 px-3 py-2.5 text-sm">
+            <span className="w-9 rounded bg-muted px-1.5 py-0.5 text-center text-[10px] font-semibold">{d.pos}</span>
+            <span className="flex-1 truncate font-medium">{d.name} <span className="text-muted-foreground">· {d.team}</span></span>
+            <span className="hidden font-mono text-xs text-muted-foreground sm:inline">£{d.price.toFixed(1)}m</span>
+            <span className="w-14 text-right font-mono text-xs text-muted-foreground">{d.own.toFixed(1)}%</span>
+            <span className="w-12 text-right font-display text-xl text-grad">{d.xp5.toFixed(1)}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const LEAGUE = [
+  { n: "Priya", pts: 71, cap: "FWD", mv: 1 },
+  { n: "You", pts: 68, cap: "MID", mv: 2, me: true },
+  { n: "Jordan", pts: 64, cap: "FWD", mv: -2 },
+  { n: "Sam", pts: 59, cap: "MID", mv: 0 },
+  { n: "Alex", pts: 52, cap: "FWD", mv: -1 },
+];
+
+function TourLeague() {
+  return (
+    <div>
+      <div className="mb-3 flex items-center gap-2 text-xs text-muted-foreground"><span className="live-dot" /> Example mini-league, mid-gameweek</div>
+      <div className="space-y-1.5">
+        {LEAGUE.map((r, i) => (
+          <div key={r.n} style={{ animationDelay: `${i * 90}ms` }} className={`lp-pop grid grid-cols-[1.5rem_1fr_3rem_3rem_2rem] items-center gap-2 rounded-md border px-3 py-2.5 text-sm ${r.me ? "border-brand/50 bg-brand-soft" : "border-border bg-background/50"}`}>
+            <span className="font-mono text-xs text-muted-foreground">{i + 1}</span>
+            <span className={r.me ? "font-semibold" : ""}>{r.n}</span>
+            <span className="text-[11px] text-muted-foreground">C: {r.cap}</span>
+            <span className="text-right font-mono">{r.pts}</span>
+            <span className={`text-right text-xs ${r.mv > 0 ? "text-emerald-400" : r.mv < 0 ? "text-rose-400" : "text-muted-foreground"}`}>{r.mv > 0 ? `▲${r.mv}` : r.mv < 0 ? `▼${-r.mv}` : "–"}</span>
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 rounded-md border border-border bg-background/50 p-3 text-xs text-muted-foreground">
+        Live points, your projected overall rank and every mini-league, updated during the gameweek.
+      </div>
+    </div>
+  );
+}
+
+function TourAsk({ data }: { data: Showcase }) {
+  const [a, b] = data.pair;
+  const top = a.xp1 >= b.xp1 ? a : b, other = top === a ? b : a;
+  return (
+    <div className="space-y-3 text-sm">
+      <div className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-grad px-4 py-2.5">Captain {a.name} or {b.name} this week?</div>
+      <div style={{ animationDelay: "400ms" }} className="lp-pop max-w-[90%] rounded-2xl rounded-bl-sm border border-border bg-background/60 px-4 py-3">
+        <p><b>{top.name}</b>: {top.xp1.toFixed(1)} projected points next gameweek vs {other.xp1.toFixed(1)} for {other.name}, with a {Math.round(top.start * 100)}% chance to start. Next opponent: {top.fixtures[0]?.opp ?? "–"}.</p>
+        <div className="mt-2.5 flex flex-wrap gap-1.5">
+          {["Players · xPts", "Fixtures", "Your plan"].map((c) => <span key={c} className="rounded-full border border-border px-2 py-0.5 text-[10px] text-muted-foreground">{c}</span>)}
+        </div>
+      </div>
+      <div className="text-xs text-muted-foreground">Answers use this week&apos;s real numbers (above) and cite where they came from. Uses AI credits.</div>
+    </div>
+  );
+}
+
+const CHIPS = [
+  { c: "Bench Boost", gw: "GW15", gain: "+6.2", why: "Double gameweek for two of your bench" },
+  { c: "Free Hit", gw: "GW16", gain: "+4.2", why: "Blank week: only 7 of your XI play" },
+  { c: "Triple Captain", gw: "GW19", gain: "+3.8", why: "Your best forward plays twice" },
+  { c: "Wildcard", gw: "Second half", gain: "save", why: "Held: no week beats rolling transfers yet" },
+];
+
+function TourChips() {
+  return (
+    <div>
+      <div className="mb-3 text-xs text-muted-foreground">Example chip plan, timed together with transfers</div>
+      <div className="space-y-2">
+        {CHIPS.map((c, i) => (
+          <div key={c.c} style={{ animationDelay: `${i * 110}ms` }} className="lp-pop flex items-center gap-3 rounded-md border border-border bg-background/50 px-3 py-2.5">
+            <Layers className="size-4 shrink-0 text-brand" />
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-medium">{c.c} <span className="font-mono text-xs text-muted-foreground">· {c.gw}</span></div>
+              <div className="truncate text-xs text-muted-foreground">{c.why}</div>
+            </div>
+            <span className="font-display text-xl text-grad">{c.gain}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function TourAlerts() {
+  const notes = [
+    { t: "Injury flag", b: "One of your defenders is 50% to play. Your plan has a replacement ready.", ago: "2m" },
+    { t: "Deadline in 2 hours", b: "Plan ready: 1 transfer, captain set. Tap to review.", ago: "1h" },
+    { t: "Plan updated", b: "New team news moved your captain pick. See why.", ago: "3h" },
+  ];
+  return (
+    <div className="mx-auto max-w-sm space-y-2.5">
+      <div className="mb-1 text-center text-xs text-muted-foreground">Example notifications on your phone</div>
+      {notes.map((n, i) => (
+        <div key={n.t} style={{ animationDelay: `${i * 160}ms` }} className="lp-pop flex gap-3 rounded-2xl border border-border bg-background/70 p-3 shadow-lg backdrop-blur">
+          <LogoMark className="size-9 shrink-0" />
+          <div className="min-w-0 flex-1 text-sm">
+            <div className="flex items-center"><span className="font-semibold">{n.t}</span><span className="ml-auto text-[11px] text-muted-foreground">{n.ago}</span></div>
+            <div className="text-muted-foreground">{n.b}</div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Tour({ data }: { data: Showcase }) {
+  const tabs = [
+    { k: "Fixtures", icon: Gauge, h: "Fixture ticker", d: "How easy every club's next 1, 3, 5 or 8 games are, separately for attack and defence, from opponents' current form.", el: <TourTicker data={data} />, href: "/fixtures" },
+    { k: "Differentials", icon: Search, h: "Differentials", d: "Low-owned players the model rates highly, with why: fixtures, minutes, underlying stats and form.", el: <TourDiffs data={data} />, href: "/differentials" },
+    { k: "Live", icon: Radio, h: "Live points & mini-leagues", d: "Follow the gameweek: live points, projected rank and where you stand in every league.", el: <TourLeague />, href: START },
+    { k: "Ask AI", icon: Brain, h: "Ask AI", d: "Ask about captains, hits or chips in plain words. Answers quote the app's own numbers, never guesses.", el: <TourAsk data={data} />, href: START },
+    { k: "Chips", icon: Layers, h: "Chip timing", d: "The week each chip earns most, planned together with your transfers, with the squad it needs.", el: <TourChips />, href: START },
+    { k: "Alerts", icon: ShieldCheck, h: "Injury & deadline alerts", d: "A push when one of your players is flagged, and a nudge before every deadline.", el: <TourAlerts />, href: START },
+  ];
+  const [i, setI] = React.useState(0);
+  const [auto, setAuto] = React.useState(true);
+  const [seen, setSeen] = React.useState(false); // rotate only while the tour is on screen
+  const ref = React.useRef<HTMLElement>(null);
+  React.useEffect(() => {
+    const io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting), { threshold: 0.3 });
+    if (ref.current) io.observe(ref.current);
+    return () => io.disconnect();
+  }, []);
+  React.useEffect(() => {
+    if (!auto || !seen || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t = setInterval(() => setI((v) => (v + 1) % tabs.length), 6000);
+    return () => clearInterval(t);
+  }, [auto, seen, tabs.length]);
+  const t = tabs[i];
+  return (
+    <section ref={ref} id="tour" className="relative mx-auto max-w-6xl scroll-mt-20 px-4 py-24 sm:px-6">
+      <Reveal className="mx-auto max-w-2xl text-center">
+        <p className="text-sm font-semibold uppercase tracking-widest text-brand">A closer look</p>
+        <h2 className="font-display mt-3 text-[clamp(2rem,5vw,3.6rem)]">Take the <span className="text-grad">tour</span></h2>
+      </Reveal>
+      <Reveal className="mt-10">
+        <div role="tablist" className="mx-auto flex max-w-3xl flex-wrap justify-center gap-2">
+          {tabs.map((x, j) => (
+            <button
+              key={x.k} role="tab" aria-selected={i === j}
+              onClick={() => { setI(j); setAuto(false); }}
+              className={`press relative inline-flex items-center gap-1.5 overflow-hidden rounded-full border px-3.5 py-1.5 text-sm transition-colors ${i === j ? "border-transparent bg-grad font-semibold" : "border-border bg-card/60 text-muted-foreground hover:text-foreground"}`}
+            >
+              <x.icon className="size-3.5" /> {x.k}
+              {i === j && auto && seen ? <span key={i} className="lp-progress absolute inset-x-0 bottom-0 h-0.5 bg-white/70" /> : null}
+            </button>
+          ))}
+        </div>
+        <div className="lp-glass lp-border mt-8 grid gap-8 p-6 sm:p-8 md:grid-cols-[1fr_1.4fr]">
+          <div key={`t${i}`} className="lp-swap flex flex-col">
+            <t.icon className="size-7 text-brand" />
+            <h3 className="font-display mt-4 text-3xl sm:text-4xl">{t.h}</h3>
+            <p className="mt-3 text-muted-foreground">{t.d}</p>
+            <Link href={t.href} className="mt-6 inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline md:mt-auto">
+              {t.href === START ? "Start free to use it" : `Open ${t.k.toLowerCase()}`} <ArrowRight className="size-3.5" />
+            </Link>
+          </div>
+          <div key={`p${i}`} className="lp-swap min-h-[18rem]">{t.el}</div>
+        </div>
+      </Reveal>
+    </section>
+  );
+}
+
+export function Landing({ showcase }: { showcase: Showcase | null }) {
   return (
     <div className="lp relative overflow-x-clip">
       <Header />
       <Hero />
       <Marquee />
       <How />
+      {showcase ? <Cards data={showcase} /> : null}
+      {showcase ? <Tour data={showcase} /> : null}
       <Features />
       <Proof />
       <Pricing />

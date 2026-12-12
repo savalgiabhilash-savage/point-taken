@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { MessageCircle, X } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 
 // Ask AI: a chat button on every screen (bottom right; above the tab bar on phones) that opens the grounded
@@ -13,6 +14,7 @@ const SUGGESTIONS = ["Who should I captain this week?", "What transfer should I 
 
 export function AskBubble() {
   const [signedIn, setSignedIn] = React.useState(false);
+  const path = usePathname();
   // ?ask=1 (from the old /assistant link) opens the panel; the bubble renders nothing until sign-in is known,
   // so reading the URL here can't cause a hydration mismatch.
   const [open, setOpen] = React.useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("ask") === "1");
@@ -33,7 +35,7 @@ export function AskBubble() {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading, open]);
 
-  if (!signedIn) return null;
+  if (!signedIn || path === "/welcome") return null; // the landing page has its own calls to action
 
   const send = async (text?: string) => {
     const q = (text ?? input).trim();

@@ -93,7 +93,7 @@ export function Sidebar() {
   // Tabs start collapsed; the one you select (or are on) opens to show its pages. Accordion: one open at a time.
   const [openKey, setOpenKey] = React.useState<string | null>(cur?.key ?? null);
   React.useEffect(() => setOpenKey(cur?.key ?? null), [cur?.key]);
-  if (path === "/") return null; // the public landing page has its own header
+  if (path === "/" || path === "/welcome") return null; // the public landing page has its own header
   return (
     <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-border bg-sidebar/70 px-3 py-5 md:flex lg:w-60">
       <div className="px-2"><Logo /></div>
@@ -139,7 +139,7 @@ export function Sidebar() {
 /** Phones: a slim top bar (app name + account) and a floating glass tab bar at the bottom. */
 export function MobileTop() {
   const path = usePathname();
-  if (path === "/") return null;
+  if (path === "/" || path === "/welcome") return null;
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border/70 bg-background/80 px-4 backdrop-blur-xl md:hidden">
       <Logo />
@@ -154,7 +154,7 @@ export function MobileTop() {
 export function MobileTabs() {
   const path = usePathname();
   const cur = sectionFor(path);
-  if (path === "/") return null;
+  if (path === "/" || path === "/welcome") return null;
   return (
     <nav
       aria-label="Main"

@@ -243,3 +243,12 @@ body::before {
   .lp-reveal { opacity: 1; transform: none; transition: none; }
 }
 
+
+/* Landing: compare bars growing leftwards, tour tab timer */
+.lp-grow-l { transform-origin: right; animation: lp-grow-x .9s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes lp-grow-x { from { transform: scaleX(0); } }
+.lp-progress { transform-origin: left; animation: lp-progress 6s linear both; }
+@keyframes lp-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes lp-float { 50% { translate: 0 -10px; } }
+.lp-float { animation: lp-float 5s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .lp-grow-l, .lp-progress, .lp-float { animation: none; } }

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { Landing } from "@/components/landing/landing";
+import { loadShowcase } from "@/lib/landing-data";
 import { FAQ } from "@/lib/landing-content";
 import { OG_IMAGE, SITE } from "@/lib/seo";
 import { PRODUCTS } from "@/lib/pricing";
@@ -21,7 +22,7 @@ export const metadata: Metadata = {
 
 // Structured data for search engines: the app (with its prices), the site, and the FAQ shown on the page.
 const price = (s: string) => s.replace(/[^0-9.]/g, "");
-const JSON_LD = {
+export const JSON_LD = {
   "@context": "https://schema.org",
   "@graph": [
     {
@@ -60,10 +61,11 @@ export default async function Home() {
   const sb = await createServerSupabase();
   const { data } = await sb.auth.getUser();
   if (data.user) redirect("/players");
+  const showcase = await loadShowcase();
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD).replace(/</g, "\\u003c") }} />
-      <Landing />
+      <Landing showcase={showcase} />
     </>
   );
 }
