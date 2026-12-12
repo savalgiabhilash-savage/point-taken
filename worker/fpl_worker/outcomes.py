@@ -11,6 +11,9 @@ average matches x_pts:
   5. Bonus goes mostly to players who score, assist or keep a clean sheet: each draw's bonus is
      proportional to (0.3 + 1.5 x goals + 1.0 x assists + 1.0 x clean sheet), scaled so its average equals
      his projected bonus, rounded at random to whole points and capped at 3.
+Anything in x_pts the components don't cover (the crowd signal) scales each draw rather than shifting it
+(with_extra): a flat +0.8 turned every 2-pt blank into a 3 and made top players' ranges far too narrow
+(backtest --ranges 2023-27: projections 4+ landed inside 80% vs 87% expected; scaled, 85%).
 A double gameweek adds its fixtures' draws. Team-mates aren't correlated (each player is drawn alone),
 which is fine for his own range.
 """
@@ -70,12 +73,21 @@ def sample_fixture(comp: dict, pos: str, lam_against: float, yellow90: float, rn
     return pts
 
 
+def with_extra(draws: np.ndarray, base: float, total: float) -> np.ndarray:
+    """Draws whose average is `base` (the components), rescaled to average `total` (x_pts incl. crowd).
+    Scaling keeps 0 at 0 and stretches hauls, which is how a stronger projection really looks."""
+    if base > 0.05:
+        return draws * (total / base)
+    return draws + (total - base)
+
+
 def summarise(samples: np.ndarray, scale: float = 1.0) -> dict:
     """Floor / median / ceiling (on the calibrated scale: samples x `scale`) and the haul and blank chances,
-    counted on the whole-point draws themselves. (Scaling first made a 2-pt draw 2.1+ and no longer a blank,
-    so blank chances read far too low before 2026-12-07.)
+    counted on the calibrated draws rounded to whole points (FPL scores are whole: a 2-pt draw scaled to 2.2 is
+    still a blank; before 2026-12-07 unrounded draws made blank chances read far too low).
     p_ge answers "what's his chance of k+ points?" for any k, counted the same way as p_haul."""
     p10, p50, p90 = np.percentile(samples * scale, [10, 50, 90])
+    samples = np.round(samples * scale)
     ge = [round(float((samples >= k).mean()), 3) for k in range(1, GE_MAX + 1)]
     while ge and ge[-1] == 0:
         ge.pop()

@@ -143,11 +143,12 @@ def predict_gw(df: pd.DataFrame, g: int, season: str, team_list: list[dict], pro
             net = float(crowd_rows.at[e, "transfers_balance"] or 0) / top if top else 0.0
             comp["x_pts"] = max(0.0, comp["x_pts"] + model.crowd_term(r.pos, own, net))
         if sim is not None:
-            # Exactly as model.py: the fixture simulated from its components, shifted by the crowd signal.
-            crowd = comp["x_pts"] - sum(comp[k] for k in ("x_appearance_pts", "x_goals_pts", "x_assist_pts", "x_cs_pts",
+            # Exactly as model.py: the fixture simulated from its components, scaled up to x_pts (crowd signal).
+            parts = sum(comp[k] for k in ("x_appearance_pts", "x_goals_pts", "x_assist_pts", "x_cs_pts",
                                                           "x_saves_pts", "x_defcon_pts", "x_bonus_pts", "x_deductions_pts"))
             d = outcomes.sample_fixture(comp, r.pos, lam_against, prof["yellow90"], sim, model.GOAL_PTS[r.pos],
-                                        model.CS_PTS[r.pos], model.SAVES_PER_XGA, n=SIM_N) + crowd
+                                        model.CS_PTS[r.pos], model.SAVES_PER_XGA, n=SIM_N)
+            d = outcomes.with_extra(d, parts, comp["x_pts"])
             draws[e] = draws[e] + d if e in draws else d
         out.append({"element": e, "round": g, "pos": r.pos, "pred": comp["x_pts"], "p_start": comp["p_start"],
                     "actual": r.total_points, "minutes": r.minutes, "starts": r.starts, "xP": r.xP,
@@ -169,7 +170,7 @@ def predict_gw(df: pd.DataFrame, g: int, season: str, team_list: list[dict], pro
         res["sim_lo"], res["sim_hi"] = res["sim_p10"].round(), res["sim_p90"].round()
         res["sim_cov"] = [float(((np.round(x) >= lo) & (np.round(x) <= hi)).mean())
                           for x, lo, hi in zip(ss, res["sim_lo"], res["sim_hi"])]
-        ge = np.array([[(x >= k).mean() for k in range(1, GE_MAX + 1)] for x in ss])
+        ge = np.array([[(np.round(x) >= k).mean() for k in range(1, GE_MAX + 1)] for x in ss])
         for k in range(1, GE_MAX + 1):
             res[f"ge{k}"] = ge[:, k - 1]
     return res

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import type { Insight } from "@/lib/insight";
 import Link from "next/link";
 import { CompareLink } from "@/components/compare-link";
@@ -73,9 +74,17 @@ function InsightDialog({
     };
   }, [playerId, onClose]);
 
-  return (
+  // Rendered on <body>: inside the card it shared the card's stacking layer, so other cards' "i" badges
+  // (z-10, later in the page) showed on top of the panel. Also stops the page scrolling underneath.
+  React.useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, []);
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4"
       onClick={onClose}
       role="presentation"
     >
@@ -118,7 +127,8 @@ function InsightDialog({
           </div>
         ) : null}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

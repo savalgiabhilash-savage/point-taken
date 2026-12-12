@@ -836,9 +836,10 @@ def run(sb, horizon: int = 5, dry_run: bool = False) -> None:
                 crowd = crowd_term(p["position"], own, net) if CROWD_GWS == "all" or gw == next_gw else 0.0
                 comp["x_crowd_pts"] = max(avail_gw * crowd, -comp["x_pts"])
                 comp["x_pts"] += comp["x_crowd_pts"]
-                samples += outcomes.sample_fixture(comp, p["position"], lam_against, prof["yellow90"], rng,
-                                                   GOAL_PTS[p["position"]], CS_PTS[p["position"]], SAVES_PER_XGA)
-                samples += comp["x_crowd_pts"]  # shifts his whole range by the same amount
+                d = outcomes.sample_fixture(comp, p["position"], lam_against, prof["yellow90"], rng,
+                                            GOAL_PTS[p["position"]], CS_PTS[p["position"]], SAVES_PER_XGA)
+                # The crowd signal scales his draws (not a flat shift, which erased blanks): outcomes.with_extra
+                samples += outcomes.with_extra(d, comp["x_pts"] - comp["x_crowd_pts"], comp["x_pts"])
                 rest_days.append(gap)
                 xg_for.append(round(lam_for, 2))
                 xg_against.append(round(lam_against, 2))
