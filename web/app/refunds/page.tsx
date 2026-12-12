@@ -1,6 +1,7 @@
 import { LegalPage, CONTACT } from "@/lib/legal";
 
-export const metadata = { title: "Refunds" };
+import { pageMeta } from "@/lib/seo";
+export const metadata = pageMeta("/refunds", "Refunds", "Point Taken's refund policy for Pro subscriptions, credit top-ups and the Own-key pass.");
 
 export default function RefundsPage() {
   return (

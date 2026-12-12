@@ -1,6 +1,7 @@
 import { LegalPage, CONTACT } from "@/lib/legal";
 
-export const metadata = { title: "Privacy" };
+import { pageMeta } from "@/lib/seo";
+export const metadata = pageMeta("/privacy", "Privacy", "How Point Taken handles your data: what is stored, why, and how to delete it.");
 
 export default function PrivacyPage() {
   return (

@@ -3,8 +3,9 @@ import { loadCompareDetails, HORIZONS, type Horizon } from "@/lib/compare-detail
 import { Compare } from "@/components/compare";
 import { PageHeader } from "@/components/shell";
 
+import { pageMeta } from "@/lib/seo";
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Compare players" };
+export const metadata = pageMeta("/compare", "Compare FPL Players Side by Side", "Compare two or three FPL players side by side: overall rating, form, attack, defence, minutes, fixtures and value, and who the model picks over your horizon.");
 
 // Compare 2–3 players side by side. ?p=1,2,3 picks them and ?h=1|3|5|8 the horizon (the page keeps both in
 // the URL, so a comparison can be shared); with no ?p it starts with the two highest-projected players.

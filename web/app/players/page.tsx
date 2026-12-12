@@ -9,6 +9,9 @@ import { PlayersTable } from "@/components/players-table";
 import { InstallCard } from "@/components/install-card";
 import { PageHeader } from "@/components/shell";
 
+
+import { pageMeta } from "@/lib/seo";
+export const metadata = pageMeta("/players", "FPL Player Projections (xPts) for Every Gameweek", "Projected FPL points (xPts) for every Premier League player and every upcoming gameweek, with price, ownership, fixtures, form and news. Tap any number to see how it's built.");
 // Always read fresh from the DB at request time.
 export const dynamic = "force-dynamic";
 

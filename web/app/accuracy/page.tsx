@@ -2,6 +2,9 @@ import { createSupabaseServerClient } from "@/lib/supabase";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/shell";
 
+
+import { pageMeta } from "@/lib/seo";
+export const metadata = pageMeta("/accuracy", "FPL Prediction Accuracy", "How Point Taken's FPL projections scored against actual points this season, gameweek by gameweek: errors, top picks and captain hit rate.");
 export const dynamic = "force-dynamic";
 
 // Weekly post-mortem: the app's pre-deadline predictions (prediction_log, worker predict.py) scored against

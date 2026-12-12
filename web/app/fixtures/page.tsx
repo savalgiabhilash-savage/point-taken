@@ -3,6 +3,9 @@ import { PageHeader } from "@/components/shell";
 import { FixtureTicker, type View } from "@/components/fixture-ticker";
 import { loadTicker, FORM_GAMES, FORM_W } from "@/lib/ticker";
 
+
+import { pageMeta } from "@/lib/seo";
+export const metadata = pageMeta("/fixtures", "FPL Fixture Difficulty Ticker", "How easy every Premier League club's next 1, 3, 5 or 8 FPL fixtures are, for attack and defence, from opponents' current form and the projection model.");
 export const dynamic = "force-dynamic";
 
 // Fixture ticker: difficulty from each opponent's current form blended with the model, coloured relative to

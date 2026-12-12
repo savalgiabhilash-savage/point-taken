@@ -5,6 +5,7 @@ import { Toaster } from "@/components/toast";
 import { SectionPills } from "@/components/shell";
 import { AskBubble } from "@/components/ask-bubble";
 import "./globals.css";
+import { OG_IMAGE } from "@/lib/seo";
 
 // Google Sans everywhere. Flex is variable in width (wdth) and slant (slnt): body text at normal width, and
 // font-display narrows the same family to a condensed caps style for headings and numbers (TV-graphics look).
@@ -31,9 +32,9 @@ export const metadata: Metadata = {
     siteName: "Point Taken",
     title: "Point Taken: FPL Captain Picks, Transfer Planner & Live Rank",
     description: DESCRIPTION,
-    images: [{ url: "/icon-512.png", width: 512, height: 512, alt: "Point Taken logo" }],
+    images: [OG_IMAGE],
   },
-  twitter: { card: "summary", title: "Point Taken: FPL Captain Picks, Transfer Planner & Live Rank", description: DESCRIPTION },
+  twitter: { card: "summary_large_image", title: "Point Taken: FPL Captain Picks, Transfer Planner & Live Rank", description: DESCRIPTION, images: [OG_IMAGE.url] },
   // iPhone home-screen app: full screen, black status bar (matches the dark theme). The manifest is app/manifest.ts.
   appleWebApp: { capable: true, title: "Point Taken", statusBarStyle: "black" },
 };

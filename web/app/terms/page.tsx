@@ -1,6 +1,7 @@
 import { LegalPage, CONTACT } from "@/lib/legal";
 
-export const metadata = { title: "Terms" };
+import { pageMeta } from "@/lib/seo";
+export const metadata = pageMeta("/terms", "Terms", "Terms of use for Point Taken, an independent Fantasy Premier League assistant.");
 
 export default function TermsPage() {
   return (

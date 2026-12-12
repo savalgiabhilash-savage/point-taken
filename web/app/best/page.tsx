@@ -3,6 +3,9 @@ import { BestSquadTabs } from "@/components/best-squad-tabs";
 import { opponentLabels } from "@/lib/fixtures";
 import { PageHeader } from "@/components/shell";
 
+
+import { pageMeta } from "@/lib/seo";
+export const metadata = pageMeta("/best", "FPL Best XI This Gameweek", "The best FPL team for this gameweek by projected points: the strongest 15, the starting XI and the captain, with how past predictions scored.");
 export const dynamic = "force-dynamic";
 
 const POS_ORDER = ["GK", "DEF", "MID", "FWD"];

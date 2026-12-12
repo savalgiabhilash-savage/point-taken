@@ -3,7 +3,8 @@ import { PageHeader } from "@/components/shell";
 import { PricingCards } from "@/components/pricing-cards";
 import { CREDIT_USES } from "@/lib/pricing";
 
-export const metadata = { title: "Pricing" };
+import { pageMeta } from "@/lib/seo";
+export const metadata = pageMeta("/pricing", "Pricing", "Point Taken is free to plan your FPL team. Credits are only for AI features: 20 free a month, Pro $3.99 a month, or use your own Claude API key.");
 
 // Public pricing page (the payment provider requires one). Plans and prices come from lib/pricing.ts.
 export default function PricingPage() {

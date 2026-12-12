@@ -3,6 +3,9 @@ import { DIFFERENTIAL_OWNERSHIP } from "@/lib/insight";
 import { PlayerInfo } from "@/components/player-info";
 import { PageHeader } from "@/components/shell";
 
+
+import { pageMeta } from "@/lib/seo";
+export const metadata = pageMeta("/differentials", "FPL Differentials: Low-Owned Players to Pick", "Low-owned FPL players the model rates highly for the coming gameweeks, with the reasons: fixtures, minutes, underlying stats and form.");
 export const dynamic = "force-dynamic";
 
 const HORIZON = 5;

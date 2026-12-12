@@ -6,6 +6,9 @@ import { NextChips, PlayerRows, ResultChips, Tags, TeamLink } from "@/components
 import { CardTile, Crest } from "@/components/form-cards";
 import { loadCompare } from "@/lib/compare";
 
+
+import { pageMeta } from "@/lib/seo";
+export const metadata = pageMeta("/form", "FPL Form Guide: Clubs and Players in Form", "Premier League clubs and FPL players in form over the last six games: hot picks, attacking and defensive trends, and a profile for each club.");
 export const dynamic = "force-dynamic";
 
 const POSITIONS = ["ALL", "GK", "DEF", "MID", "FWD"] as const;

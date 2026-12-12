@@ -201,3 +201,45 @@ body::before {
 /* Pulsing LIVE dot (broadcast convention). */
 @keyframes live { 0%, 100% { opacity: 1 } 50% { opacity: .35 } }
 .live-dot { animation: live 1.4s ease-in-out infinite; }
+
+/* ---- Landing page (components/landing): code-only effects in the Matchday palette ---- */
+.lp-glass { border-radius: calc(var(--radius) * 2.6); border: 1px solid var(--border); background: color-mix(in srgb, var(--card) 62%, transparent); backdrop-filter: blur(14px); }
+.lp-border { border-color: transparent; background: linear-gradient(var(--card), var(--card)) padding-box, conic-gradient(from var(--lp-a, 0deg), #22d3ee, #3b82f6, transparent 40%, #22d3ee 70%, #3b82f6) border-box; border: 1px solid transparent; animation: lp-spin 6s linear infinite; }
+@property --lp-a { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+@keyframes lp-spin { to { --lp-a: 360deg } }
+.lp-grid { background-image: linear-gradient(var(--pitch-line) 1px, transparent 1px), linear-gradient(90deg, var(--pitch-line) 1px, transparent 1px); background-size: 56px 56px; mask-image: radial-gradient(ellipse at 50% 30%, #000 20%, transparent 70%); }
+.lp-beam { position: absolute; top: -20%; width: 46vw; height: 130%; pointer-events: none; background: conic-gradient(from 180deg at 50% 0%, transparent 42%, var(--flood) 50%, transparent 58%); filter: blur(6px); transform-origin: 50% 0; animation: lp-sway 9s ease-in-out infinite alternate; }
+.lp-beam-l { left: -8vw; --lp-r: 18deg; }
+.lp-beam-r { right: -8vw; --lp-r: -18deg; animation-delay: -4.5s; }
+@keyframes lp-sway { from { transform: rotate(calc(var(--lp-r) - 6deg)) } to { transform: rotate(calc(var(--lp-r) + 6deg)) } }
+.lp-hero .lp-phase-a { opacity: clamp(0, calc(1 - var(--p, 0) * 4.2), 1); transform: translateY(calc(var(--p, 0) * -140px)); }
+.lp-hero .lp-phase-b { opacity: clamp(0, min(calc((var(--p, 0) - .3) * 7), calc((.66 - var(--p, 0)) * 7)), 1); }
+.lp-hero .lp-phase-c { opacity: clamp(0, calc((var(--p, 0) - .7) * 6), 1); }
+.lp-hero:not([data-phase="a"]) .lp-phase-a { pointer-events: none; }
+@keyframes lp-bob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(5px) } }
+.lp-bob { animation: lp-bob 1.6s ease-in-out infinite; }
+@keyframes lp-marquee { to { transform: translateX(-50%) } }
+.lp-marquee { animation: lp-marquee 40s linear infinite; }
+.lp-reveal { opacity: 0; transform: translateY(24px); transition: opacity .7s ease, transform .7s cubic-bezier(.2,.7,.2,1); }
+.lp-reveal.lp-in { opacity: 1; transform: none; }
+.lp-spot { position: relative; overflow: hidden; transition: transform .3s ease, border-color .3s ease; }
+.lp-spot::before { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity .3s; pointer-events: none; background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, #22d3ee 16%, transparent), transparent 60%); }
+.lp-spot:hover { transform: translateY(-3px); border-color: color-mix(in srgb, #22d3ee 45%, var(--border)); }
+.lp-spot:hover::before { opacity: 1; }
+@keyframes lp-pop { from { opacity: 0; transform: translateY(8px) scale(.96) } to { opacity: 1; transform: none } }
+.lp-pop { animation: lp-pop .45s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes lp-grow { from { transform: scaleX(0) } to { transform: scaleX(1) } }
+.lp-grow { transform-origin: left; animation: lp-grow .7s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes lp-swap { from { opacity: 0; transform: translateY(10px); filter: blur(4px) } to { opacity: 1; transform: none; filter: none } }
+.lp-swap { animation: lp-swap .5s ease both; }
+@keyframes lp-type { from { clip-path: inset(0 100% 0 0) } to { clip-path: inset(0 0 0 0) } }
+.lp-type { display: inline-block; animation: lp-type .6s steps(7) .2s both; }
+@keyframes lp-blink { 50% { opacity: 0 } }
+.lp-caret { color: var(--brand); animation: lp-blink 1s step-end infinite; }
+.lp-orb { background: radial-gradient(circle, color-mix(in srgb, #22d3ee 22%, transparent), color-mix(in srgb, #3b82f6 10%, transparent) 40%, transparent 68%); filter: blur(20px); animation: lp-breathe 7s ease-in-out infinite; }
+@keyframes lp-breathe { 50% { scale: 1.12 } }
+@media (prefers-reduced-motion: reduce) {
+  .lp-beam, .lp-marquee, .lp-border, .lp-orb, .lp-bob, .lp-pop, .lp-grow, .lp-swap, .lp-type, .lp-caret { animation: none !important; }
+  .lp-reveal { opacity: 1; transform: none; transition: none; }
+}
+
