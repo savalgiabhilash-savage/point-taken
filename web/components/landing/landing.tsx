@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import {
   ArrowRight, Brain, CalendarRange, ChevronDown, Crown, Gauge, Layers, LineChart, Radio, ScanLine, Search,
-  ShieldCheck, Sparkles, Trophy, Wand2,
+  ShieldCheck, Sparkles, Trophy, Wand2, Award, Users, Target, Shuffle, Timer,
 } from "lucide-react";
 import { LogoMark } from "@/components/nav";
 import { HeroCanvas } from "@/components/landing/hero-canvas";
@@ -103,6 +103,7 @@ function Header() {
           <a href="#how" className="hover:text-foreground">How it works</a>
           <a href="#rate" className="hover:text-foreground">Rate my team</a>
           <a href="#cards" className="hover:text-foreground">Player cards</a>
+          <a href="#compare" className="hover:text-foreground">Compare</a>
           <a href="#tour" className="hover:text-foreground">Tour</a>
           <a href="#features" className="hover:text-foreground">Features</a>
           <a href="#pricing" className="hover:text-foreground">Pricing</a>
@@ -118,7 +119,7 @@ function Header() {
 }
 
 /** Sticky hero: the pitch assembles as you scroll through ~2.4 screens. */
-function Hero() {
+function Hero({ deadline }: { deadline: Showcase["deadline"] }) {
   const wrap = React.useRef<HTMLElement>(null);
   const progress = React.useRef(0);
   React.useEffect(() => {
@@ -155,6 +156,7 @@ function Hero() {
           <span className="rise inline-flex items-center gap-2 rounded-full border border-border bg-card/60 px-3 py-1 text-xs text-muted-foreground backdrop-blur">
             <span className="live-dot size-1.5 rounded-full bg-brand" /> Fantasy Premier League, planned by numbers
           </span>
+          {deadline ? <Countdown gw={deadline.gw} at={deadline.at} /> : null}
           <h1 className="font-display rise mt-5 max-w-4xl text-[clamp(2.6rem,8.5vw,6.5rem)] [animation-delay:80ms]">
             Your FPL team,<br /><span className="text-grad">planned to the point.</span>
           </h1>
@@ -380,7 +382,11 @@ const FEATURES = [
   { icon: Radio, t: "Live points & mini-leagues", d: "Live points and your rank in every league during a gameweek." },
   { icon: Brain, t: "Ask AI", d: "Ask about captains, hits and chips. It only quotes real numbers from the app." },
   { icon: Gauge, t: "Fixture ticker", d: "How easy every club's next 1, 3, 5 or 8 games are, for attack or defence." },
-  { icon: Search, t: "Differentials & compare", d: "Low-owned players the model rates, and any 2–3 players side by side." },
+  { icon: Shuffle, t: "Compare players", d: "Any 2–3 players side by side: ratings, projected points for 1, 3, 5 or 8 GWs, minutes, fixtures and the app's pick." },
+  { icon: Search, t: "Differentials", d: "Low-owned players the model rates highly, with the reasons." },
+  { icon: Award, t: "Rate my team", d: "A score out of 100 for any FPL team, its 3 weakest spots and an image to share. No sign-in." },
+  { icon: Users, t: "Predicted line-ups", d: "Every club's likely XI for the next gameweek, and who's in or out since last week." },
+  { icon: Target, t: "Set-piece takers", d: "Penalties, corners and free kicks at every club, first to third choice." },
   { icon: ShieldCheck, t: "Injury & deadline alerts", d: "A nudge when one of your players is flagged, and before every deadline." },
 ];
 
@@ -694,11 +700,127 @@ function Cards({ data }: { data: Showcase }) {
           <span key={t} className="rounded-full border border-border px-2.5 py-1">{t} {n}</span>
         ))}
       </div>
-      <Reveal className="mx-auto mt-16 max-w-4xl">
-        <h3 className="mb-5 text-center text-sm font-semibold uppercase tracking-widest text-muted-foreground">Side by side</h3>
-        <CompareGlimpse a={data.pair[0]} b={data.pair[1]} />
+      <div className="mt-10 text-center">
+        <a href="#compare" className="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline">Put any two head to head <ArrowRight className="size-3.5" /></a>
+      </div>
+    </section>
+  );
+}
+
+// ---- Compare players: pick any two of this week's top players ----
+
+const POSITIONS = ["All", "GK", "DEF", "MID", "FWD"] as const;
+
+function PlayerSelect({ id, value, onChange, options, label }: { id: string; value: number; onChange: (v: number) => void; options: ComparePlayer[]; label: string }) {
+  return (
+    <label className="block min-w-0 flex-1">
+      <span className="sr-only">{label}</span>
+      <select id={id} value={value} onChange={(e) => onChange(Number(e.target.value))}
+        className="w-full truncate rounded-md border border-border bg-background/70 px-3 py-2.5 text-sm outline-none focus:border-brand">
+        {options.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.team} · {p.pos} · £{p.price.toFixed(1)}m</option>)}
+      </select>
+    </label>
+  );
+}
+
+function CompareSection({ data }: { data: Showcase }) {
+  const pool = data.pool.length >= 2 ? data.pool : data.cards;
+  const byId = React.useMemo(() => new Map(pool.map((p) => [p.id, p])), [pool]);
+  const [pos, setPos] = React.useState<(typeof POSITIONS)[number]>("All");
+  const [ids, setIds] = React.useState<[number, number]>([data.pair[0].id, data.pair[1].id]);
+  const opts = pool.filter((p) => pos === "All" || p.pos === pos);
+  const best = (q: string, skip = -1) => pool.find((p) => p.pos === q && p.id !== skip);
+  // Ready-made matchups from this week's data; ones that can't be built are left out.
+  const presets = ([
+    ["Top pick vs rival", data.pair[0], data.pair[1]],
+    ["Best MID vs best FWD", best("MID"), best("FWD")],
+    ["Top 2 defenders", best("DEF"), best("DEF", best("DEF")?.id)],
+    ["Premium vs budget", [...pool].sort((a, b) => b.price - a.price)[0], [...pool].filter((p) => p.price <= 6.5).sort((a, b) => b.xp5 - a.xp5)[0]],
+  ] as [string, ComparePlayer | undefined, ComparePlayer | undefined][]).filter((m): m is [string, ComparePlayer, ComparePlayer] => !!m[1] && !!m[2] && m[1].id !== m[2].id);
+  const setPosition = (q: (typeof POSITIONS)[number]) => {
+    setPos(q);
+    if (q === "All") return;
+    const two = pool.filter((p) => p.pos === q).slice(0, 2);
+    if (two.length === 2) setIds([two[0].id, two[1].id]);
+  };
+  const a = byId.get(ids[0]) ?? data.pair[0];
+  const b = byId.get(ids[1]) ?? data.pair[1];
+  return (
+    <section id="compare" className="relative mx-auto max-w-6xl scroll-mt-20 px-4 py-24 sm:px-6">
+      <Reveal className="mx-auto max-w-2xl text-center">
+        <p className="text-sm font-semibold uppercase tracking-widest text-brand">Compare players · live</p>
+        <h2 className="font-display mt-3 text-[clamp(2rem,5vw,3.6rem)]">Can&apos;t decide? <span className="text-grad">Put them head to head.</span></h2>
+        <p className="mt-4 text-muted-foreground">
+          Pick any two of this week&apos;s top players. Ratings, projected points, minutes, price and fixtures side by side,
+          and which one the model would pick. In the app you can compare any 2–3 players over 1, 3, 5 or 8 gameweeks.
+        </p>
+      </Reveal>
+      <Reveal className="mx-auto mt-12 max-w-4xl">
+        <div className="mb-4 flex flex-wrap items-center justify-center gap-2">
+          {presets.map(([label, x, y]) => {
+            const on = (ids[0] === x.id && ids[1] === y.id);
+            return (
+              <button key={label} onClick={() => { setPos("All"); setIds([x.id, y.id]); }}
+                className={`press rounded-full border px-3 py-1.5 text-xs font-semibold ${on ? "border-brand bg-brand-soft text-foreground" : "border-border text-muted-foreground hover:text-foreground"}`}>
+                {label}
+              </button>
+            );
+          })}
+        </div>
+        <div className="lp-glass mb-4 flex flex-col gap-3 p-3 sm:flex-row sm:items-center">
+          <div className="flex shrink-0 gap-1" role="group" aria-label="Position">
+            {POSITIONS.map((q) => (
+              <button key={q} onClick={() => setPosition(q)} aria-pressed={pos === q}
+                className={`rounded-md px-2.5 py-1.5 text-xs font-semibold ${pos === q ? "bg-grad" : "text-muted-foreground hover:text-foreground"}`}>{q}</button>
+            ))}
+          </div>
+          <PlayerSelect id="cmp-a" label="First player" value={a.id} onChange={(v) => setIds([v, v === ids[1] ? ids[0] : ids[1]])} options={opts.some((p) => p.id === a.id) ? opts : [a, ...opts]} />
+          <button aria-label="Swap players" onClick={() => setIds([ids[1], ids[0]])} className="press grid size-9 shrink-0 place-items-center self-center rounded-full border border-border hover:border-brand">
+            <Shuffle className="size-4" />
+          </button>
+          <PlayerSelect id="cmp-b" label="Second player" value={b.id} onChange={(v) => setIds([v === ids[0] ? ids[1] : ids[0], v])} options={opts.some((p) => p.id === b.id) ? opts : [b, ...opts]} />
+        </div>
+        <div key={`${a.id}-${b.id}`}><CompareGlimpse a={a} b={b} /></div>
       </Reveal>
     </section>
+  );
+}
+
+/** Live countdown to the next FPL deadline (hero badge). Renders after mount so server and client agree. */
+function Countdown({ gw, at }: { gw: number; at: string }) {
+  const [now, setNow] = React.useState<number | null>(null);
+  React.useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const t0 = setTimeout(tick, 0);
+    const t = setInterval(tick, 30_000);
+    return () => { clearTimeout(t0); clearInterval(t); };
+  }, []);
+  if (now == null) return <span className="mt-3 h-7" aria-hidden />;
+  const ms = new Date(at).getTime() - now;
+  if (ms <= 0) return <span className="mt-3 h-7" aria-hidden />;
+  const d = Math.floor(ms / 86_400_000), h = Math.floor((ms % 86_400_000) / 3_600_000), m = Math.floor((ms % 3_600_000) / 60_000);
+  const left = d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`;
+  return (
+    <span className={`rise mt-3 inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs backdrop-blur ${ms < 86_400_000 ? "border-amber-400/50 bg-amber-400/10 text-amber-200" : "border-border bg-card/60 text-muted-foreground"}`}>
+      <Timer className="size-3.5" /> GW{gw} deadline in <b className="font-mono text-foreground">{left}</b>
+    </span>
+  );
+}
+
+/** Phone-only bar with the two main actions, shown once the hero has scrolled away. */
+function MobileCta() {
+  const [show, setShow] = React.useState(false);
+  React.useEffect(() => {
+    const on = () => setShow(window.scrollY > window.innerHeight * 2.2 && window.innerHeight + window.scrollY < document.body.scrollHeight - 400);
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
+  return (
+    <div className={`fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t border-border/60 bg-background/85 p-3 backdrop-blur-xl transition-transform duration-300 sm:hidden ${show ? "translate-y-0" : "translate-y-full"}`}>
+      <a href="#rate" className="flex-1 rounded-md border border-border py-2.5 text-center text-sm font-semibold">Rate my team</a>
+      <Link href={START} className="press bg-grad flex-1 rounded-md py-2.5 text-center text-sm font-semibold">Start free</Link>
+    </div>
   );
 }
 
@@ -903,11 +1025,12 @@ export function Landing({ showcase }: { showcase: Showcase | null }) {
   return (
     <div className="lp relative overflow-x-clip">
       <Header />
-      <Hero />
+      <Hero deadline={showcase?.deadline ?? null} />
       <Marquee />
       <RateStrip />
       <How />
       {showcase ? <Cards data={showcase} /> : null}
+      {showcase ? <CompareSection data={showcase} /> : null}
       {showcase ? <Tour data={showcase} /> : null}
       <Features />
       <Proof />
@@ -915,6 +1038,7 @@ export function Landing({ showcase }: { showcase: Showcase | null }) {
       <Faq />
       <FinalCta />
       <Footer />
+      <MobileCta />
     </div>
   );
 }

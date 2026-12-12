@@ -1,4 +1,5 @@
 import { loadCompare, type ComparePlayer, type Fixture } from "@/lib/compare";
+import { createSupabaseServerClient } from "@/lib/supabase";
 
 // Live data for the landing page's showcase: this week's top player cards, the clubs with the easiest next
 // fixtures and the best low-owned picks. Same numbers as /compare, /fixtures and /differentials. If the load
@@ -6,11 +7,18 @@ import { loadCompare, type ComparePlayer, type Fixture } from "@/lib/compare";
 
 export type TickerRow = { team: string; fixtures: Fixture[]; avg: number };
 export type Diff = { id: number; name: string; team: string; pos: string; price: number; own: number; xp5: number };
-export type Showcase = { cards: ComparePlayer[]; pair: [ComparePlayer, ComparePlayer]; ticker: TickerRow[]; diffs: Diff[]; gws: number[] };
+export type Showcase = {
+  cards: ComparePlayer[]; pair: [ComparePlayer, ComparePlayer]; ticker: TickerRow[]; diffs: Diff[]; gws: number[];
+  pool: ComparePlayer[]; // the compare section's choices: the top 10 per position by next-5 xPts
+  deadline: { gw: number; at: string } | null; // next FPL deadline, for the hero countdown
+};
 
 export async function loadShowcase(): Promise<Showcase | null> {
   try {
-    const { players, gws } = await loadCompare(); // sorted by next-5 projected points
+    const [{ players, gws }, dl] = await Promise.all([
+      loadCompare(), // sorted by next-5 projected points
+      createSupabaseServerClient().from("gw_deadlines").select("gw, deadline").gt("deadline", new Date().toISOString()).order("deadline").limit(1).maybeSingle(),
+    ]);
     if (players.length < 3) return null;
 
     const byTeam = new Map<string, Fixture[]>();
@@ -32,7 +40,9 @@ export async function loadShowcase(): Promise<Showcase | null> {
     // Side by side: the top player and the best other player in the same position.
     const top = players[0];
     const rival = players.find((p) => p.id !== top.id && p.pos === top.pos) ?? players[1];
-    return { cards: players.slice(0, 3), pair: [top, rival], ticker, diffs, gws };
+    const pool = ["GK", "DEF", "MID", "FWD"].flatMap((pos) => players.filter((p) => p.pos === pos).slice(0, 10));
+    const deadline = dl.data ? { gw: dl.data.gw as number, at: dl.data.deadline as string } : null;
+    return { cards: players.slice(0, 3), pair: [top, rival], ticker, diffs, gws, pool, deadline };
   } catch {
     return null;
   }
