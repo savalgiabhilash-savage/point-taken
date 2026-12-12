@@ -113,6 +113,25 @@ export default async function PlayersPage() {
   const gws = [...new Set(projections.map((p) => p.gw))].sort((a, b) => a - b);
   const nextGw = gws.length ? gws[0] : null;
 
+  // Next GW's simulated range (P10-P90 and the 10+ chance), only that GW and only those keys: the components
+  // JSON is large, so it isn't fetched for the 5-GW table.
+  const rangeById = new Map<number, { p10: number; p90: number; p_haul: number }>();
+  if (nextGw != null) {
+    for (let from = 0; ; from += 1000) {
+      const { data } = await supabase
+        .from("projections")
+        .select("player_id, p10:components->range->p10, p90:components->range->p90, p_haul:components->range->p_haul")
+        .eq("model_version", MODEL)
+        .eq("gw", nextGw)
+        .order("player_id")
+        .range(from, from + 999);
+      for (const r of data ?? []) {
+        if (r.p10 != null && r.p90 != null) rangeById.set(r.player_id as number, { p10: Number(r.p10), p90: Number(r.p90), p_haul: Number(r.p_haul ?? 0) });
+      }
+      if ((data ?? []).length < 1000) break;
+    }
+  }
+
   // Aggregate projections per player.
   const proj = new Map<
     number,
@@ -174,6 +193,7 @@ export default async function PlayersPage() {
     return {
       ...(p as unknown as PlayerRow),
       xp_next: pr?.xp_next ?? null,
+      range_next: rangeById.get(p.fpl_id) ?? null,
       xp5: pr ? Number(pr.xp5.toFixed(2)) : null,
       opp: next?.opp ?? null,
       opp_fdr: next?.fdr ?? null,

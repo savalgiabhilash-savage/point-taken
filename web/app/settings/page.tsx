@@ -5,7 +5,7 @@ import Link from "next/link";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { TeamUpload } from "@/components/team-upload";
 import { toast } from "@/components/toast";
-import { Loader2 } from "lucide-react";
+import { Loader2, Lock } from "lucide-react";
 import { PageHeader, ThemePicker } from "@/components/shell";
 import { AiUsage } from "@/components/ai-usage";
 import { Notifications } from "@/components/notifications";
@@ -102,6 +102,13 @@ export default function SettingsPage() {
       <PageHeader title="Settings" />
       <p className="mt-1 text-sm text-muted-foreground">
         Connect your Fantasy Premier League team so the app can personalise picks for you.
+      </p>
+      <p className="mt-2 flex items-start gap-1.5 text-xs text-muted-foreground">
+        <Lock className="mt-0.5 size-3.5 shrink-0 text-brand" />
+        <span>
+          Your plans and settings are private to your account and encrypted in transit and at rest; other users can&apos;t see
+          them and we never sell or share them. <Link href="/privacy" className="text-brand hover:underline">How we protect it</Link>
+        </span>
       </p>
 
       <div id="team" className="mt-6 scroll-mt-24 space-y-2">

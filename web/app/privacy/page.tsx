@@ -17,6 +17,13 @@ export default function PrivacyPage() {
       <ul>
         <li>Supabase (database and sign-in), Vercel (hosting), Anthropic (AI answers and screenshot reading: your question or image and the relevant data are sent to Claude), Dodo Payments (payments: we never see your card details), Google (sign-in, if used).</li>
       </ul>
+      <h2>How it&apos;s protected</h2>
+      <ul>
+        <li>Encrypted in transit (HTTPS everywhere) and at rest (the database is encrypted on disk by our host, Supabase).</li>
+        <li>Private to your account: row-level security means each account can read only its own team, plans, planner, locks and settings. Other users can&apos;t see them.</li>
+        <li>Your own Claude API key, if you save one, is encrypted again with AES-256-GCM before it&apos;s stored.</li>
+        <li>We never ask for your FPL password. Note that FPL itself makes every team&apos;s picks public once each deadline passes.</li>
+      </ul>
       <h2>What we don&apos;t do</h2>
       <ul>
         <li>No ads, no selling or sharing your data for marketing, no tracking cookies beyond what sign-in needs.</li>

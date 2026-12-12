@@ -1,4 +1,5 @@
-import { createSupabaseServerClient, type Calibration, type GwPrediction } from "@/lib/supabase";
+import { createSupabaseServerClient, MODEL_VERSION, type Calibration, type GwPrediction } from "@/lib/supabase";
+import type { OutcomeRange } from "@/lib/insight";
 import { BestSquadTabs } from "@/components/best-squad-tabs";
 import { opponentLabels } from "@/lib/fixtures";
 import { PageHeader } from "@/components/shell";
@@ -26,6 +27,19 @@ export default async function BestPage() {
   const capped = preds.find((p) => p.gw === upcomingGw && p.variant === "capped") ?? null;
   const uncapped = preds.find((p) => p.gw === upcomingGw && p.variant === "uncapped") ?? null;
   const opponents = upcomingGw != null ? ((await opponentLabels(supabase, [upcomingGw]))[upcomingGw] ?? {}) : undefined;
+
+  // Captain call: the three highest-projected starters with their simulated ranges (worker outcomes.py).
+  const capPicks = (capped?.squad ?? []).filter((p) => p.is_start).sort((a, b) => b.xpn - a.xpn).slice(0, 3);
+  const capRange = new Map<number, OutcomeRange>();
+  if (capPicks.length && upcomingGw != null) {
+    const { data } = await supabase
+      .from("projections")
+      .select("player_id, range:components->range")
+      .eq("model_version", MODEL_VERSION)
+      .eq("gw", upcomingGw)
+      .in("player_id", capPicks.map((p) => p.fpl_id));
+    for (const row of data ?? []) if (row.range) capRange.set(row.player_id as number, row.range as OutcomeRange);
+  }
 
   // Scorecard: completed gameweeks (capped variant), newest first.
   const history = preds
@@ -63,6 +77,38 @@ export default async function BestPage() {
       <div className="mt-6">
         <BestSquadTabs capped={capped} uncapped={uncapped} opponents={opponents} />
       </div>
+
+      {capPicks.length > 0 && capRange.size > 0 && (
+        <section className="mt-8 rounded-2xl border border-border bg-card p-4">
+          <h2 className="font-display text-lg">Captain call · GW{upcomingGw}</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Captain goes on the highest average. Likely range = 8–9 weeks in 10 land inside it (2,000 simulated games,
+            tested on 89,550 past player-gameweeks); points before the captain doubles them.
+          </p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-3">
+            {capPicks.map((p) => {
+              const r = capRange.get(p.fpl_id);
+              return (
+                <div key={p.fpl_id} className={`rounded-xl border p-3 ${p.is_captain ? "border-brand/50 bg-brand-soft" : "border-border"}`}>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="font-semibold">
+                      {p.web_name} <span className="text-xs font-normal text-muted-foreground">{p.team_short}</span>
+                    </span>
+                    {p.is_captain && <span className="rounded bg-brand px-1.5 py-0.5 text-[10px] font-bold text-[var(--on-brand)]">C</span>}
+                  </div>
+                  <div className="mt-1 font-mono text-2xl">{p.xpn.toFixed(1)}</div>
+                  {r ? (
+                    <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+                      <div>Likely range <span className="font-mono text-foreground">{Math.round(r.p10)}–{Math.round(r.p90)}</span></div>
+                      <div>10+ pts <span className="font-mono text-foreground">{Math.round(r.p_haul * 100)}%</span> (20+ as captain)</div>
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Prediction accuracy */}
       <div className="mt-10 grid gap-8 lg:grid-cols-2">

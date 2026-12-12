@@ -21,6 +21,7 @@ import numpy as np
 
 N = 2000
 HAUL = 10            # "haul" = 10+ points (a captain then scores 20+)
+GE_MAX = 20          # p_ge[k-1] = chance of k+ points, k = 1..GE_MAX (trailing zeros dropped)
 BLANK = 2            # "blank" = 2 points or fewer
 FULL_M, SHORT_M, CAMEO_M = 1.0, 0.6, 0.22   # share of 90' in each minutes state (relative weights only)
 # Good and bad days: one shared gamma multiplier (mean 1, variance DAY_VAR) on his goal and assist rates per
@@ -72,7 +73,12 @@ def sample_fixture(comp: dict, pos: str, lam_against: float, yellow90: float, rn
 def summarise(samples: np.ndarray, scale: float = 1.0) -> dict:
     """Floor / median / ceiling (on the calibrated scale: samples x `scale`) and the haul and blank chances,
     counted on the whole-point draws themselves. (Scaling first made a 2-pt draw 2.1+ and no longer a blank,
-    so blank chances read far too low before 2026-12-07.)"""
+    so blank chances read far too low before 2026-12-07.)
+    p_ge answers "what's his chance of k+ points?" for any k, counted the same way as p_haul."""
     p10, p50, p90 = np.percentile(samples * scale, [10, 50, 90])
+    ge = [round(float((samples >= k).mean()), 3) for k in range(1, GE_MAX + 1)]
+    while ge and ge[-1] == 0:
+        ge.pop()
     return {"p10": round(float(p10), 1), "p50": round(float(p50), 1), "p90": round(float(p90), 1),
-            "p_haul": round(float((samples >= HAUL).mean()), 3), "p_blank": round(float((samples <= BLANK).mean()), 3)}
+            "p_haul": round(float((samples >= HAUL).mean()), 3), "p_blank": round(float((samples <= BLANK).mean()), 3),
+            "p_ge": ge}

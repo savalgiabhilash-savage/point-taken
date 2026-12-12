@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ChancePicker } from "@/components/chance-picker";
 import { notFound, permanentRedirect } from "next/navigation";
 import { ExternalLink, Scale } from "lucide-react";
 import { FutCard } from "@/components/fut-card";
@@ -92,7 +93,10 @@ export default async function PlayerPage({ params }: Props) {
       {d.rows.length ? (
         <section className="mt-10">
           <h2 className="font-display text-2xl">Projected points, next 5 gameweeks</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Expected points (xPts) for each gameweek and what they&apos;re made of. A double gameweek adds both games; a blank shows —.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Expected points (xPts) for each gameweek and what they&apos;re made of. A double gameweek adds both games; a blank shows —. The likely range comes from 2,000 simulated games; in 89,550 past player-gameweeks, 8–9 in 10 results landed inside it.</p>
+          {d.rows[0]?.range?.p_ge?.length ? (
+            <div className="mt-4"><ChancePicker pGe={d.rows[0].range.p_ge} gw={d.rows[0].gw} name={d.name} /></div>
+          ) : null}
           <div className="mt-4 space-y-2">
             {d.rows.map((r) => (
               <div key={r.gw} className="rounded-lg border border-border bg-card p-3">
@@ -104,6 +108,13 @@ export default async function PlayerPage({ params }: Props) {
                   </div>
                   <span className="w-12 text-right font-mono text-lg">{r.xp.toFixed(1)}</span>
                 </div>
+                {r.range && r.xp > 0 ? (
+                  <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted-foreground">
+                    <span>Likely range <span className="font-mono text-foreground">{Math.round(r.range.p10)}–{Math.round(r.range.p90)}</span> pts</span>
+                    <span>10+ pts <span className="font-mono text-foreground">{Math.round(r.range.p_haul * 100)}%</span></span>
+                    <span>2 or fewer <span className="font-mono text-foreground">{Math.round(r.range.p_blank * 100)}%</span></span>
+                  </div>
+                ) : null}
                 {r.parts.length ? (
                   <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] text-muted-foreground">
                     {r.parts.map((x) => <span key={x.label} className="rounded border border-border px-1.5 py-0.5">{x.label} {x.value > 0 ? "+" : ""}{x.value.toFixed(2)}</span>)}

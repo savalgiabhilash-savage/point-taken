@@ -20,6 +20,7 @@ export const FEATURES: Feature[] = [
   { href: "/rate", label: "Rate my team", where: "My Team › Rate", desc: "A score out of 100 for any FPL team, its 3 weakest spots and an image to share", words: "rate my team rating score grade review weakest share" },
   { href: "/lineups", label: "Predicted line-ups", where: "Scout › Line-ups", desc: "Every club's predicted starting XI for the next gameweek", words: "line-ups lineups predicted xi starting eleven team news starters benched rotation" },
   { href: "/set-pieces", label: "Set pieces", where: "Scout › Set pieces", desc: "Penalty, corner and free-kick takers at every club", words: "set pieces set-pieces penalty penalties pens corners free kicks freekicks takers" },
+  { href: "/best", label: "Captain call", where: "Predict › Best XI", desc: "The top captain picks with their likely range and chance of 10+ points", words: "captain call range haul chance ceiling floor 10+ probability odds of scoring" },
   { href: "/players", label: "Players", where: "Scout › Players", desc: "Every player ranked by projected points, with the breakdown", words: "players xpts projections stats table all players cheap budget price ownership" },
   { href: "/form", label: "Form", where: "Scout › Form", desc: "Clubs and players in form over the last 6 games; hot picks", words: "form in form hot picks trending streak" },
   { href: "/differentials", label: "Differentials", where: "Scout › Differentials", desc: "Low-owned players the model rates highly", words: "differential differentials low owned punt punts template" },

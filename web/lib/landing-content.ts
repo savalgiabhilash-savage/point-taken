@@ -3,6 +3,7 @@ import { FREE_CREDITS } from "@/lib/pricing";
 // Landing FAQ: shown on the page and published as FAQPage structured data (app/page.tsx), so both stay identical.
 export const FAQ = [
   { q: "Is this the official FPL app?", a: "No. Point Taken is independent and not affiliated with the Premier League. It reads the public FPL data, the same numbers the official game uses." },
+  { q: "Can anyone see my team or my plans?", a: "Other users can't. Your plans, planner, locked and banned players and settings are private to your account: the database only lets each account read its own rows. Everything is encrypted in transit (HTTPS) and at rest, and a Claude key you save is encrypted again on top. We never sell or share your data. (FPL itself shows every team's picks publicly once each deadline passes.)" },
   { q: "Do I have to give my FPL password?", a: "No. You only add your public FPL team ID (it's in the address of your Points page). Your FPL login stays with you." },
   { q: "Is there a free FPL transfer planner?", a: "Yes. Point Taken's transfer plan is free: it plans when to make transfers, roll a free transfer or take a −4 hit over the gameweeks ahead, re-planned automatically after every data refresh. A manual planner lets you try your own moves too." },
   { q: "Does it help with FPL chips?", a: "Yes. It times Wildcard, Free Hit, Bench Boost and Triple Captain for each half of the season, together with your transfers, and shows the exact squad and the points each chip is expected to add." },

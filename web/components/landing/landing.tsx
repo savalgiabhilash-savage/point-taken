@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ArrowRight, Brain, CalendarRange, ChevronDown, Crown, Gauge, Layers, LineChart, Radio, ScanLine, Search,
   ShieldCheck, Sparkles, Trophy, Wand2, Award, Users, Target, Shuffle, Timer,
+  Database, Coins, Newspaper, Sigma, Cpu, History, Activity, Scale, Lock, KeyRound, EyeOff,
 } from "lucide-react";
 import { LogoMark } from "@/components/nav";
 import { HeroCanvas, type HeroPlayer } from "@/components/landing/hero-canvas";
@@ -99,8 +100,9 @@ function Header({ deadline }: { deadline: Showcase["deadline"] }) {
           <LogoMark className="size-8 drop-shadow-[0_4px_12px_rgba(34,211,238,.35)]" />
           <span className="text-grad hidden min-[420px]:inline">Point Taken</span>
         </Link>
-        <nav className="ml-6 hidden gap-5 whitespace-nowrap text-sm text-muted-foreground xl:flex">
+        <nav className="ml-4 hidden gap-4 whitespace-nowrap text-sm text-muted-foreground xl:flex">
           <a href="#how" className="hover:text-foreground">How it works</a>
+          <a href="#engine" className="hover:text-foreground">The engine</a>
           <a href="#rate" className="hover:text-foreground">Rate my team</a>
           <a href="#cards" className="hover:text-foreground">Player cards</a>
           <a href="#compare" className="hover:text-foreground">Compare</a>
@@ -111,7 +113,7 @@ function Header({ deadline }: { deadline: Showcase["deadline"] }) {
         </nav>
         <div className="ml-auto flex items-center gap-2">
           {deadline ? <Countdown gw={deadline.gw} at={deadline.at} variant="bar" /> : null}
-          <Link href={START} className="hidden rounded-md px-3 py-2 text-sm text-muted-foreground hover:text-foreground xl:block">Sign in</Link>
+          <Link href={START} className="hidden shrink-0 whitespace-nowrap rounded-md px-3 py-2 text-sm text-muted-foreground hover:text-foreground xl:block">Sign in</Link>
           <Link href={START} className="press bg-grad glow shrink-0 whitespace-nowrap rounded-md px-4 py-2 text-sm font-semibold">Start free</Link>
         </div>
       </div>
@@ -374,15 +376,15 @@ function How() {
   }, []);
   const mocks = [<MockConnect key={0} />, <MockProject key={1} />, <MockPlan key={2} />];
   return (
-    <section id="how" className="relative mx-auto max-w-6xl scroll-mt-20 px-4 py-24 sm:px-6">
+    <section id="how" className="relative mx-auto max-w-6xl scroll-mt-20 px-4 py-12 sm:px-6 sm:py-24">
       <Reveal className="mx-auto max-w-2xl text-center">
         <p className="text-sm font-semibold uppercase tracking-widest text-brand">How it helps</p>
         <h2 className="font-display mt-3 text-[clamp(2rem,5vw,3.6rem)]">Three steps from <span className="text-grad">gut feel</span> to an FPL plan</h2>
       </Reveal>
-      <div className="mt-16 grid gap-10 md:grid-cols-2 md:gap-16">
+      <div className="mt-8 grid gap-6 md:mt-16 md:grid-cols-2 md:gap-16">
         <div>
           {STEPS.map((s, i) => (
-            <div key={s.k} data-i={i} ref={(el) => { refs.current[i] = el; }} className="flex min-h-[48vh] items-center md:min-h-[70vh]">
+            <div key={s.k} data-i={i} ref={(el) => { refs.current[i] = el; }} className="flex items-center py-5 md:min-h-[70vh] md:py-0">
               <div className={`transition-all duration-500 ${active === i ? "" : "md:opacity-35"}`}>
                 <div className="flex items-center gap-3">
                   <span className={`grid size-11 place-items-center rounded-lg border transition-colors ${active === i ? "bg-grad glow border-transparent" : "border-border bg-card text-muted-foreground"}`}>
@@ -413,6 +415,88 @@ function How() {
   );
 }
 
+// ---- The engine ----
+
+// What goes into every projection and plan. Claims here must stay true to the blueprint (data sources, model,
+// optimizer) and the latest backtest report (worker/reports/backtest_*.md).
+const INPUTS = [
+  { icon: Database, t: "Official FPL data", d: "Every player's minutes, starts, goals, assists, xG, xA, bonus, DefCon, prices, ownership, transfers and injury flags, refreshed every 2 hours." },
+  { icon: History, t: "Last season and this one", d: "Each player's full last season and this season week by week, so a hot streak is weighed against what he usually does." },
+  { icon: Coins, t: "Bookmaker odds", d: "Market match odds and goal lines set the expected goals for every fixture. Anytime-scorer odds sharpen the attackers." },
+  { icon: Scale, t: "Team strength model", d: "Every club's attack and defence rated from the expected goals of recent matches, home and away, then blended with the market." },
+  { icon: CalendarRange, t: "Full fixture calendar", d: "Champions League, Europa, Conference, FA Cup and League Cup dates, so rotation after a midweek game is priced in." },
+  { icon: Users, t: "Predicted line-ups", d: "Each club's likely XI, checked against the latest team news before every deadline." },
+  { icon: Target, t: "Penalties & set pieces", d: "Who's on penalties, corners and free kicks, first to third choice." },
+  { icon: Newspaper, t: "News & sentiment", d: "The latest headlines per player, read by AI as good, bad or neutral, with the source always linked." },
+];
+
+const METHOD = [
+  { icon: Activity, t: "Minutes first", d: "Every projection is scaled by the chance he starts and how long he plays. A great player on the bench scores nothing." },
+  { icon: Sigma, t: "Every point source", d: "Appearance, goals, assists, clean sheets, saves, bonus, DefCon, cards and goals conceded, each shown separately." },
+  { icon: Gauge, t: "2,000 simulated games", d: "Each player's week is played out 2,000 times, giving his floor, his ceiling and his chance of a haul." },
+  { icon: Cpu, t: "Mathematically optimal plan", d: "A solver checks every legal squad over the weeks ahead and returns the best one for your budget, transfers and chips." },
+];
+
+function Engine() {
+  return (
+    <section id="engine" className="relative mx-auto max-w-6xl scroll-mt-20 px-4 py-12 sm:px-6 sm:py-24">
+      <Reveal className="mx-auto max-w-2xl text-center">
+        <p className="text-sm font-semibold uppercase tracking-widest text-brand">The engine</p>
+        <h2 className="font-display mt-3 text-[clamp(2rem,5vw,3.6rem)]">Everything that <span className="text-grad">decides points</span>, in one model</h2>
+        <p className="mt-3 text-muted-foreground">
+          Most tools rank players on form and fixtures. Point Taken builds each projection from eight sources of evidence, then
+          solves for the best possible plan for your exact team.
+        </p>
+      </Reveal>
+
+      <Reveal className="mt-10">
+        <h3 className="text-center text-xs font-semibold uppercase tracking-widest text-muted-foreground">What it reads</h3>
+      </Reveal>
+      <div className="mt-4 grid gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
+        {INPUTS.map((x, i) => (
+          <Reveal key={x.t} delay={(i % 4) * 70}>
+            <Spot className="lp-glass flex h-full gap-3 p-3 sm:block sm:p-4">
+              <x.icon className="mt-0.5 size-5 shrink-0 text-brand" />
+              <div>
+                <div className="font-semibold sm:mt-2">{x.t}</div>
+                <p className="mt-0.5 text-sm text-muted-foreground sm:mt-1">{x.d}</p>
+              </div>
+            </Spot>
+          </Reveal>
+        ))}
+      </div>
+
+      <Reveal className="mt-10">
+        <h3 className="text-center text-xs font-semibold uppercase tracking-widest text-muted-foreground">How it decides</h3>
+      </Reveal>
+      <div className="mt-4 grid gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
+        {METHOD.map((x, i) => (
+          <Reveal key={x.t} delay={(i % 4) * 70}>
+            <div className="lp-glass flex h-full gap-3 p-3 sm:block sm:p-4">
+              <span className="bg-grad glow grid size-9 shrink-0 place-items-center rounded-lg"><x.icon className="size-4" /></span>
+              <div>
+                <div className="font-semibold sm:mt-3">{x.t}</div>
+                <p className="mt-0.5 text-sm text-muted-foreground sm:mt-1">{x.d}</p>
+              </div>
+            </div>
+          </Reveal>
+        ))}
+      </div>
+
+      <Reveal className="mt-8">
+        <div className="lp-glass lp-border mx-auto flex max-w-3xl flex-col items-center gap-3 p-5 text-center sm:flex-row sm:text-left">
+          <ShieldCheck className="size-8 shrink-0 text-brand" />
+          <p className="text-sm text-muted-foreground">
+            <span className="font-semibold text-foreground">Proven before it ships.</span> Every model change is replayed over three past
+            seasons, week by week, and only ships if it predicts real points better than the version before. Across 89,550
+            player-gameweeks its projections average out within 0.01 points of what players actually scored.
+          </p>
+        </div>
+      </Reveal>
+    </section>
+  );
+}
+
 // ---- Features ----
 
 const FEATURES = [
@@ -432,18 +516,20 @@ const FEATURES = [
 
 function Features() {
   return (
-    <section id="features" className="relative mx-auto max-w-6xl scroll-mt-20 px-4 py-24 sm:px-6">
+    <section id="features" className="relative mx-auto max-w-6xl scroll-mt-20 px-4 py-12 sm:px-6 sm:py-24">
       <Reveal className="mx-auto max-w-2xl text-center">
         <p className="text-sm font-semibold uppercase tracking-widest text-brand">Every FPL tool in one place</p>
         <h2 className="font-display mt-3 text-[clamp(2rem,5vw,3.6rem)]">Built for the <span className="text-grad">decisions</span> that cost points</h2>
       </Reveal>
-      <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-8 grid gap-2 sm:mt-14 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
         {FEATURES.map((f, i) => (
           <Reveal key={f.t} delay={(i % 3) * 80} className={f.big ? "sm:col-span-2" : ""}>
-            <Spot className="lp-glass h-full p-6">
-              <f.icon className="size-6 text-brand" />
-              <h3 className="mt-4 text-lg font-semibold">{f.t}</h3>
-              <p className="mt-2 text-sm text-muted-foreground">{f.d}</p>
+            <Spot className="lp-glass flex h-full gap-3 p-3 sm:block sm:p-6">
+              <f.icon className="mt-0.5 size-5 shrink-0 text-brand sm:size-6" />
+              <div>
+                <h3 className="font-semibold sm:mt-4 sm:text-lg">{f.t}</h3>
+                <p className="mt-0.5 text-sm text-muted-foreground sm:mt-2">{f.d}</p>
+              </div>
             </Spot>
           </Reveal>
         ))}
@@ -462,7 +548,7 @@ function Proof() {
     { n: 4, s: "", l: "chips timed in each half of the season" },
   ];
   return (
-    <section className="relative overflow-hidden border-y border-border/60 py-20">
+    <section className="relative overflow-hidden border-y border-border/60 py-12 sm:py-20">
       <div className="lp-grid absolute inset-0 opacity-60" />
       <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
         <Reveal className="text-center">
@@ -487,6 +573,38 @@ function Proof() {
   );
 }
 
+/** Trust band: your strategy stays private. Claims must match the Privacy page (app/privacy/page.tsx). */
+function Private() {
+  const items = [
+    { icon: Lock, t: "Encrypted", d: "In transit (HTTPS everywhere) and at rest in the database." },
+    { icon: EyeOff, t: "Private to you", d: "Each account can read only its own team, plans and settings. Other users can't see your strategy." },
+    { icon: KeyRound, t: "No FPL password", d: "Just your public team ID. We never sell or share your data." },
+  ];
+  return (
+    <section className="relative mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-16">
+      <Reveal className="text-center">
+        <h2 className="font-display text-[clamp(1.6rem,4vw,2.6rem)]">Your strategy <span className="text-grad">stays yours</span></h2>
+      </Reveal>
+      <div className="mt-6 grid gap-2 sm:grid-cols-3 sm:gap-3">
+        {items.map((x, i) => (
+          <Reveal key={x.t} delay={i * 70}>
+            <div className="lp-glass flex h-full gap-3 p-4">
+              <x.icon className="mt-0.5 size-5 shrink-0 text-brand" />
+              <div>
+                <div className="font-semibold">{x.t}</div>
+                <p className="mt-0.5 text-sm text-muted-foreground">{x.d}</p>
+              </div>
+            </div>
+          </Reveal>
+        ))}
+      </div>
+      <Reveal className="mt-4 text-center">
+        <Link href="/privacy" className="inline-flex items-center gap-1 text-sm text-brand hover:underline">How we protect your data <ArrowRight className="size-4" /></Link>
+      </Reveal>
+    </section>
+  );
+}
+
 // ---- Pricing ----
 
 function Pricing() {
@@ -496,7 +614,7 @@ function Pricing() {
     { name: PRODUCTS.season.name, price: PRODUCTS.season.price, per: PRODUCTS.season.per, hl: false, items: ["Everything in Free", "Use your own Claude API key", "No credits needed, until 31 July"] },
   ];
   return (
-    <section id="pricing" className="relative mx-auto max-w-6xl scroll-mt-20 px-4 py-24 sm:px-6">
+    <section id="pricing" className="relative mx-auto max-w-6xl scroll-mt-20 px-4 py-12 sm:px-6 sm:py-24">
       <Reveal className="mx-auto max-w-2xl text-center">
         <p className="text-sm font-semibold uppercase tracking-widest text-brand">Pricing</p>
         <h2 className="font-display mt-3 text-[clamp(2rem,5vw,3.6rem)]">Free to plan. <span className="text-grad">Pay only for AI.</span></h2>
@@ -536,7 +654,7 @@ function Pricing() {
 
 function Faq() {
   return (
-    <section id="faq" className="relative mx-auto max-w-3xl scroll-mt-20 px-4 py-24 sm:px-6">
+    <section id="faq" className="relative mx-auto max-w-3xl scroll-mt-20 px-4 py-12 sm:px-6 sm:py-24">
       <Reveal className="text-center">
         <h2 className="font-display text-[clamp(2rem,5vw,3.4rem)]">Questions</h2>
       </Reveal>
@@ -559,7 +677,7 @@ function Faq() {
 
 function FinalCta() {
   return (
-    <section className="relative overflow-hidden px-4 py-28 text-center sm:px-6">
+    <section className="relative overflow-hidden px-4 py-16 text-center sm:px-6 sm:py-28">
       <div className="lp-orb absolute left-1/2 top-1/2 size-[42rem] -translate-x-1/2 -translate-y-1/2 rounded-full" />
       <Reveal className="relative">
         <Trophy className="mx-auto size-10 text-brand" />
@@ -601,7 +719,7 @@ function Footer() {
 
 function RateStrip() {
   return (
-    <section id="rate" className="relative mx-auto max-w-4xl scroll-mt-20 px-4 pt-20 sm:px-6">
+    <section id="rate" className="relative mx-auto max-w-4xl scroll-mt-20 px-4 pt-10 sm:px-6 sm:pt-20">
       <Reveal>
         <div className="lp-glass lp-border flex flex-col items-center gap-5 p-6 text-center sm:p-8 md:flex-row md:text-left">
           <div className="grid size-20 shrink-0 place-items-center rounded-full border-4 border-brand font-display text-3xl shadow-[0_0_30px_#22d3ee55]">?</div>
@@ -719,7 +837,7 @@ function CompareGlimpse({ a, b }: { a: ComparePlayer; b: ComparePlayer }) {
 
 function Cards({ data }: { data: Showcase }) {
   return (
-    <section id="cards" className="relative mx-auto max-w-6xl scroll-mt-20 px-4 py-24 sm:px-6">
+    <section id="cards" className="relative mx-auto max-w-6xl scroll-mt-20 px-4 py-12 sm:px-6 sm:py-24">
       <Reveal className="mx-auto max-w-2xl text-center">
         <p className="text-sm font-semibold uppercase tracking-widest text-brand">Player cards · live</p>
         <h2 className="font-display mt-3 text-[clamp(2rem,5vw,3.6rem)]">Every player, rated <span className="text-grad">like a card</span></h2>
@@ -786,7 +904,7 @@ function CompareSection({ data }: { data: Showcase }) {
   const a = byId.get(ids[0]) ?? data.pair[0];
   const b = byId.get(ids[1]) ?? data.pair[1];
   return (
-    <section id="compare" className="relative mx-auto max-w-6xl scroll-mt-20 px-4 py-24 sm:px-6">
+    <section id="compare" className="relative mx-auto max-w-6xl scroll-mt-20 px-4 py-12 sm:px-6 sm:py-24">
       <Reveal className="mx-auto max-w-2xl text-center">
         <p className="text-sm font-semibold uppercase tracking-widest text-brand">Compare players · live</p>
         <h2 className="font-display mt-3 text-[clamp(2rem,5vw,3.6rem)]">Can&apos;t decide? <span className="text-grad">Put them head to head.</span></h2>
@@ -828,7 +946,7 @@ function CompareSection({ data }: { data: Showcase }) {
 
 /** Live countdown to the next FPL deadline, ticking every second. "hero": large, under the hero's tag line;
  * "bar": a compact pill in the sticky header, so it stays on screen while scrolling. Renders after mount so
- * server and client agree. Amber inside 24 h, red inside 1 h. */
+ * server and client agree. Red while the deadline is pending, so it reads as "act now". */
 function Countdown({ gw, at, variant }: { gw: number; at: string; variant: "hero" | "bar" }) {
   const [now, setNow] = React.useState<number | null>(null);
   React.useEffect(() => {
@@ -841,13 +959,13 @@ function Countdown({ gw, at, variant }: { gw: number; at: string; variant: "hero
   if (now == null || ms <= 0) return variant === "hero" ? <span className="mt-5 h-16" aria-hidden /> : null;
   const d = Math.floor(ms / 86_400_000), h = Math.floor((ms % 86_400_000) / 3_600_000);
   const m = Math.floor((ms % 3_600_000) / 60_000), sec = Math.floor((ms % 60_000) / 1000);
-  const tone = ms < 3_600_000 ? "border-red-400/60 bg-red-500/10 text-red-200" : ms < 86_400_000 ? "border-amber-400/60 bg-amber-400/10 text-amber-100" : "border-brand/40 bg-brand-soft text-foreground";
+  const tone = "border-red-400/60 bg-red-500/15 text-red-200";
   const parts: [number, string][] = [...(d ? [[d, "d"] as [number, string]] : []), [h, "h"], [m, "m"], [sec, "s"]];
   if (variant === "bar") {
     return (
       <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold sm:text-sm ${tone}`} aria-label={`Gameweek ${gw} deadline countdown`}>
         <Timer className="size-3.5 shrink-0 sm:size-4" />
-        <span className="hidden md:inline">GW{gw} deadline</span><span className="md:hidden">GW{gw}</span>
+        <span className="hidden 2xl:inline">GW{gw} deadline</span><span className="2xl:hidden">GW{gw}</span>
         <span className="font-mono tabular-nums">{parts.map(([v, u]) => `${String(v).padStart(2, "0")}${u}`).join(" ")}</span>
       </span>
     );
@@ -1049,7 +1167,7 @@ function Tour({ data }: { data: Showcase }) {
   }, [auto, seen, tabs.length]);
   const t = tabs[i];
   return (
-    <section ref={ref} id="tour" className="relative mx-auto max-w-6xl scroll-mt-20 px-4 py-24 sm:px-6">
+    <section ref={ref} id="tour" className="relative mx-auto max-w-6xl scroll-mt-20 px-4 py-12 sm:px-6 sm:py-24">
       <Reveal className="mx-auto max-w-2xl text-center">
         <p className="text-sm font-semibold uppercase tracking-widest text-brand">A closer look</p>
         <h2 className="font-display mt-3 text-[clamp(2rem,5vw,3.6rem)]">Take the <span className="text-grad">tour</span></h2>
@@ -1091,11 +1209,13 @@ export function Landing({ showcase }: { showcase: Showcase | null }) {
       <Marquee />
       <RateStrip />
       <How />
+      <Engine />
       {showcase ? <Cards data={showcase} /> : null}
       {showcase ? <CompareSection data={showcase} /> : null}
       {showcase ? <Tour data={showcase} /> : null}
       <Features />
       <Proof />
+      <Private />
       <Pricing />
       <Faq />
       <FinalCta />

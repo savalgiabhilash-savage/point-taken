@@ -29,6 +29,12 @@ Known differences from live running (read the results with these in mind):
     python -m fpl_worker.backtest                          # 2023-24 .. 2026-27 (season in progress)
     python -m fpl_worker.backtest --refresh-current        # first rebuild 2026-27 from the FPL API
     python -m fpl_worker.backtest --seasons 2025-26 --from-gw 4
+    python -m fpl_worker.backtest --ranges                 # also check the simulated ranges (outcomes.py)
+
+--ranges also plays every replayed player-gameweek out SIM_N times with the live simulator (outcomes.sample_fixture,
+same inputs as model.py) and checks the ranges the app shows: how often the actual points land inside P10-P90 (an
+honest 80% range: ~80%), and whether "chance of k+ points" matches how often k+ happened, for every k. The
+simulator's one tuned setting (DAY_VAR) was fitted on 2023-25, so 2025-26 and 2026-27 are out of sample.
 """
 
 from __future__ import annotations
@@ -39,11 +45,12 @@ import math
 from datetime import date
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from datetime import datetime
 
-from . import context_model, form_model, fpl_history, model, schedules, team_model
+from . import context_model, form_model, fpl_history, model, outcomes, schedules, team_model
 
 CACHE = fpl_history.CACHE
 REPORTS = Path(__file__).resolve().parent.parent / "reports"
@@ -51,6 +58,8 @@ DEFAULT_SEASONS = ["2023-24", "2024-25", "2025-26", "2026-27"]  # the last is th
 ELEMENT_TYPE = {"GK": 1, "DEF": 2, "MID": 3, "FWD": 4}
 DEFCON_FROM_SEASON = "2025-26"
 TOP_K = 20
+SIM_N = 1000     # simulated games per player-gameweek in --ranges (the live model uses outcomes.N = 2000)
+GE_MAX = 20      # "chance of k+ points" is checked for k = 1..GE_MAX
 XP_VALID_RATIO = 0.6  # a season's mean xP must be at least 60% of mean actual points to be a usable benchmark
 
 # Data loading lives in fpl_history (shared with the live model); these aliases keep older callers working.
@@ -72,7 +81,7 @@ def season_odds(season: str, names: list[str]) -> dict:
 # --- one gameweek -------------------------------------------------------------
 
 def predict_gw(df: pd.DataFrame, g: int, season: str, team_list: list[dict], profiles: dict,
-               base: dict, tm: dict, asof: int | None = None) -> pd.DataFrame:
+               base: dict, tm: dict, asof: int | None = None, sim: np.random.Generator | None = None) -> pd.DataFrame:
     """Model predictions for every player-row of GW g, using only rows from GWs before `asof` (default g).
     asof < g projects ahead, as the live optimizer does: odds are then left out (they only exist for the
     next round live)."""
@@ -106,6 +115,7 @@ def predict_gw(df: pd.DataFrame, g: int, season: str, team_list: list[dict], pro
     crowd_rows = deadline_rows.groupby("element")[["selected", "transfers_balance"]].first()         if {"selected", "transfers_balance"} <= set(deadline_rows.columns) else None
     top = float(deadline_rows["selected"].max()) if crowd_rows is not None and deadline_rows["selected"].notna().any() else 0.0
     out = []
+    draws: dict[int, np.ndarray] = {}  # --ranges: simulated GW totals per player (a double adds both fixtures)
     for r in now.itertuples(index=False):
         e = int(r.element)
         last = profiles.get(str(int(r.code))) if pd.notna(r.code) else None
@@ -132,15 +142,37 @@ def predict_gw(df: pd.DataFrame, g: int, season: str, team_list: list[dict], pro
             own = float(crowd_rows.at[e, "selected"] or 0) / top if top else 0.0
             net = float(crowd_rows.at[e, "transfers_balance"] or 0) / top if top else 0.0
             comp["x_pts"] = max(0.0, comp["x_pts"] + model.crowd_term(r.pos, own, net))
+        if sim is not None:
+            # Exactly as model.py: the fixture simulated from its components, shifted by the crowd signal.
+            crowd = comp["x_pts"] - sum(comp[k] for k in ("x_appearance_pts", "x_goals_pts", "x_assist_pts", "x_cs_pts",
+                                                          "x_saves_pts", "x_defcon_pts", "x_bonus_pts", "x_deductions_pts"))
+            d = outcomes.sample_fixture(comp, r.pos, lam_against, prof["yellow90"], sim, model.GOAL_PTS[r.pos],
+                                        model.CS_PTS[r.pos], model.SAVES_PER_XGA, n=SIM_N) + crowd
+            draws[e] = draws[e] + d if e in draws else d
         out.append({"element": e, "round": g, "pos": r.pos, "pred": comp["x_pts"], "p_start": comp["p_start"],
                     "actual": r.total_points, "minutes": r.minutes, "starts": r.starts, "xP": r.xP,
                     "bonus": r.bonus, "x_bonus": comp["x_bonus_pts"], "p_play": comp["p_play"], "p_60": comp["p_60"]})
     rows = pd.DataFrame(out)
     # A double gameweek has two rows: sum points and predictions; xP is already the GW total.
-    return rows.groupby(["element", "round", "pos"], as_index=False).agg(
+    res = rows.groupby(["element", "round", "pos"], as_index=False).agg(
         pred=("pred", "sum"), p_start=("p_start", "first"), actual=("actual", "sum"),
         minutes=("minutes", "sum"), starts=("starts", "max"), xP=("xP", "first"),
         bonus=("bonus", "sum"), x_bonus=("x_bonus", "sum"))
+    if sim is not None:
+        # The same numbers the app stores (outcomes.summarise): P10 / P90, and P(k+) on the whole-point draws.
+        ss = [draws[int(e)] for e in res["element"]]
+        res["sim_p10"] = [round(float(np.percentile(x, 10)), 1) for x in ss]
+        res["sim_p90"] = [round(float(np.percentile(x, 90)), 1) for x in ss]
+        # The range as the app shows it, in whole points; and how often the simulator itself expects a result
+        # inside it (FPL points come in lumps, so a whole-point 10th-90th range holds more than 80% even for a
+        # perfect model: this is the honest bar to compare the real coverage with).
+        res["sim_lo"], res["sim_hi"] = res["sim_p10"].round(), res["sim_p90"].round()
+        res["sim_cov"] = [float(((np.round(x) >= lo) & (np.round(x) <= hi)).mean())
+                          for x, lo, hi in zip(ss, res["sim_lo"], res["sim_hi"])]
+        ge = np.array([[(x >= k).mean() for k in range(1, GE_MAX + 1)] for x in ss])
+        for k in range(1, GE_MAX + 1):
+            res[f"ge{k}"] = ge[:, k - 1]
+    return res
 
 
 def season_setup(season: str) -> tuple:
@@ -169,13 +201,14 @@ def season_setup(season: str) -> tuple:
     return df, team_list, profiles, base, tm
 
 
-def run_season(season: str, from_gw: int = 1) -> pd.DataFrame:
+def run_season(season: str, from_gw: int = 1, ranges: bool = False) -> pd.DataFrame:
     df, team_list, profiles, base, tm = season_setup(season)
+    sim = np.random.default_rng(7) if ranges else None
     frames = []
     for g in sorted(df["round"].unique()):
         if g < from_gw:
             continue
-        frames.append(predict_gw(df, int(g), season, team_list, profiles, base, tm))
+        frames.append(predict_gw(df, int(g), season, team_list, profiles, base, tm, sim=sim))
     res = pd.concat(frames, ignore_index=True)
     res["season"] = season
     ratio = res["xP"].mean() / res["actual"].mean()
@@ -227,6 +260,63 @@ def score(res: pd.DataFrame) -> dict:
     return out
 
 
+def score_ranges(res: pd.DataFrame) -> dict:
+    """Are the simulated ranges honest? Coverage of P10-P90 and calibration of P(k+) (see --ranges)."""
+    a = res["actual"]
+    inside = (a >= res["sim_p10"]) & (a <= res["sim_p90"])
+    out: dict = {"n": int(len(res)), "coverage_80": round(float(inside.mean()), 3),
+                 "below_p10": round(float((a < res["sim_p10"]).mean()), 3),
+                 "above_p90": round(float((a > res["sim_p90"]).mean()), 3),
+                 "coverage_by_position": {p: round(float(inside[g.index].mean()), 3) for p, g in res.groupby("pos")},
+                 "coverage_pred4plus": round(float(inside[res["pred"] >= 4].mean()), 3)}
+    # Whole-point range (what the app shows): real coverage vs the coverage the simulator expects.
+    whole = (a >= res["sim_lo"]) & (a <= res["sim_hi"])
+    out["whole"] = {"actual": round(float(whole.mean()), 3), "expected": round(float(res["sim_cov"].mean()), 3),
+                    "by_position": {p: [round(float(whole[g.index].mean()), 3), round(float(g["sim_cov"].mean()), 3)]
+                                    for p, g in res.groupby("pos")},
+                    "pred4plus": [round(float(whole[res["pred"] >= 4].mean()), 3),
+                                  round(float(res.loc[res["pred"] >= 4, "sim_cov"].mean()), 3)]}
+    ge = {}
+    for k in range(1, GE_MAX + 1):
+        p, y = res[f"ge{k}"], (a >= k).astype(float)
+        if y.sum() == 0:
+            continue
+        ge[k] = {"predicted": round(float(p.mean()), 4), "actual": round(float(y.mean()), 4),
+                 "brier": round(float(((p - y) ** 2).mean()), 5),
+                 "brier_constant": round(float(((y.mean() - y) ** 2).mean()), 5)}
+    out["ge"] = ge
+    # P(10+) by predicted-chance band: where the haul chances are honest and where they aren't.
+    bands = [0, 0.01, 0.03, 0.06, 0.1, 0.15, 0.25, 1.01]
+    cut = pd.cut(res["ge10"], bands, right=False)
+    out["ge10_bands"] = [{"band": f"{iv.left:.0%}-{iv.right:.0%}", "n": int(len(g)),
+                          "predicted": round(float(g["ge10"].mean()), 3), "actual": round(float((g["actual"] >= 10).mean()), 3)}
+                         for iv, g in res.groupby(cut, observed=True)]
+    return out
+
+
+def _ranges_report(rr: dict) -> str:
+    lines = ["", "## Ranges (simulated, outcomes.py)", "",
+             "| Scope | n | Inside P10–P90 | Below P10 | Above P90 | GK | DEF | MID | FWD | Projection 4+ |",
+             "|---|---|---|---|---|---|---|---|---|---|"]
+    for scope, s in rr.items():
+        c = s["coverage_by_position"]
+        lines.append(f"| {scope} | {s['n']} | {s['coverage_80']:.1%} | {s['below_p10']:.1%} | {s['above_p90']:.1%} | "
+                     + " | ".join(f"{c.get(p, float('nan')):.1%}" for p in ("GK", "DEF", "MID", "FWD"))
+                     + f" | {s['coverage_pred4plus']:.1%} |")
+    lines += ["", "Whole-point range as shown in the app (actual inside / simulator expects): " + ", ".join(
+        f"{scope} {s['whole']['actual']:.1%} / {s['whole']['expected']:.1%}" for scope, s in rr.items())]
+    w = rr["all"]["whole"]
+    lines += ["By position, all seasons: " + ", ".join(f"{p} {v[0]:.1%} / {v[1]:.1%}" for p, v in w["by_position"].items())
+              + f"; projection 4+ {w['pred4plus'][0]:.1%} / {w['pred4plus'][1]:.1%}"]
+    allr = rr["all"]
+    lines += ["", "Chance of k+ points, all seasons (predicted / actual, Brier vs a constant guess): " + ", ".join(
+        f"{k}+ {v['predicted']:.1%}/{v['actual']:.1%} ({v['brier']}/{v['brier_constant']})" for k, v in allr["ge"].items()
+        if int(k) in (2, 4, 6, 8, 10, 12, 15, 20))]
+    lines += ["P(10+) by predicted band, all seasons (predicted → actual, n): " + ", ".join(
+        f"{b['band']} {b['predicted']:.1%}→{b['actual']:.1%} ({b['n']})" for b in allr["ge10_bands"])]
+    return "\n".join(lines)
+
+
 def _report(results: dict) -> str:
     lines = [f"# Backtest — model {model.MODEL_VERSION} vs FPL xP ({date.today().isoformat()})", ""]
     # RMSE is the headline: for expected points (skewed, many zeros) MAE rewards simply predicting lower.
@@ -264,6 +354,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Backtest the xPts model against past seasons.")
     parser.add_argument("--seasons", nargs="+", default=DEFAULT_SEASONS)
     parser.add_argument("--from-gw", type=int, default=1, help="skip gameweeks before this one")
+    parser.add_argument("--ranges", action="store_true",
+                        help=f"also simulate every player-GW ({SIM_N} draws) and check the ranges' coverage and P(k+)")
     parser.add_argument("--refresh-current", action="store_true",
                         help="rebuild the last season's files from the FPL API first (the vaastav repo lags)")
     args = parser.parse_args()
@@ -274,7 +366,7 @@ def main() -> None:
     results = {}
     for s in args.seasons:
         print(f"Replaying {s} ...")
-        res = run_season(s, args.from_gw)
+        res = run_season(s, args.from_gw, args.ranges)
         per_season.append(res)
         results[s] = score(res)
     everything = pd.concat(per_season, ignore_index=True)
@@ -284,9 +376,14 @@ def main() -> None:
     results["all"] = score(everything.assign(xP=everything["xP"] if len(valid) == len(everything) else float("nan")))
 
     report = _report(results)
+    if args.ranges:
+        rr = {s: score_ranges(r) for s, r in zip(args.seasons, per_season)}
+        rr["all"] = score_ranges(everything)
+        results["ranges"] = rr
+        report += "\n" + _ranges_report(rr)
     print("\n" + report)
     REPORTS.mkdir(exist_ok=True)
-    stem = REPORTS / f"backtest_{model.MODEL_VERSION}_{date.today().isoformat()}"
+    stem = REPORTS / f"backtest_{model.MODEL_VERSION}{'_ranges' if args.ranges else ''}_{date.today().isoformat()}"
     stem.with_suffix(".md").write_text(report, encoding="utf-8")
     stem.with_suffix(".json").write_text(json.dumps(results, indent=2), encoding="utf-8")
     print(f"\nSaved {stem}.md / .json")

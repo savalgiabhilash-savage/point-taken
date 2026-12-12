@@ -81,6 +81,7 @@ export type PlayerRow = {
   team: { short_name: string; name: string } | null;
   team_id: number | null;
   xp_next: number | null; // projected xPts, next GW
+  range_next?: { p10: number; p90: number; p_haul: number } | null; // next GW's simulated 80% range (worker outcomes.py)
   xp5: number | null; // projected xPts summed over the next 5 GWs
   opp: string | null; // next-GW opponent ("v HUL (H)" home, "v HUL (A)" away)
   opp_fdr: number | null; // custom FDR of that fixture (1 easy .. 5 hard)

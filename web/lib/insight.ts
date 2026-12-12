@@ -26,10 +26,10 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 const f1 = (x: number) => x.toFixed(1);
 
 // Simulated spread of his GW points (worker/fpl_worker/outcomes.py).
-export type OutcomeRange = { p10: number; p50: number; p90: number; p_haul: number; p_blank: number };
+export type OutcomeRange = { p10: number; p50: number; p90: number; p_haul: number; p_blank: number; p_ge?: number[] };
 
 const rangeBullets = (r: OutcomeRange): string[] => [
-  `Likely range ${r.p10}–${r.p90} pts (8 weeks in 10), median ${r.p50}`,
+  `Likely range ${Math.round(r.p10)}–${Math.round(r.p90)} pts (8–9 weeks in 10 land inside it), median ${Math.round(r.p50)}`,
   `${pct(r.p_haul)} chance of 10+ pts (20+ as captain)`,
   `${pct(r.p_blank)} chance of 2 pts or fewer`,
 ];

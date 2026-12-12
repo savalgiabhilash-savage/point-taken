@@ -185,11 +185,19 @@ const columns: ColumnDef<PlayerRow>[] = [
     header: "xPts",
     cell: (info) => {
       const v = info.row.original.xp_next;
+      const r = info.row.original.range_next;
       return (
-        <span
-          className={`inline-flex min-w-12 items-center justify-center rounded-md px-2 py-1 text-sm font-semibold tabular-nums ${xpClasses(v)}`}
-        >
-          {v == null ? "—" : v.toFixed(1)}
+        <span className="inline-flex flex-col items-end">
+          <span
+            className={`inline-flex min-w-12 items-center justify-center rounded-md px-2 py-1 text-sm font-semibold tabular-nums ${xpClasses(v)}`}
+          >
+            {v == null ? "—" : v.toFixed(1)}
+          </span>
+          {r && v != null && v >= 1 ? (
+            <span className="mt-0.5 whitespace-nowrap text-[10px] tabular-nums text-muted-foreground" title={`Likely range: 8–9 weeks in 10 land between ${Math.round(r.p10)} and ${Math.round(r.p90)} pts; ${Math.round(r.p_haul * 100)}% chance of 10+`}>
+              {Math.round(r.p10)}–{Math.round(r.p90)}
+            </span>
+          ) : null}
         </span>
       );
     },

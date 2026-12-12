@@ -1,6 +1,6 @@
 import { createSupabaseServerClient, MODEL_VERSION } from "@/lib/supabase";
 import { loadCompare, type ComparePlayer } from "@/lib/compare";
-import { buildInsight, type Insight } from "@/lib/insight";
+import { buildInsight, type Insight, type OutcomeRange } from "@/lib/insight";
 
 // Public player pages (/player/<id>-<name>): everything the app knows about one player on one page, for
 // search and sharing. Same numbers as Players, Compare and the "i" pop-up (no new model).
@@ -13,6 +13,7 @@ export type GwRow = {
   fdr: number | null;
   xp: number;
   parts: { label: string; value: number }[];
+  range: OutcomeRange | null; // simulated spread (worker outcomes.py); null before the first simulated run
 };
 export type NewsItem = { summary: string | null; sentiment: string | null; url: string | null; source: string | null; at: string | null };
 export type PlayerPage = {
@@ -60,13 +61,13 @@ export async function loadPlayerPage(id: number): Promise<PlayerPage | null> {
     const first = Math.min(...(gws.length ? gws : [0]));
     const { data: proj } = await sb
       .from("projections")
-      .select(`gw, x_pts, ${PARTS.map(([c]) => c).join(", ")}`)
+      .select(`gw, x_pts, range:components->range, ${PARTS.map(([c]) => c).join(", ")}`)
       .eq("model_version", MODEL_VERSION)
       .eq("player_id", id)
       .gte("gw", first)
       .lt("gw", first + 5)
       .order("gw");
-    rows = ((proj ?? []) as unknown as Record<string, number | null>[]).map((r) => {
+    rows = ((proj ?? []) as unknown as (Record<string, number | null> & { range: OutcomeRange | null })[]).map((r) => {
       const gw = r.gw as number;
       const fx = card.fixtures.filter((f) => f.gw === gw);
       const all = PARTS.map(([c, label]) => ({ label, value: Number(r[c] ?? 0) }));
@@ -80,6 +81,7 @@ export async function loadPlayerPage(id: number): Promise<PlayerPage | null> {
         fdr: fdrs.length ? fdrs.reduce((s, x) => s + x, 0) / fdrs.length : null,
         xp: Number(r.x_pts ?? 0),
         parts,
+        range: r.range ?? null,
       };
     });
   }

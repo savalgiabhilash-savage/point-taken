@@ -275,7 +275,7 @@ export default async function TeamPage() {
           <h2 className="font-display text-lg">Captain options · GW{nextGw}</h2>
           <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
             <li>• Ranked by average points: the pick that scores most over a season</li>
-            <li>• Range = 8 weeks in 10 land inside it (simulated); points shown before the captain doubles them</li>
+            <li>• Range = 8–9 weeks in 10 land inside it (simulated, tested on 89,550 past player-gameweeks); points shown before the captain doubles them</li>
           </ul>
           <div className="mt-3 overflow-x-auto">
             <table className="w-full min-w-[460px] text-sm">
@@ -299,7 +299,7 @@ export default async function TeamPage() {
                         {p.is_captain && <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs">your C</span>}
                       </td>
                       <td className="py-1.5 pr-3 text-right tabular-nums">{(p.xp_next ?? 0).toFixed(1)}</td>
-                      <td className="py-1.5 pr-3 text-right tabular-nums">{r ? `${r.p10}–${r.p90}` : "—"}</td>
+                      <td className="py-1.5 pr-3 text-right tabular-nums">{r ? `${Math.round(r.p10)}–${Math.round(r.p90)}` : "—"}</td>
                       <td className="py-1.5 pr-3 text-right tabular-nums">{r ? `${Math.round(r.p_haul * 100)}%` : "—"}</td>
                       <td className="py-1.5 text-right tabular-nums">{r ? `${Math.round(r.p_blank * 100)}%` : "—"}</td>
                     </tr>
