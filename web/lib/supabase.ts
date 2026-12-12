@@ -34,7 +34,7 @@ export type ScheduleItem = { gw: number; xp: number; opp: string | null; fdr: nu
 
 /**
  * Advisory news/sentiment signal (Phase 7). Derived from recent headlines classified by Claude.
- * `minutes_risk_adj` is in [-1, 0] and stays advisory — it is NOT folded into the xPts model.
+ * `minutes_risk_adj` is in [-1, 0]; it lowers the player's availability in the xPts model (model.news_adjustment).
  */
 export type NewsSignal = {
   sentiment: string | null;

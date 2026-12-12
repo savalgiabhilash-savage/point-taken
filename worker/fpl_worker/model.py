@@ -14,10 +14,11 @@ from __future__ import annotations
 
 import argparse
 import math
+import re
 
 from dotenv import load_dotenv
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import numpy as np
 
@@ -78,6 +79,10 @@ CAMEO_MINS_DEFAULT = 20.0   # minutes of a sub appearance
 NEWS_TOPIC_WEIGHT = {"injury-risk": 1.0, "suspension": 1.0, "rotation": 0.75, "transfer": 0.5, "off-pitch": 0.5}
 NEWS_FRESH_DAYS = 3.0       # full strength while this recent
 NEWS_STALE_DAYS = 14.0      # no effect once this old
+# Later GWs of a flagged player with no dated return: the doubt fades by this factor per week (a 0% player is
+# 40% available a week later, 64% after two, 78% after three); FPL says "Unknown return date": a slower fade.
+RECOVER = 0.6
+RECOVER_UNKNOWN = 0.85
 NEWS_WEIGHT = 1.0           # overall strength; learned weekly from outcomes (predict.py -> model_params)
 CONGESTION_GWS = 6   # fetch other-competition fixtures this many GWs ahead
 
@@ -179,22 +184,56 @@ def news_adjustment(news: dict | None, now: datetime) -> float:
     return float(news["minutes_risk_adj"]) * topic_w * fresh
 
 
-def availability(player: dict) -> tuple[float, float]:
-    """(availability used, FPL-only availability). News can only lower it, and FPL's flag and the news are
-    not stacked: the lower of the two wins, so one injury isn't counted twice."""
+def availability(player: dict, ahead: int = 0, gw_start: datetime | None = None) -> tuple[float, float]:
+    """(availability used, FPL-only availability) for the GW `ahead` weeks after the next one (0 = next GW).
+    News can only lower it, and FPL's flag and the news are not stacked: the lower of the two wins, so one
+    injury isn't counted twice.
+
+    FPL's flag and chance are for the NEXT round only, so later GWs must not inherit them (a one-match ban
+    used to zero a player for the whole plan). Later GWs: a dated return in FPL's news ("Expected back 21 Dec",
+    "Suspended until 20 Dec") makes him available from the first GW starting on or after that date; without a
+    date the doubt fades by RECOVER per week; left the club / on loan ('u', 'n') stays out."""
     fpl = _availability(player["status"], player["chance_of_playing_next_round"])
     news = max(0.0, 1.0 + NEWS_WEIGHT * player.get("news_adj", 0.0))
-    return min(fpl, news), fpl
+    a0 = min(fpl, news)
+    if ahead == 0 or a0 >= 1.0:
+        return a0, fpl
+    if player["status"] in ("u", "n"):
+        return 0.0, fpl
+    back = player.get("back")
+    if back is not None and gw_start is not None:
+        return (1.0 if gw_start + timedelta(days=1) >= back else a0), fpl  # GW matches start ~a day after its deadline
+    rate = RECOVER_UNKNOWN if player.get("back_unknown") else RECOVER
+    return 1.0 - (1.0 - a0) * rate ** ahead, fpl
+
+
+_BACK_RE = re.compile(r"(?:expected back|suspended until)\s+(\d{1,2})\s+([a-z]{3})", re.I)
+
+
+def return_date(news: str | None, now: datetime) -> tuple[datetime | None, bool]:
+    """(the date FPL's news says he's back, whether the news says the return date is unknown)."""
+    text = news or ""
+    m = _BACK_RE.search(text)
+    if m:
+        try:
+            d = datetime.strptime(f"{m.group(1)} {m.group(2).title()} {now.year}", "%d %b %Y").replace(tzinfo=timezone.utc)
+        except ValueError:
+            return None, False
+        if d < now - timedelta(days=60):  # "Expected back 3 Jan" read in December is next year
+            d = d.replace(year=now.year + 1)
+        return d, False
+    return None, "unknown return date" in text.lower()
 
 
 def _minutes(player: dict, rotation: float = 1.0,
-             lineup: tuple[bool, float] | None = None) -> tuple[float, float, float, float, float]:
+             lineup: tuple[bool, float] | None = None,
+             avail: float | None = None) -> tuple[float, float, float, float, float]:
     """Return (p_start, p_play, exp_minutes, p_60). `player["mprof"]` comes from minutes_profile().
     `rotation` (<= 1) lowers his start chance when his club has another match within a few days;
     `lineup` = (named in a predicted XI?, source confidence) moves it toward LINEUP_TARGET.
     Returns (p_start, p_play, exp_minutes, p_60, p_start before the line-up adjustment)."""
     m = player["mprof"]
-    avail, _ = availability(player)
+    avail = availability(player)[0] if avail is None else avail
     p_start0 = avail * m["start_rate"] * rotation
     p_start = p_start0
     if lineup is not None and avail > 0:
@@ -289,7 +328,7 @@ def project_fixture(player: dict, prof: dict, lam_for: float, lam_against: float
     to express how favourable the fixture is and to scale bonus."""
     pos = player["position"] or "MID"
     extras = extras or {}
-    p_start, p_play, exp_min, p_60, p_start0 = _minutes(player, rotation, extras.get("lineup"))
+    p_start, p_play, exp_min, p_60, p_start0 = _minutes(player, rotation, extras.get("lineup"), extras.get("avail"))
     mins_frac = exp_min / 90.0
     adj = lam_for / base_for if base_for else 1.0
 
@@ -307,8 +346,12 @@ def project_fixture(player: dict, prof: dict, lam_for: float, lam_against: float
     sp_xg = FK_XG90 * team_scale * mins_frac if extras.get("fk") else 0.0
     base_goals, base_assists = x_goals, x_assists
     # Bookmaker anytime-goalscorer odds (scorer_odds.py): his market expected goals minus the model's.
-    sc_term = extras["scorer"] - base_goals if extras.get("scorer") is not None else 0.0
-    x_goals += FACTOR_WEIGHTS["penalty"] * pen_term + FACTOR_WEIGHTS["setpiece"] * sp_xg
+    # The bet is void if he doesn't play, so the market's goals assume he plays: times P(plays) to compare like
+    # with like. Where the market has priced him it already includes penalty duty, so the penalty term isn't
+    # added on top (no double count).
+    priced = extras.get("scorer") is not None
+    sc_term = extras["scorer"] * p_play - base_goals if priced else 0.0
+    x_goals += (0.0 if priced else FACTOR_WEIGHTS["penalty"]) * pen_term + FACTOR_WEIGHTS["setpiece"] * sp_xg
     x_goals = max(0.0, x_goals + FACTOR_WEIGHTS["scorer"] * sc_term)
     x_assists += FACTOR_WEIGHTS["setpiece"] * sp_xa
     x_goals_pts = x_goals * GOAL_PTS[pos]
@@ -655,6 +698,8 @@ def run(sb, horizon: int = 5, dry_run: bool = False) -> None:
     form = _load_form(sb)  # small preseason (World Cup) form nudge; {} until form.py populates it
 
     next_gw = next_gameweek(boot)
+    gw_start = {ev["id"]: datetime.fromisoformat(ev["deadline_time"].replace("Z", "+00:00"))
+                for ev in boot["events"] if ev.get("deadline_time")}
     if next_gw is None:
         print("No upcoming gameweek (season over?).")
         return
@@ -695,7 +740,7 @@ def run(sb, horizon: int = 5, dry_run: bool = False) -> None:
     # team's expected goals in that fixture (removes the bookmaker margin; the market only shares the goals out).
     ev = next((e for e in boot["events"] if e["id"] == next_gw), {})
     deadline = datetime.fromisoformat(ev["deadline_time"].replace("Z", "+00:00")) if ev.get("deadline_time") else None
-    raw = scorer_odds.load(sb, next_gw, boot["elements"], boot["teams"], deadline)
+    raw = scorer_odds.load(sb, next_gw, boot["elements"], boot["teams"], deadline, gw_start.get(next_gw + 1))
     team_of = {p["fpl_id"]: p["team_id"] for p in players}
     scorer_lam: dict[tuple[int, int], float] = {}
     for (team_id, gw), fxs in by_team_gw.items():
@@ -742,6 +787,7 @@ def run(sb, horizon: int = 5, dry_run: bool = False) -> None:
         extras = {"pen": e.get("penalties_order") == 1, "corner": e.get("corners_and_indirect_freekicks_order") == 1,
                   "fk": e.get("direct_freekicks_order") == 1, "lam_avg": lam_avg}
         p["news_adj"] = news_adjustment(news.get(p["fpl_id"]), now)
+        p["back"], p["back_unknown"] = return_date(elem.get(p["fpl_id"], {}).get("news"), now)
         avail, fpl_avail = availability(p)
         e_boot = elem.get(p["fpl_id"], {})
         own = float(e_boot.get("selected_by_percent") or 0) / top_own if top_own else 0.0
@@ -775,18 +821,20 @@ def run(sb, horizon: int = 5, dry_run: bool = False) -> None:
             if not fxs:
                 continue  # blank GW for this team
             agg: dict[str, float] = {}
+            # This GW's availability: FPL's flag is for the next GW only; later GWs recover (availability()).
+            avail_gw = availability(p, gw - next_gw, gw_start.get(gw))[0]
             samples = np.zeros(outcomes.N)  # range of outcomes: simulated GW totals (outcomes.py)
-            opp_short = []
+            opp_short, fx_whys = [], []
             xg_for, xg_against, with_odds, atk_mult, p_cs, rest_days = [], [], [], [], [], []
             for is_home, lam_for, lam_against, opp_id, has_odds, (rot, gap) in fxs:
-                fx_extras = {**extras, "lineup": lineup.get(p["fpl_id"]) if gw == next_gw else None,
+                fx_extras = {**extras, "avail": avail_gw, "lineup": lineup.get(p["fpl_id"]) if gw == next_gw else None,
                              "scorer": scorer_lam.get((p["fpl_id"], opp_id)) if gw == next_gw else None}
                 comp = project_fixture(p, prof, lam_for, lam_against, base_for[p["team_id"]],
                                        base_against[p["team_id"]], is_home, form_mult=fm,
                                        rotation=rot, extras=fx_extras)
                 # Crowd signal: shown as its own line ("Crowd signal"), never pushing x_pts below 0.
                 crowd = crowd_term(p["position"], own, net) if CROWD_GWS == "all" or gw == next_gw else 0.0
-                comp["x_crowd_pts"] = max(avail * crowd, -comp["x_pts"])
+                comp["x_crowd_pts"] = max(avail_gw * crowd, -comp["x_pts"])
                 comp["x_pts"] += comp["x_crowd_pts"]
                 samples += outcomes.sample_fixture(comp, p["position"], lam_against, prof["yellow90"], rng,
                                                    GOAL_PTS[p["position"]], CS_PTS[p["position"]], SAVES_PER_XGA)
@@ -803,6 +851,7 @@ def run(sb, horizon: int = 5, dry_run: bool = False) -> None:
                 fx_why = {"p_start": round(comp["p_start"], 3), "p_60": round(comp["p_60"], 3), "f": f_terms,
                           "lineup": list(fx_extras["lineup"]) if fx_extras["lineup"] else None,
                           "exp_minutes": round(comp["exp_minutes"], 1), "p_dc": round(comp["p_dc"], 3)}
+                fx_whys.append(fx_why)
                 for k, v in comp.items():
                     if k in ("p_start", "p_play", "p_start0", "p_60", "p_dc", "exp_minutes", "fixture_adj", "p_cs", "xg90", "xa90", "f"):
                         continue
@@ -825,7 +874,7 @@ def run(sb, horizon: int = 5, dry_run: bool = False) -> None:
                                "team_xg_for": xg_for, "team_xg_against": xg_against, "odds": with_odds,
                                "atk_mult": atk_mult, "p_cs": p_cs, "rest_days": rest_days,
                                "crowd_pts": round(agg.get("x_crowd_pts", 0.0), 3),
-                               **fx_why, "why": why},
+                               **_gw_why(fx_whys), "why": why},
                 "_web_name": p["web_name"],
                 "_pos": p["position"],
                 "_cost": p["now_cost"],
@@ -869,6 +918,30 @@ def run(sb, horizon: int = 5, dry_run: bool = False) -> None:
     sb.table("projections").delete().neq("model_version", MODEL_VERSION).execute()
     db.upsert(sb, "projections", payload, on_conflict="player_id,gw,model_version")
     print(f"Wrote {len(payload)} projections for GW{next_gw}-{gws[-1]} (model {MODEL_VERSION}).")
+
+
+def _gw_why(fx_whys: list[dict]) -> dict:
+    """One GW's per-fixture explanation inputs as one: in a double GW the minutes and the factor terms add up
+    over both matches (factor learning compares goal terms with the GW's total goals); a single
+    fixture is unchanged."""
+    if len(fx_whys) == 1:
+        return fx_whys[0]
+    out = dict(fx_whys[-1])
+    out["exp_minutes"] = round(sum(w["exp_minutes"] for w in fx_whys), 1)
+    f: dict = {}
+    for w in fx_whys:
+        for k, v in (w["f"] or {}).items():
+            if v is None:
+                f.setdefault(k, None)
+                continue
+            acc = f.get(k) or {}
+            f[k] = {kk: round(acc.get(kk, 0.0) + vv, 4) if isinstance(vv, (int, float)) else vv for kk, vv in v.items()}
+    # Start-chance factors (line-ups, return) predict "started at all", not a count: keep one match's.
+    for k in ("lineup", "return"):
+        if k in (fx_whys[-1]["f"] or {}):
+            f[k] = fx_whys[-1]["f"][k]
+    out["f"] = f
+    return out
 
 
 def _print_top(rows: list[dict], gw: int) -> None:

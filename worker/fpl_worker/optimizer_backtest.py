@@ -97,16 +97,7 @@ def _legal(xi: list[dict]) -> bool:
     return n["GK"] == 1 and n["DEF"] >= 3 and n["MID"] >= 2 and n["FWD"] >= 1
 
 
-def _with_roles(squad: list[dict], xp: dict[int, float]) -> list[dict]:
-    """Vice-captain = best other starter, bench ordered GK first then by projection (as optimize.squad_at)."""
-    out = [dict(p) for p in squad]
-    starters = sorted((p for p in out if p["is_start"] and not p["is_captain"]), key=lambda p: -xp.get(p["fpl_id"], 0))
-    for p in out:
-        p["is_vice"] = bool(starters) and p is starters[0]
-    bench = sorted((p for p in out if not p["is_start"]), key=lambda p: (p["position"] != "GK", -xp.get(p["fpl_id"], 0)))
-    for k, p in enumerate(bench, 1):
-        p["bench_order"] = k
-    return out
+_with_roles = optimize._with_roles  # vice + bench order, as the live plan
 
 
 def _autosub_score(squad: list[dict], pts: dict[int, float], mins: dict[int, float], chip: str | None = None) -> float:

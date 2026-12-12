@@ -75,9 +75,11 @@ def match_player(desc: str, squad: list[dict]) -> int | None:
     return hits[0]["id"] if len(hits) == 1 else None
 
 
-def fetch(key: str, elements: list[dict], teams: list[dict], deadline: datetime) -> list[dict]:
-    """Rows {player_id, team_id, opp_team_id, lam_raw} for every listed player in matches before the next
-    deadline + 7 days (the GW's matches). Spends 1 credit per match with player odds."""
+def fetch(key: str, elements: list[dict], teams: list[dict], deadline: datetime,
+          until: datetime | None = None) -> list[dict]:
+    """Rows {player_id, team_id, opp_team_id, lam_raw} for every listed player in this GW's matches: kick-off
+    after its deadline and before the following GW's deadline (`until`; else deadline + 7 days, which can catch
+    the next round after a midweek GW). Spends 1 credit per match with player odds."""
     fpl_names = [t["name"] for t in teams]
     tid = {t["name"]: t["id"] for t in teams}
     squad: dict[int, list[dict]] = {}
@@ -88,7 +90,7 @@ def fetch(key: str, elements: list[dict], teams: list[dict], deadline: datetime)
         rows, remaining, n_matches = [], "?", 0
         for ev in events:
             ko = datetime.fromisoformat(ev["commence_time"].replace("Z", "+00:00"))
-            if not deadline <= ko < deadline + timedelta(days=7):
+            if not deadline <= ko < (until or deadline + timedelta(days=7)):
                 continue
             h, a = team_name(ev["home_team"], fpl_names), team_name(ev["away_team"], fpl_names)
             if not h or not a:
@@ -119,7 +121,8 @@ def fetch(key: str, elements: list[dict], teams: list[dict], deadline: datetime)
         return rows
 
 
-def load(sb, gw: int, elements: list[dict], teams: list[dict], deadline: datetime | None) -> dict:
+def load(sb, gw: int, elements: list[dict], teams: list[dict], deadline: datetime | None,
+         until: datetime | None = None) -> dict:
     """{(player_id, opp_team_id): lam_raw} for GW gw: refetched when due (see module doc), else as stored."""
     key = os.environ.get("ODDS_API_KEY")
     try:
@@ -132,7 +135,7 @@ def load(sb, gw: int, elements: list[dict], teams: list[dict], deadline: datetim
            and (last is None or now - last >= timedelta(hours=REFETCH_H)))
     if due:
         try:
-            rows = fetch(key, elements, teams, deadline)
+            rows = fetch(key, elements, teams, deadline, until)
         except Exception as exc:  # noqa: BLE001 — the odds are optional; never block the model run
             print(f"  scorer odds fetch failed ({exc.__class__.__name__}); keeping stored")
             rows = []

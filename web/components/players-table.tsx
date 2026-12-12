@@ -355,10 +355,10 @@ function PlayerDrawer({
               {player.news.minutes_risk_adj != null && player.news.minutes_risk_adj < 0 ? (
                 <div className="mt-2 text-xs text-amber-500">
                   Minutes risk {Math.round(player.news.minutes_risk_adj * 100)}%
-                  <span className="text-muted-foreground"> · advisory, not in xPts</span>
+                  <span className="text-muted-foreground"> · lowers his chance of playing in xPts (its weight is learned from results)</span>
                 </div>
               ) : null}
-              {player.news.url ? (
+              {player.news.url && /^https?:\/\//i.test(player.news.url) ? (
                 <a
                   href={player.news.url}
                   target="_blank"

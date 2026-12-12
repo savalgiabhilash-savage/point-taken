@@ -386,6 +386,7 @@ def _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, ft_unlimited=
             h.addConstr(tf == 0)                   # look-ahead week (squad held) / Free Hit week (moves revert)
         if chip_at.get(g) != "Wildcard":           # a Wildcard week's transfers are all free
             h.addConstr(pen[g] >= tf - free[g])    # anything over the free allowance is a hit
+            h.addConstr(pen[g] <= tf)              # and no hit without a transfer (a "phantom" hit can't bank an FT)
         if g == 0:
             h.addConstr(free[0] == ft0)            # your actual FT (or unlimited, preseason); fixed, so the
                                                    # 1% solver gap can't leave a pointless hit in the plan
@@ -498,13 +499,14 @@ def _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, ft_unlimited=
             "xi": round(fh_val if chip_at.get(g) == "Free Hit" else xi_g + cap_g, 2),  # XI incl. captain double
             "chip": chip_at.get(g),
         })
-    planned_pts = round(sum(xi_by_gw) + sum(cap_by_gw) - HIT_COST * hits_total, 1)
+    # FPL's real -4 per hit (HIT_COST is only what the plan charges itself while choosing).
+    planned_pts = round(sum(xi_by_gw) + sum(cap_by_gw) - 4 * hits_total, 1)
     plan_squads = [squad_at(g) for g in range(H)]  # the 15 owned each GW (look-ahead weeks included)
     hits_by_gw = [step["hits"] for step in path]
     res = {"gw0_squad": plan_squads[0], "path": path, "hits_total": hits_total, "objective": objective,
            "planned_pts": planned_pts, "plan_squads": plan_squads[:H - tail], "all_squads": plan_squads,
            "hits_by_gw": hits_by_gw}
-    if HIT_PAYBACK_GWS and not no_hit_now and not ft_unlimited and path[0]["hits"] > 0:
+    if HIT_PAYBACK_GWS and not no_hit_now and not ft_unlimited and not sched and path[0]["hits"] > 0:
         # Hit guard: re-plan with no hit this GW and keep the hit only if, over the next HIT_PAYBACK_GWS GWs,
         # its projected XI (incl. captain) minus FPL's real -4 per hit beats that no-hit plan.
         alt = _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, ft_unlimited, time_limit, no_hit_now=True)
@@ -571,7 +573,10 @@ def _plan_chips(universe, fh_pool, budget, current_ids, ft0, gws, xp_by_gw, held
     # Free Hit: candidate weeks = where a one-week squad beats the planned team most.
     fh_opts = {}
     for gi in allowed["Free Hit"][0]:
-        v, sq = _fh_squad(fh_pool, budget, xp_by_gw, gws[gi])
+        try:
+            v, sq = _fh_squad(fh_pool, budget, xp_by_gw, gws[gi])
+        except RuntimeError:  # no legal 15 from the players who play that week: no Free Hit there
+            continue
         fh_opts[gi] = (v, sq, v - _plan_val_at(base["all_squads"][gi], xp_by_gw, gws[gi])["xi_cap"])
     for gi in sorted(fh_opts, key=lambda k: -fh_opts[k][2])[:3]:
         r, v = run({"Free Hit": gi}, fh_opts[gi])
@@ -618,6 +623,18 @@ def _plan_chips(universe, fh_pool, budget, current_ids, ft0, gws, xp_by_gw, held
 # would actually field that week along the planned transfer path (which already spends your free
 # transfers), NOT a frozen "do nothing" squad. That is the fix for the nonsense "Wildcard in GW1"
 # result — preseason your normal transfers are already unlimited/free, so a Wildcard adds ~0.
+
+def _with_roles(squad: list[dict], xp: dict[int, float]) -> list[dict]:
+    """Vice-captain = best other starter, bench ordered GK first then by projection (as squad_at)."""
+    out = [dict(p) for p in squad]
+    starters = sorted((p for p in out if p["is_start"] and not p["is_captain"]), key=lambda p: -xp.get(p["fpl_id"], 0))
+    for p in out:
+        p["is_vice"] = bool(starters) and p is starters[0]
+    bench = sorted((p for p in out if not p["is_start"]), key=lambda p: (p["position"] != "GK", -xp.get(p["fpl_id"], 0)))
+    for k, p in enumerate(bench, 1):
+        p["bench_order"] = k
+    return out
+
 
 def _plan_val_at(squad15, xp_by_gw, gw):
     """Value of a 15-man squad in one gameweek: best legal XI + captain (the extra ×1), and the
@@ -866,7 +883,7 @@ def _apply_sched(chips: dict, path_res: dict, gws: list[int], xp: dict) -> None:
                 o = next(o for o in c["options"] if o["gw"] == g)
                 base = path_res["all_squads"][path_res["sched_gws"].index(g)]
                 opt = _squad_option(path_res["fh_squad"], base)
-                o["gain"] = round(path_res["fh_value"] - _plan_val_at(base, xp, g)["xi_cap"], 2)
+                o["gain"] = round(_plan_val_at(path_res["fh_squad"], xp, g)["xi_cap"] - _plan_val_at(base, xp, g)["xi_cap"], 2)
                 o["out"] = [card(i, g) for i in opt["out"]]
                 o["in"] = [card(i, g) for i in opt["in"]]
                 o["squad"] = [card(x["id"], g, is_start=x["start"], is_captain=x["cap"]) for x in opt["squad"]]
@@ -1099,6 +1116,8 @@ def _restate(path_res: dict, xp: dict, gws: list[int]) -> None:
         xi = sum(xp.get(p["fpl_id"], {}).get(gws[gi], 0.0) for p in sq if p["is_start"])
         cap = sum(xp.get(p["fpl_id"], {}).get(gws[gi], 0.0) for p in sq if p["is_captain"])
         step["xi"] = round(xi + cap, 2)
+        if step.get("chip") == "Free Hit" and path_res.get("fh_squad"):  # the team fielded that week
+            step["xi"] = round(_plan_val_at(path_res["fh_squad"], xp, gws[gi])["xi_cap"], 2)
         planned += xi + cap
     path_res["planned_pts"] = round(planned - 4 * path_res["hits_total"], 1)
 
@@ -1243,6 +1262,10 @@ def run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
                        xp_true)
     if joint:
         _apply_sched(chips, path_res, gws, xp_true)
+        if chips["now"] and chips["now"]["chip"] == "Free Hit" and path_res.get("fh_squad"):
+            # This week's pitch, captain and bench are the Free Hit team (your own squad comes back next GW).
+            squad = _with_roles(path_res["fh_squad"], {pid: v.get(gws[0], 0.0) for pid, v in xp_true.items()})
+            captain = next((p for p in squad if p["is_captain"]), None)
     print("\nChip timing:")
     for c in chips["all"]:
         flag = "" if c["available"] else " (used)"
@@ -1335,8 +1358,15 @@ def main() -> None:
         run_transfers(sb)
     else:
         uids = [args.user] if args.user else _all_user_ids(sb)
+        failed = []
         for uid in uids:
-            run_plan(sb, uid, horizon=args.horizon, profile=args.risk)
+            try:
+                run_plan(sb, uid, horizon=args.horizon, profile=args.risk)
+            except Exception as exc:  # noqa: BLE001 — one user's bad team data must not stop everyone else's plan
+                failed.append(uid)
+                print(f"  plan FAILED for user {uid[:8]}: {exc.__class__.__name__}: {exc}")
+        if failed and len(failed) == len(uids):
+            raise SystemExit("every plan failed")
 
 
 if __name__ == "__main__":

@@ -91,9 +91,10 @@ export async function POST(req: Request) {
     const product = productFor(cart?.[0]?.product_id);
     const refunded = type === "refund.succeeded";
     if (product === "topup") {
-      const { data: cur } = await db.from("billing").select("topup_credits").eq("user_id", userId).maybeSingle();
-      const have = cur?.topup_credits ?? 0;
-      row.topup_credits = refunded ? Math.max(0, have - TOPUP_CREDITS) : have + TOPUP_CREDITS;
+      // Added in one statement (migration 0024), so a credit spent at the same moment, or a second webhook,
+      // can't be overwritten by a stale read.
+      const { error: e } = await db.rpc("add_topup", { uid: userId, delta: refunded ? -TOPUP_CREDITS : TOPUP_CREDITS });
+      if (e) return fail(`db error: ${e.message}`);
     } else if (product === "season") {
       row.own_key_until = refunded ? new Date().toISOString() : seasonEnd().toISOString();
     } else {

@@ -88,13 +88,14 @@ export type WeekState = {
   pts: number; // XI + captain (+ bench / x3 with chips) - hits
 };
 
-/** Price to sell an owned player at: his saved FPL selling price if he's from the real squad, else current. */
+/** Price to sell an owned player at: his saved FPL selling price if he's still from the real squad (not sold and
+ *  bought back in the plan, which resets his price), else current. */
 const sellPrice = (id: number, d: PlanData, byId: Map<number, PPlayer>, original: Set<number>) =>
   original.has(id) && d.start.sell[String(id)] != null ? d.start.sell[String(id)] : (byId.get(id)?.price ?? 0);
 
 /** Walk the plan week by week (see the header). */
 export function simulate(d: PlanData, plan: Plan, byId: Map<number, PPlayer>): WeekState[] {
-  const original = new Set(d.start.squad);
+  let original = new Set(d.start.squad);
   let squad = [...d.start.squad];
   let bank = d.start.bank;
   let ft = d.start.ft;
@@ -102,7 +103,7 @@ export function simulate(d: PlanData, plan: Plan, byId: Map<number, PPlayer>): W
   d.gws.forEach((gw, gi) => {
     const wp = plan.weeks[String(gw)] ?? { moves: [] };
     const chip = wp.chip ?? null;
-    const before = { squad: [...squad], bank };
+    const before = { squad: [...squad], bank, original: new Set(original) };
     const cur = [...squad];
     let b = bank;
     const applied: Move[] = [];
@@ -112,8 +113,11 @@ export function simulate(d: PlanData, plan: Plan, byId: Map<number, PPlayer>): W
       const i = byId.get(m.in);
       const k = cur.indexOf(m.out);
       if (!o || !i || k < 0 || cur.includes(m.in) || o.pos !== i.pos) { dropped++; continue; }
+      // FPL's 3-per-club limit (an earlier week's change can make a later move break it).
+      if (i.team !== o.team && cur.filter((id) => byId.get(id)?.team === i.team).length >= 3) { dropped++; continue; }
       cur[k] = m.in;
       b += sellPrice(m.out, d, byId, original) - i.price;
+      original.delete(m.out);
       applied.push(m);
     }
     const free = chip === "wildcard" || chip === "freehit";
@@ -128,6 +132,7 @@ export function simulate(d: PlanData, plan: Plan, byId: Map<number, PPlayer>): W
     if (chip === "freehit") {
       squad = before.squad; // the Free Hit squad lasts one week
       bank = before.bank;
+      original = before.original;
     } else {
       squad = cur;
       bank = b;
@@ -137,11 +142,12 @@ export function simulate(d: PlanData, plan: Plan, byId: Map<number, PPlayer>): W
   return out;
 }
 
-/** Chips this week could use: held in that half of the season (real chips for GW1-19 from FPL, a fresh set
- *  from GW20) and not already planned for another week in the same half. */
+/** Chips this week could use: held in that half of the season (your real chips in the current half, from FPL;
+ *  a fresh set in the next half) and not already planned for another week in the same half. */
 export function chipsFor(gw: number, d: PlanData, plan: Plan): Chip[] {
   const half = (g: number) => (g <= CHIP_HALF_END ? 1 : 2);
-  const held = d.gws[0] <= CHIP_HALF_END && half(gw) === 1 ? new Set(d.start.chips) : new Set<string>(CHIPS.map((c) => c.key));
+  // Your real chips for the half you're in now (FPL's list); a fresh set only for the next half.
+  const held = half(gw) === half(d.gws[0]) ? new Set(d.start.chips) : new Set<string>(CHIPS.map((c) => c.key));
   const taken = new Set(
     Object.entries(plan.weeks)
       .filter(([g, w]) => Number(g) !== gw && half(Number(g)) === half(gw) && w.chip)

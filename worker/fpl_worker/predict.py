@@ -108,8 +108,12 @@ def score_finished(sb, client: FplClient) -> None:
 # --- 2. calibration -----------------------------------------------------------
 
 def update_calibration(sb) -> None:
-    rows = _all(sb, "prediction_log", "position, predicted_xp, actual_pts, gw",
-                eq=("scored", True), gte=("predicted_xp", CALIB_MIN_PRED))
+    try:
+        rows = _all(sb, "prediction_log", "position, predicted_xp, actual_pts, gw, pos_mult",
+                    eq=("scored", True), gte=("predicted_xp", CALIB_MIN_PRED))
+    except Exception:  # noqa: BLE001 — pos_mult needs migration 0023
+        rows = _all(sb, "prediction_log", "position, predicted_xp, actual_pts, gw",
+                    eq=("scored", True), gte=("predicted_xp", CALIB_MIN_PRED))
     rows = [r for r in rows if r["gw"] >= CALIB_FROM_GW]
     if not rows:
         # Reset to identity so a multiplier learned from unusable data doesn't linger.
@@ -121,7 +125,10 @@ def update_calibration(sb) -> None:
     agg: dict[str, dict] = defaultdict(lambda: {"pred": 0.0, "actual": 0.0, "gws": set()})
     for r in rows:
         a = agg[r["position"]]
-        a["pred"] += r["predicted_xp"] or 0.0
+        # The logged prediction already carries the position multiplier that was in force: divide it out, so the
+        # fit is on the model's own output (fitting on calibrated numbers made the multiplier swing 1.2 -> 1.0
+        # -> 1.2). Rows logged before migration 0023 have no pos_mult and are used as logged, as before.
+        a["pred"] += (r["predicted_xp"] or 0.0) / float(r.get("pos_mult") or 1.0)
         a["actual"] += r["actual_pts"] or 0.0
         a["gws"].add(r["gw"])
     for pos, a in agg.items():
@@ -204,13 +211,14 @@ def snapshot_predictions(sb, pool, xp_by_gw, gw, fpl_ep: dict[int, float] | None
     # who are on the pitch or on the bench mid-game (web/lib/live.ts).
     extra = {r["player_id"]: r for r in _all(
         sb, "projections", "player_id, gw, x_appearance_pts, exp_minutes:components->exp_minutes, "
-        "level_mult:components->level_calibration",
+        "level_mult:components->level_calibration, pos_mult:components->calibration",
         eq=("gw", gw), eq2=("model_version", MODEL_VERSION))}
     rows = [{"gw": gw, "player_id": p["fpl_id"], "position": p["position"],
              "predicted_xp": round(xp_by_gw[p["fpl_id"]][gw], 3),
              "exp_minutes": _round(extra.get(p["fpl_id"], {}).get("exp_minutes"), 1),
              "x_app_pts": _round(extra.get(p["fpl_id"], {}).get("x_appearance_pts"), 3),
              "level_mult": _round(extra.get(p["fpl_id"], {}).get("level_mult") or 1.0, 3),
+             "pos_mult": _round(extra.get(p["fpl_id"], {}).get("pos_mult") or 1.0, 3),
              **({"fpl_ep": fpl_ep.get(p["fpl_id"])} if fpl_ep is not None else {})}
             for p in pool if gw in xp_by_gw.get(p["fpl_id"], {})]
     # Replace the unscored snapshot for this GW rather than upserting over it, so players who have
@@ -218,12 +226,16 @@ def snapshot_predictions(sb, pool, xp_by_gw, gw, fpl_ep: dict[int, float] | None
     # The GW only changes at the deadline (model uses FPL's is_next), so the last pre-deadline run is
     # the snapshot that gets scored.
     sb.table("prediction_log").delete().eq("gw", gw).eq("scored", False).execute()
-    try:
-        db.upsert(sb, "prediction_log", rows, on_conflict="gw,player_id")
-    except Exception:  # noqa: BLE001 — fpl_ep needs 0010, exp_minutes/x_app_pts 0014; store the prediction regardless
-        optional = {"fpl_ep", "exp_minutes", "x_app_pts", "level_mult"}
-        db.upsert(sb, "prediction_log", [{k: v for k, v in r.items() if k not in optional} for r in rows],
-                  on_conflict="gw,player_id")
+    # Optional columns by migration: pos_mult 0023, fpl_ep 0010, exp_minutes/x_app_pts 0014, level_mult 0016.
+    # Drop the newest first, then all of them, so the prediction itself is always stored.
+    for optional in (set(), {"pos_mult"}, {"pos_mult", "fpl_ep", "exp_minutes", "x_app_pts", "level_mult"}):
+        try:
+            db.upsert(sb, "prediction_log", [{k: v for k, v in r.items() if k not in optional} for r in rows],
+                      on_conflict="gw,player_id")
+            break
+        except Exception:  # noqa: BLE001
+            if "level_mult" in optional:
+                raise
     print(f"  snapshotted {len(rows)} player predictions for GW{gw}")
 
 

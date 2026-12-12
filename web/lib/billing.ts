@@ -24,6 +24,24 @@ export async function spendCredits(sb: SupabaseClient, n: number): Promise<Credi
   return error ? null : (data as CreditsState);
 }
 
+/** Charge n credits BEFORE the paid work runs. spend_credits is atomic (row lock), so parallel requests can't
+ *  all pass a balance check and share one credit. Returns the new state, or the Response to send instead:
+ *  out of credits (402), or credits couldn't be checked (503: fail closed, never run paid work for free). */
+export async function chargeFirst(sb: SupabaseClient, n: number): Promise<CreditsState | Response> {
+  const st = await spendCredits(sb, n);
+  if (!st) return Response.json({ error: "Couldn't check your credits just now. Please try again." }, { status: 503 });
+  return st.ok === false ? outOfCredits(n) : st;
+}
+
+/** Give back n credits charged by chargeFirst when the paid work then failed (service role: users can't call it). */
+export async function refundCredits(userId: string, n: number): Promise<void> {
+  try {
+    await adminClient().rpc("refund_credits", { uid: userId, n });
+  } catch (err) {
+    console.error("refund_credits failed", err);
+  }
+}
+
 /** The reply when a user is out of credits (402); the UI shows it with a link to /pricing. */
 export const outOfCredits = (need: number) =>
   Response.json(

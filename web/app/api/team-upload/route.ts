@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { addUsage, emptyUsage, logUsage } from "@/lib/ai-usage";
 import { triggerReoptimize } from "@/lib/reoptimize";
-import { creditsState, outOfCredits, ownKeyFor, spendCredits } from "@/lib/billing";
+import { chargeFirst, creditsState, ownKeyFor, refundCredits } from "@/lib/billing";
 import { CREDIT_COST } from "@/lib/pricing";
 
 export const runtime = "nodejs";
@@ -64,11 +64,11 @@ export async function POST(req: Request) {
   if (!user) return Response.json({ error: "Sign in first." }, { status: 401 });
 
   // Credits (migration 0021): an Own-key pass with a saved key uses the user's key; otherwise an import costs
-  // CREDIT_COST.team_upload, charged once the squad is saved.
+  // CREDIT_COST.team_upload, charged before the image is read and given back if the import fails.
   const state = await creditsState(supabase);
+  if (!state) return Response.json({ error: "Couldn't check your credits just now. Please try again." }, { status: 503 });
   const ownKey = await ownKeyFor(state, user.id);
   const cost = CREDIT_COST.team_upload;
-  if (!ownKey && state && !state.owner && state.left < cost) return outOfCredits(cost);
   const key = ownKey ?? apiKey();
   if (!key) return Response.json({ error: "The team reader isn't configured (missing ANTHROPIC_API_KEY)." }, { status: 503 });
 
@@ -84,6 +84,18 @@ export async function POST(req: Request) {
   }
   const mediaType = m[1] as "image/jpeg" | "image/png" | "image/gif" | "image/webp";
   const data = m[2];
+
+  let charged = false;
+  if (!ownKey && !state.owner) {
+    const c = await chargeFirst(supabase, cost);
+    if (c instanceof Response) return c;
+    charged = true;
+  }
+  // Every failure below gives the credits back.
+  const fail = async (body: object, status: number) => {
+    if (charged) await refundCredits(user.id, cost);
+    return Response.json(body, { status });
+  };
 
   // 1) Read the squad from the image.
   let players: { name: string; position?: string; role: string; is_captain?: boolean; is_vice_captain?: boolean }[] = [];
@@ -112,14 +124,14 @@ export async function POST(req: Request) {
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     if (/credit balance|billing|insufficient|quota/i.test(msg)) {
-      return Response.json({ error: "Out of Anthropic credits — add credits at console.anthropic.com." }, { status: 402 });
+      return fail({ error: "Out of Anthropic credits — add credits at console.anthropic.com." }, 402);
     }
-    return Response.json({ error: `Couldn't read the image: ${msg}` }, { status: 500 });
+    return fail({ error: `Couldn't read the image: ${msg}` }, 500);
   }
-  if (!players.length) return Response.json({ error: "Couldn't find a team in that image — try a clearer full-squad screenshot." }, { status: 422 });
+  if (!players.length) return fail({ error: "Couldn't find a team in that image — try a clearer full-squad screenshot." }, 422);
 
   // 2) Match names to real players.
-  const { data: dbPlayers } = await supabase.from("players").select("fpl_id, web_name, position, now_cost");
+  const { data: dbPlayers } = await supabase.from("players").select("fpl_id, web_name, position, now_cost, team_id");
   const pool = dbPlayers ?? [];
   const findPlayer = (name: string) => {
     const q = norm(name);
@@ -155,12 +167,16 @@ export async function POST(req: Request) {
     matchedNames.push(hit.web_name);
   }
 
-  if (picks.length < 11) {
-    return Response.json(
-      { error: `Only recognised ${picks.length} players from the image — try a clearer screenshot.`, unmatched },
-      { status: 422 },
-    );
+  // A legal FPL squad only: the optimizer (and every other user's plan run) assumes one.
+  const meta = (id: number) => pool.find((p) => p.fpl_id === id);
+  const problem = squadProblem(picks.map((pk) => ({ ...pk, pos: meta(pk.element)?.position, team: meta(pk.element)?.team_id })), startPos - 1);
+  if (picks.length !== 15) {
+    return fail({ error: `Recognised ${picks.length} of 15 players from the image — try a clearer full-squad screenshot.`, unmatched }, 422);
   }
+  if (problem) return fail({ error: `That doesn't read as a valid FPL squad (${problem}) — try a clearer screenshot.`, unmatched }, 422);
+  // One captain and one vice; if the image didn't show them clearly, leave the armband to the optimizer.
+  if (picks.filter((pk) => pk.is_captain).length !== 1) picks.forEach((pk) => { pk.is_captain = false; pk.multiplier = 1; });
+  if (picks.filter((pk) => pk.is_vice_captain).length !== 1) picks.forEach((pk) => { pk.is_vice_captain = false; });
 
   // 3) Save as the user's squad. Preseason it's a draft (gw 0). In-season it's saved as the NEXT gameweek
   //    (latest synced GW + 1): readers take the highest GW, so it overrides the synced squad (e.g. transfers
@@ -169,31 +185,55 @@ export async function POST(req: Request) {
   //    Uploaded rows have no fpl_entry_id — that's how the UI tells them apart.
   const { data: synced } = await supabase
     .from("user_team_state")
-    .select("gw, bank, free_transfers, chips_available")
+    .select("gw, bank, free_transfers, chips_available, picks")
     .eq("user_id", user.id)
     .not("fpl_entry_id", "is", null)
     .order("gw", { ascending: false })
     .limit(1);
-  const last = synced?.[0] as { gw: number; bank: number | null; free_transfers: number | null; chips_available: string[] | null } | undefined;
+  const last = synced?.[0] as { gw: number; bank: number | null; free_transfers: number | null; chips_available: string[] | null; picks: { element: number }[] | null } | undefined;
   const inSeason = !!last && last.gw > 0;
-  const teamValue = picks.reduce((s, pk) => s + (pool.find((p) => p.fpl_id === pk.element)?.now_cost ?? 0), 0);
+  const teamValue = picks.reduce((s, pk) => s + (meta(pk.element)?.now_cost ?? 0), 0);
+  // Transfers already made since the sync (players in the screenshot that weren't in the synced squad) use up
+  // free transfers and change the bank, so the plan doesn't count them twice. Prices are today's (FPL's selling
+  // prices for sold players aren't known here), so the bank is approximate until the next sync.
+  const before = new Set((last?.picks ?? []).map((pk) => pk.element));
+  const added = picks.filter((pk) => !before.has(pk.element)).map((pk) => pk.element);
+  const removed = [...before].filter((id) => !picks.some((pk) => pk.element === id));
+  const moved = inSeason && before.size === 15 ? added.length : 0;
+  const bank = inSeason && last.bank !== null && moved
+    ? Math.max(0, last.bank + removed.reduce((s, id) => s + (meta(id)?.now_cost ?? 0), 0) - added.reduce((s, id) => s + (meta(id)?.now_cost ?? 0), 0))
+    : inSeason ? last.bank : 0;
+  const freeTransfers = inSeason && last.free_transfers !== null ? Math.max(0, last.free_transfers - moved) : inSeason ? last.free_transfers : null;
   const { error } = await supabase.from("user_team_state").upsert(
     {
       user_id: user.id,
       gw: inSeason ? last.gw + 1 : 0,
-      bank: inSeason ? last.bank : 0,
+      bank,
       team_value: teamValue,
-      free_transfers: inSeason ? last.free_transfers : null,
+      free_transfers: freeTransfers,
       chips_available: inSeason ? last.chips_available : ALL_CHIPS,
       picks,
       rank: null,
     },
     { onConflict: "user_id,gw" },
   );
-  if (error) return Response.json({ error: `Couldn't save the team: ${error.message}` }, { status: 500 });
+  if (error) return fail({ error: `Couldn't save the team: ${error.message}` }, 500);
 
-  if (!ownKey) await spendCredits(supabase, cost);
   await triggerReoptimize({ userId: user.id }); // refresh the optimizer plan for the new squad (best-effort)
 
   return Response.json({ ok: true, count: picks.length, matched: matchedNames, unmatched });
+}
+
+/** Why a 15 isn't a legal FPL squad (2 GK, 5 DEF, 5 MID, 3 FWD, at most 3 per club, 11 starters), or null. */
+function squadProblem(ps: { pos?: string | null; team?: number | null }[], starters: number): string | null {
+  const need: Record<string, number> = { GK: 2, DEF: 5, MID: 5, FWD: 3 };
+  for (const [pos, n] of Object.entries(need)) {
+    const have = ps.filter((p) => p.pos === pos).length;
+    if (have !== n) return `${have} ${pos} instead of ${n}`;
+  }
+  const clubs = new Map<number, number>();
+  for (const p of ps) if (p.team != null) clubs.set(p.team, (clubs.get(p.team) ?? 0) + 1);
+  if ([...clubs.values()].some((n) => n > 3)) return "more than 3 players from one club";
+  if (starters !== 11) return `${starters} starters instead of 11`;
+  return null;
 }

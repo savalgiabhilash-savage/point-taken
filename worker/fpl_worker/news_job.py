@@ -10,8 +10,8 @@ an FPL flag (injured / doubtful / suspended / unavailable) plus the most-owned p
 caps the total. This bounds both the Google News fetches and the Claude classification calls.
 Players with no relevant news are skipped, so the table stays a set of real signals.
 
-Requires ANTHROPIC_API_KEY (see worker/.env.example). Sentiment is ADVISORY (CLAUDE.md): the
-signals are surfaced in the UI but not folded into the xPts model.
+Requires ANTHROPIC_API_KEY (see worker/.env.example). The minutes-risk part feeds the xPts model's
+availability (model.news_adjustment, weight NEWS_WEIGHT learned from outcomes); the rest is shown in the UI.
 """
 
 from __future__ import annotations

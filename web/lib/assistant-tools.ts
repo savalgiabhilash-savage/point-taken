@@ -48,7 +48,7 @@ export const TOOLS = [
         position: { type: "string", enum: ["GK", "DEF", "MID", "FWD"], description: "Filter to one position" },
         max_price: { type: "number", description: "Maximum price in £m, e.g. 8.0" },
         min_ownership: { type: "number", description: "Minimum ownership %, e.g. 10" },
-        limit: { type: "integer", description: "How many to return (default 10)" },
+        limit: { type: "integer", description: "How many to return (default 10, at most 30)" },
       },
     },
   },
@@ -113,7 +113,8 @@ export async function runTool(name: string, input: unknown, userId = "me", clien
     if (typeof maxPrice === "number") rows = rows.filter((r) => r.price <= maxPrice);
     if (typeof minOwn === "number") rows = rows.filter((r) => (r.ownership ?? 0) >= minOwn);
     rows.sort((a, b) => b.xpts_next - a.xpts_next);
-    return { gameweek: gw, players: rows.slice(0, (args.limit as number) ?? 10) };
+    const limit = Math.min(30, Math.max(1, Math.floor(Number(args.limit) || 10))); // bounded: one answer, one credit
+    return { gameweek: gw, players: rows.slice(0, limit) };
   }
 
   if (name === "get_player") {
