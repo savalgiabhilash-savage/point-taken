@@ -117,6 +117,11 @@ def fetch(key: str, elements: list[dict], teams: list[dict], deadline: datetime,
                         rows.append({"player_id": pid, "team_id": tid[team], "opp_team_id": tid[opp],
                                      "lam_raw": round(-math.log(1.0 - p), 4)})
                         break
+        # Two bookmaker names landing on one FPL player (e.g. two "Gabriel"s) can't be told apart: drop both.
+        seen: dict[tuple, int] = {}
+        for r in rows:
+            seen[(r["player_id"], r["opp_team_id"])] = seen.get((r["player_id"], r["opp_team_id"]), 0) + 1
+        rows = [r for r in rows if seen[(r["player_id"], r["opp_team_id"])] == 1]
         print(f"  scorer odds: {len(rows)} players from {n_matches} matches (credits left {remaining})")
         return rows
 
@@ -140,7 +145,10 @@ def load(sb, gw: int, elements: list[dict], teams: list[dict], deadline: datetim
             print(f"  scorer odds fetch failed ({exc.__class__.__name__}); keeping stored")
             rows = []
         if rows:
-            sb.table("player_odds").delete().eq("gw", gw).execute()
-            sb.table("player_odds").insert([{**r, "gw": gw, "fetched_at": now.isoformat()} for r in rows]).execute()
+            try:
+                sb.table("player_odds").delete().eq("gw", gw).execute()
+                sb.table("player_odds").insert([{**r, "gw": gw, "fetched_at": now.isoformat()} for r in rows]).execute()
+            except Exception as exc:  # noqa: BLE001 — still use this run's odds; never block the model run
+                print(f"  scorer odds save failed ({exc.__class__.__name__}); using them unsaved")
             stored = rows
     return {(r["player_id"], r["opp_team_id"]): float(r["lam_raw"]) for r in stored}
