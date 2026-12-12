@@ -7,7 +7,7 @@ import {
   ShieldCheck, Sparkles, Trophy, Wand2, Award, Users, Target, Shuffle, Timer,
 } from "lucide-react";
 import { LogoMark } from "@/components/nav";
-import { HeroCanvas } from "@/components/landing/hero-canvas";
+import { HeroCanvas, type HeroPlayer } from "@/components/landing/hero-canvas";
 import { CREDIT_COST, FREE_CREDITS, PRODUCTS, PRO_CREDITS } from "@/lib/pricing";
 import { FAQ } from "@/lib/landing-content";
 import { FutCard, ATTRS } from "@/components/fut-card";
@@ -84,7 +84,7 @@ function Spot({ children, className = "" }: { children: React.ReactNode; classNa
   return <div onPointerMove={onMove} className={`lp-spot ${className}`}>{children}</div>;
 }
 
-function Header() {
+function Header({ deadline }: { deadline: Showcase["deadline"] }) {
   const [solid, setSolid] = React.useState(false);
   React.useEffect(() => {
     const on = () => setSolid(window.scrollY > 24);
@@ -95,11 +95,11 @@ function Header() {
   return (
     <header className={`fixed inset-x-0 top-0 z-50 transition-colors duration-300 ${solid ? "border-b border-border/60 bg-background/70 backdrop-blur-xl" : ""}`}>
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
-        <Link href="/" className="flex items-center gap-2 text-lg font-bold tracking-tight">
+        <Link href="/" className="flex shrink-0 items-center gap-2 whitespace-nowrap text-lg font-bold tracking-tight">
           <LogoMark className="size-8 drop-shadow-[0_4px_12px_rgba(34,211,238,.35)]" />
-          <span className="text-grad">Point Taken</span>
+          <span className="text-grad hidden min-[420px]:inline">Point Taken</span>
         </Link>
-        <nav className="ml-6 hidden gap-5 text-sm text-muted-foreground lg:flex">
+        <nav className="ml-6 hidden gap-5 whitespace-nowrap text-sm text-muted-foreground xl:flex">
           <a href="#how" className="hover:text-foreground">How it works</a>
           <a href="#rate" className="hover:text-foreground">Rate my team</a>
           <a href="#cards" className="hover:text-foreground">Player cards</a>
@@ -110,8 +110,9 @@ function Header() {
           <a href="#faq" className="hover:text-foreground">FAQ</a>
         </nav>
         <div className="ml-auto flex items-center gap-2">
-          <Link href={START} className="hidden rounded-md px-3 py-2 text-sm text-muted-foreground hover:text-foreground sm:block">Sign in</Link>
-          <Link href={START} className="press bg-grad glow rounded-md px-4 py-2 text-sm font-semibold">Start free</Link>
+          {deadline ? <Countdown gw={deadline.gw} at={deadline.at} variant="bar" /> : null}
+          <Link href={START} className="hidden rounded-md px-3 py-2 text-sm text-muted-foreground hover:text-foreground xl:block">Sign in</Link>
+          <Link href={START} className="press bg-grad glow shrink-0 whitespace-nowrap rounded-md px-4 py-2 text-sm font-semibold">Start free</Link>
         </div>
       </div>
     </header>
@@ -119,7 +120,7 @@ function Header() {
 }
 
 /** Sticky hero: the pitch assembles as you scroll through ~2.4 screens. */
-function Hero({ deadline }: { deadline: Showcase["deadline"] }) {
+function Hero({ deadline, xi }: { deadline: Showcase["deadline"]; xi: HeroPlayer[] | null }) {
   const wrap = React.useRef<HTMLElement>(null);
   const progress = React.useRef(0);
   React.useEffect(() => {
@@ -148,7 +149,7 @@ function Hero({ deadline }: { deadline: Showcase["deadline"] }) {
         <div className="lp-beam lp-beam-l" />
         <div className="lp-beam lp-beam-r" />
         <div className="lp-grid absolute inset-0" />
-        <HeroCanvas progress={progress} />
+        <HeroCanvas progress={progress} xi={xi} />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-background to-transparent" />
 
         {/* Phase A: the promise */}
@@ -156,7 +157,7 @@ function Hero({ deadline }: { deadline: Showcase["deadline"] }) {
           <span className="rise inline-flex items-center gap-2 rounded-full border border-border bg-card/60 px-3 py-1 text-xs text-muted-foreground backdrop-blur">
             <span className="live-dot size-1.5 rounded-full bg-brand" /> Fantasy Premier League, planned by numbers
           </span>
-          {deadline ? <Countdown gw={deadline.gw} at={deadline.at} /> : null}
+          {deadline ? <Countdown gw={deadline.gw} at={deadline.at} variant="hero" /> : null}
           <h1 className="font-display rise mt-5 max-w-4xl text-[clamp(2.6rem,8.5vw,6.5rem)] [animation-delay:80ms]">
             Your FPL team,<br /><span className="text-grad">planned to the point.</span>
           </h1>
@@ -184,7 +185,8 @@ function Hero({ deadline }: { deadline: Showcase["deadline"] }) {
         <div className="lp-phase-c absolute inset-x-0 top-24 px-5 text-center sm:top-28">
           <p className="font-display text-[clamp(1.8rem,5vw,3.6rem)]">The best XI. <span className="text-grad">The right captain.</span></p>
           <p className="mx-auto mt-3 max-w-lg text-sm text-muted-foreground sm:text-base">
-            Then a week-by-week plan for transfers and chips. <span className="text-foreground/70">Example XI shown.</span>
+            Then a week-by-week plan for transfers and chips.{" "}
+            <span className="text-foreground/70">{xi ? "This week's best 3-4-3 by projected points." : "Example XI shown."}</span>
           </p>
         </div>
       </div>
@@ -786,24 +788,46 @@ function CompareSection({ data }: { data: Showcase }) {
   );
 }
 
-/** Live countdown to the next FPL deadline (hero badge). Renders after mount so server and client agree. */
-function Countdown({ gw, at }: { gw: number; at: string }) {
+/** Live countdown to the next FPL deadline, ticking every second. "hero": large, under the hero's tag line;
+ * "bar": a compact pill in the sticky header, so it stays on screen while scrolling. Renders after mount so
+ * server and client agree. Amber inside 24 h, red inside 1 h. */
+function Countdown({ gw, at, variant }: { gw: number; at: string; variant: "hero" | "bar" }) {
   const [now, setNow] = React.useState<number | null>(null);
   React.useEffect(() => {
     const tick = () => setNow(Date.now());
     const t0 = setTimeout(tick, 0);
-    const t = setInterval(tick, 30_000);
+    const t = setInterval(tick, 1000);
     return () => { clearTimeout(t0); clearInterval(t); };
   }, []);
-  if (now == null) return <span className="mt-3 h-7" aria-hidden />;
-  const ms = new Date(at).getTime() - now;
-  if (ms <= 0) return <span className="mt-3 h-7" aria-hidden />;
-  const d = Math.floor(ms / 86_400_000), h = Math.floor((ms % 86_400_000) / 3_600_000), m = Math.floor((ms % 3_600_000) / 60_000);
-  const left = d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`;
+  const ms = now == null ? 0 : new Date(at).getTime() - now;
+  if (now == null || ms <= 0) return variant === "hero" ? <span className="mt-5 h-16" aria-hidden /> : null;
+  const d = Math.floor(ms / 86_400_000), h = Math.floor((ms % 86_400_000) / 3_600_000);
+  const m = Math.floor((ms % 3_600_000) / 60_000), sec = Math.floor((ms % 60_000) / 1000);
+  const tone = ms < 3_600_000 ? "border-red-400/60 bg-red-500/10 text-red-200" : ms < 86_400_000 ? "border-amber-400/60 bg-amber-400/10 text-amber-100" : "border-brand/40 bg-brand-soft text-foreground";
+  const parts: [number, string][] = [...(d ? [[d, "d"] as [number, string]] : []), [h, "h"], [m, "m"], [sec, "s"]];
+  if (variant === "bar") {
+    return (
+      <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold sm:text-sm ${tone}`} aria-label={`Gameweek ${gw} deadline countdown`}>
+        <Timer className="size-3.5 shrink-0 sm:size-4" />
+        <span className="hidden md:inline">GW{gw} deadline</span><span className="md:hidden">GW{gw}</span>
+        <span className="font-mono tabular-nums">{parts.map(([v, u]) => `${String(v).padStart(2, "0")}${u}`).join(" ")}</span>
+      </span>
+    );
+  }
   return (
-    <span className={`rise mt-3 inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs backdrop-blur ${ms < 86_400_000 ? "border-amber-400/50 bg-amber-400/10 text-amber-200" : "border-border bg-card/60 text-muted-foreground"}`}>
-      <Timer className="size-3.5" /> GW{gw} deadline in <b className="font-mono text-foreground">{left}</b>
-    </span>
+    <div className={`rise mt-5 inline-flex items-center gap-3 rounded-2xl border px-4 py-2.5 backdrop-blur sm:gap-4 sm:px-6 sm:py-3 ${tone}`} role="timer" aria-label={`Gameweek ${gw} deadline countdown`}>
+      <span className="flex items-center gap-2 text-left text-xs font-semibold uppercase tracking-widest sm:text-sm">
+        <Timer className="size-5 sm:size-6" /><span>GW{gw}<br className="sm:hidden" /> deadline</span>
+      </span>
+      <span className="flex items-baseline gap-2 sm:gap-3">
+        {parts.map(([v, u]) => (
+          <span key={u} className="flex items-baseline">
+            <span className="font-display text-3xl tabular-nums sm:text-5xl">{String(v).padStart(2, "0")}</span>
+            <span className="ml-0.5 text-xs text-muted-foreground sm:text-sm">{u}</span>
+          </span>
+        ))}
+      </span>
+    </div>
   );
 }
 
@@ -1024,8 +1048,8 @@ function Tour({ data }: { data: Showcase }) {
 export function Landing({ showcase }: { showcase: Showcase | null }) {
   return (
     <div className="lp relative overflow-x-clip">
-      <Header />
-      <Hero deadline={showcase?.deadline ?? null} />
+      <Header deadline={showcase?.deadline ?? null} />
+      <Hero deadline={showcase?.deadline ?? null} xi={showcase?.heroXi ?? null} />
       <Marquee />
       <RateStrip />
       <How />

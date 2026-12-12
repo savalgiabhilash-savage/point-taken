@@ -6,6 +6,8 @@ import * as React from "react";
 // goal, in perspective) with a projected XI, as the visitor scrolls. `progress` (0..1) comes from the sticky
 // hero's scroll position; 0 = loose particles, 1 = pitch and XI fully formed with xPts pills.
 // Pure canvas, no libraries. Reduced motion: drawn once, fully formed.
+// With `xi` (this week's real best 3-4-3) each spot shows the player's FPL photo, name and next-GW xPts;
+// without it, the example labels below.
 
 type P = { sx: number; sy: number; vx: number; vy: number; tx: number; tz: number; delay: number; hue: number; r: number };
 
@@ -42,7 +44,9 @@ const XI: { x: number; z: number; pos: string; xp: string; cap?: boolean }[] = [
   { x: -20, z: 68, pos: "FWD", xp: "5.3" }, { x: 0, z: 72, pos: "FWD", xp: "6.8", cap: true }, { x: 20, z: 68, pos: "FWD", xp: "4.7" },
 ];
 
-export function HeroCanvas({ progress }: { progress: React.RefObject<number> }) {
+export type HeroPlayer = { name: string; photo: string | null; xp: number; cap: boolean };
+
+export function HeroCanvas({ progress, xi }: { progress: React.RefObject<number>; xi?: HeroPlayer[] | null }) {
   const ref = React.useRef<HTMLCanvasElement>(null);
 
   React.useEffect(() => {
@@ -55,6 +59,14 @@ export function HeroCanvas({ progress }: { progress: React.RefObject<number> }) 
     let w = 0, h = 0, dpr = 1, f = 1, hy = 0;
     const fam = getComputedStyle(canvas).fontFamily || "system-ui, sans-serif";
     let parts: P[] = [];
+    // Real players: photos loaded once (drawn as they arrive; initials until then or if one fails).
+    const real = xi && xi.length === XI.length ? xi : null;
+    const photos = (real ?? []).map((pl) => {
+      if (!pl.photo) return null;
+      const img = new Image();
+      img.src = pl.photo;
+      return img;
+    });
     let mx = 0, my = 0, smx = 0, smy = 0; // pointer parallax, smoothed
 
     // Camera distance behind the near goal line and its height (metres). Phones (portrait) look down more steeply so
@@ -190,7 +202,39 @@ export function HeroCanvas({ progress }: { progress: React.RefObject<number> }) 
           ctx.beginPath();
           ctx.arc(x, y, gr, 0, Math.PI * 2);
           ctx.fill();
-          pill(x, y, s, small ? pl.xp : `${pl.pos} ${pl.xp}`, !!pl.cap, lab);
+          if (!real) { pill(x, y, s, small ? pl.xp : `${pl.pos} ${pl.xp}`, !!pl.cap, lab); return; }
+          const who = real[i];
+          const r = small ? 9 + 10 * s : 12 + 16 * s; // photo radius, bigger nearer the camera
+          const cy = y - r * 0.75;
+          ctx.globalAlpha = lab;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(x, cy, r, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(10,16,36,.9)";
+          ctx.fill();
+          ctx.clip();
+          const img = photos[i];
+          if (img && img.complete && img.naturalWidth) {
+            // FPL photos are 110x140 portraits: fit the width, keep the face (top) in the circle.
+            const iw = r * 2.1, ih = (iw * img.naturalHeight) / img.naturalWidth;
+            ctx.drawImage(img, x - iw / 2, cy - r * 0.95, iw, ih);
+          } else {
+            ctx.fillStyle = "#eef2ff";
+            ctx.font = `700 ${Math.round(r * 0.8)}px ${fam}`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(who.name.slice(0, 2).toUpperCase(), x, cy + 1);
+          }
+          ctx.restore();
+          ctx.globalAlpha = lab;
+          ctx.strokeStyle = who.cap ? "rgba(34,211,238,1)" : "rgba(34,211,238,.6)";
+          ctx.lineWidth = who.cap ? 2.2 : 1.3;
+          ctx.beginPath();
+          ctx.arc(x, cy, r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+          const label = small ? who.xp.toFixed(1) : `${who.name} ${who.xp.toFixed(1)}`;
+          pill(x, cy - r + (small ? 4 : 8), s, label, who.cap, lab);
         });
       }
       if (!reduce && visible) raf = requestAnimationFrame(frame);
@@ -215,7 +259,7 @@ export function HeroCanvas({ progress }: { progress: React.RefObject<number> }) 
       window.removeEventListener("resize", onResize);
       window.removeEventListener("pointermove", onMove);
     };
-  }, [progress]);
+  }, [progress, xi]);
 
   return <canvas ref={ref} aria-hidden className="absolute inset-0 size-full" />;
 }

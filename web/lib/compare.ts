@@ -134,7 +134,7 @@ export async function loadCompare(): Promise<{ players: ComparePlayer[]; gws: nu
       fullName: (p.full_name as string | null) ?? (p.web_name as string),
       team: short.get(p.team_id as number) ?? "?",
       pos: (p.position as string) ?? "?",
-      photo: p.code ? `https://resources.premierleague.com/premierleague/photos/players/110x140/p${p.code}.png` : null,
+      photo: p.code ? `https://resources.premierleague.com/premierleague25/photos/players/110x140/${p.code}.png` : null,
       price,
       own: Number(p.selected_by_percent ?? 0),
       status: (p.status as string) ?? "a",
