@@ -32,7 +32,7 @@ export const usersFor = (l: Limit) => Math.floor(l.free / l.perUser);
 
 // Monthly costs that don't depend on users (estimates; the Anthropic console has the exact bill).
 export const FIXED = [
-  { item: "Hosting: Vercel Hobby, Supabase Free, GitHub Actions (public repo)", usd: 0 },
+  { item: "Hosting: Vercel Pro (needed to charge; from 2026-12-13), Supabase Free, GitHub Actions (public repo)", usd: 20 },
   { item: "News sentiment: ~180 Claude Haiku 4.5 reads a run (~900 tokens in, ~120 out, ≈$0.0015 each), 2 runs a day + deadline runs", usd: 18 },
   { item: "Gameweek preview: one Claude Opus 5 call a gameweek (~6k tokens in, ~1.5k out, ~$0.10; a second call only if a number fails the check)", usd: 1 },
   { item: "Line-up check before each deadline: one Claude Opus 5 call with web search (~$0.30)", usd: 2 },
@@ -45,15 +45,16 @@ export const AI_PER_USER_USD = PER_USER.aiQuestions * PER_USER.aiUsdPerQuestion;
 export const SCENARIOS = [
   { users: 10, setup: "Free plans", usd: FIXED_USD + 10 * AI_PER_USER_USD },
   { users: 100, setup: "Free plans", usd: FIXED_USD + 100 * AI_PER_USER_USD },
-  { users: 1000, setup: "Supabase Pro $25 + Vercel Pro $20; optimizer split over parallel jobs", usd: FIXED_USD + 45 + 1000 * AI_PER_USER_USD },
-  { users: 10000, setup: "Pro plans + ~$50 usage (CPU, a bigger database)", usd: FIXED_USD + 95 + 10000 * AI_PER_USER_USD },
+  { users: 1000, setup: "Supabase Pro $25; optimizer split over parallel jobs", usd: FIXED_USD + 25 + 1000 * AI_PER_USER_USD },
+  { users: 10000, setup: "Pro plans + ~$50 usage (CPU, a bigger database)", usd: FIXED_USD + 75 + 10000 * AI_PER_USER_USD },
 ];
 
 export const LEVERS = [
   "Biggest cost now is news sentiment, paid whatever the user count: a cheaper model (e.g. Claude Haiku 5.5, if it reads the news as well), the Batch API (half price) or fewer players a run would cut most of it",
   "First limit you'd hit: Supabase egress (~330 active users). Caching the shared reads (players, projections, fixtures) on Vercel for an hour would lift it several times over",
   "Per-user AI is small (~$0.06 a month at 10 questions); a daily question cap per user would bound it",
-  "Budget (INR 1-2k a month): payments are built, but live checkout waits for Vercel Pro ($20; the Hobby plan is non-commercial). Upgrade when ~6 Pro subscribers cover it, then set PAYMENTS_ENABLED=live",
+  "Payments are live (Dodo Payments, merchant of record) on Vercel Pro ($20; the Hobby plan is non-commercial): ~6 Pro subscribers cover it",
+  "Referral credits: a friend who signs up through an invite link and connects a team earns 20 credits for each side (inviters capped at 10 friends), so at most ~$0.25 of AI per friend (40 Ask AI questions)",
   "Per-user AI is paid for by credits (Free 20 a month is at most ~$0.12; Pro 200 is ~$1.24 of a ~$3.35 net), so free users' allowance is the only AI cost that grows with users",
   "Free plans pause nothing here: the cron keeps Supabase active, so the free project isn't paused for inactivity",
 ];
@@ -92,7 +93,7 @@ export const LINKS: { group: string; items: { label: string; href: string; note?
 
 // The tool stack, for the Control room and the blueprint.
 export const STACK: { layer: string; tools: string }[] = [
-  { layer: "Web app", tools: "Next.js 16 (App Router), React 19, TypeScript, Tailwind v4, shadcn/ui; hosted on Vercel (Hobby)" },
+  { layer: "Web app", tools: "Next.js 16 (App Router), React 19, TypeScript, Tailwind v4, shadcn/ui; hosted on Vercel (Pro)" },
   { layer: "Database & sign-in", tools: "Supabase (Postgres, Auth with Google or email + password, row-level security, pg_cron + pg_net for the deadline trigger)" },
   { layer: "Model & optimizer", tools: "Python worker (uv, httpx, soccerdata, rapidfuzz, HiGHS MILP) run by GitHub Actions: refresh every 2 h, news twice a day, deadline run, weekly retune" },
   { layer: "AI", tools: "Claude Haiku 4.5 (Ask AI, news sentiment, screenshot import); Claude Opus 5 with web search (line-up check)" },

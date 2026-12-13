@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { PageHeader } from "@/components/shell";
+import { REF_COOKIE, REFERRAL_CREDITS } from "@/lib/referral";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -12,6 +13,13 @@ export default function LoginPage() {
   const [password, setPassword] = React.useState("");
   const [msg, setMsg] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
+  const [invited, setInvited] = React.useState(false);
+
+  // Arrived through a friend's invite link (/r/<code> sets the cookie).
+  React.useEffect(() => {
+    const t = setTimeout(() => setInvited(document.cookie.split("; ").some((c) => c.startsWith(`${REF_COOKIE}=`))), 0);
+    return () => clearTimeout(t);
+  }, []);
 
   // Coming back from a failed Google sign-in (/auth/callback sends ?error=google).
   React.useEffect(() => {
@@ -49,6 +57,7 @@ export default function LoginPage() {
       } else {
         const { error } = await sb.auth.signInWithPassword({ email, password });
         if (error) throw error;
+        await fetch("/api/referral/claim", { method: "POST" }).catch(() => {}); // a friend's invite, if any
         router.push("/players");
         router.refresh();
       }
@@ -65,6 +74,11 @@ export default function LoginPage() {
       <p className="mt-1 text-sm text-muted-foreground">
         {mode === "signin" ? "Sign in to see your team and personalised picks." : "Sign up to track your own FPL team."}
       </p>
+      {invited && (
+        <p className="mt-4 rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-sm">
+          A friend invited you. Connect your FPL team after signing up and you both get {REFERRAL_CREDITS} free AI credits.
+        </p>
+      )}
 
       <button
         type="button"

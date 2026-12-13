@@ -20,6 +20,14 @@ export const ONBOARDING: Step[] = [
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-13",
+    date: "13 Dec 2026",
+    title: "Invite friends, earn credits",
+    steps: [
+      { icon: "Users", title: "Invite friends", body: "Share your invite link. When a friend signs up with it and connects their FPL team, you both get 20 AI credits that never expire.", href: "/settings#invite", cta: "Get my link" },
+    ],
+  },
+  {
     id: "2026-12-12b",
     date: "12 Dec 2026",
     title: "Rivals, lock / ban, previews, player pages and weekly report cards",
