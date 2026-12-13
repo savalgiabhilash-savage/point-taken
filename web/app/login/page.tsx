@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { PageHeader } from "@/components/shell";
 import { REF_COOKIE, REFERRAL_CREDITS } from "@/lib/referral";
+import { isNativeApp, nativePlatform, toNative } from "@/lib/native";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -14,10 +15,14 @@ export default function LoginPage() {
   const [msg, setMsg] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
   const [invited, setInvited] = React.useState(false);
+  const [ios, setIos] = React.useState(false); // inside the iPhone app: offer Sign in with Apple
 
   // Arrived through a friend's invite link (/r/<code> sets the cookie).
   React.useEffect(() => {
-    const t = setTimeout(() => setInvited(document.cookie.split("; ").some((c) => c.startsWith(`${REF_COOKIE}=`))), 0);
+    const t = setTimeout(() => {
+      setInvited(document.cookie.split("; ").some((c) => c.startsWith(`${REF_COOKIE}=`)));
+      setIos(nativePlatform() === "ios");
+    }, 0);
     return () => clearTimeout(t);
   }, []);
 
@@ -30,6 +35,8 @@ export default function LoginPage() {
 
   // Google sign-in: Supabase sends the user to Google, then back to /auth/callback, which sets the session.
   const google = async () => {
+    // In the app, Google sign-in runs natively (Google blocks it inside web views); the app sends the session back.
+    if (isNativeApp()) return void toNative({ type: "signin", provider: "google" });
     setLoading(true);
     setMsg(null);
     const { error } = await createBrowserSupabase().auth.signInWithOAuth({
@@ -89,6 +96,15 @@ export default function LoginPage() {
         <GoogleG />
         Continue with Google
       </button>
+      {ios && (
+        <button
+          type="button"
+          onClick={() => toNative({ type: "signin", provider: "apple" })}
+          className="press mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-md bg-black text-sm font-semibold text-white"
+        >
+           Sign in with Apple
+        </button>
+      )}
 
       <div className="mt-5 flex items-center gap-3 text-xs uppercase tracking-wide text-muted-foreground">
         <span className="h-px flex-1 bg-border" />

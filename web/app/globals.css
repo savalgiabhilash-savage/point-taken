@@ -6,6 +6,8 @@
 
 /* `dark:` follows the app theme (data-mode is set before paint by the script in layout.tsx). */
 @custom-variant dark (&:where(:root:not([data-mode="light"]) *));
+/* Inside the iOS / Android app (mobile/ sets html.native-app): the app draws its own tab bar. */
+@custom-variant native (&:where(.native-app *));
 
 @theme inline {
   --color-background: var(--background);

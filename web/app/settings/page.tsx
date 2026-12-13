@@ -12,6 +12,7 @@ import { Notifications } from "@/components/notifications";
 import { PlayStyleSection } from "@/components/play-style";
 import { PlanCredits } from "@/components/plan-credits";
 import { InviteFriends } from "@/components/invite-friends";
+import { DeleteAccount } from "@/components/delete-account";
 
 function Appearance() {
   return (
@@ -165,6 +166,7 @@ export default function SettingsPage() {
       <div id="plan" className="scroll-mt-24"><PlanCredits /></div>
       {userId ? <div id="invite" className="scroll-mt-24"><InviteFriends /></div> : null}
       <div id="ai-usage" className="scroll-mt-24"><AiUsage userId={userId} /></div>
+      {userId ? <div id="delete-account" className="scroll-mt-24"><DeleteAccount /></div> : null}
     </main>
   );
 }

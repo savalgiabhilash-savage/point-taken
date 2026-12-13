@@ -5,6 +5,7 @@ import { Toaster } from "@/components/toast";
 import { SectionPills } from "@/components/shell";
 import { AskBubble } from "@/components/ask-bubble";
 import { Walkthrough } from "@/components/walkthrough";
+import { NativeBridge } from "@/components/native-bridge";
 import "./globals.css";
 import { OG_IMAGE } from "@/lib/seo";
 
@@ -57,13 +58,14 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             <MobileTop />
             <SectionPills />
             {/* Phones: room for the floating tab bar. */}
-            <div className="flex-1 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:pb-0">{children}</div>
+            <div className="flex-1 pb-[calc(7.5rem+env(safe-area-inset-bottom))] native:pb-20 md:pb-0">{children}</div>
           </div>
         </div>
         <MobileTabs />
         <AskBubble />
         <Walkthrough />
         <Toaster />
+        <NativeBridge />
       </body>
     </html>
   );

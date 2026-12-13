@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { toast } from "@/components/toast";
 import { PRODUCTS, type Product } from "@/lib/pricing";
+import { NATIVE_EVENT, isNativeApp, toNative, type FromNative } from "@/lib/native";
 
 // Settings → Plan & credits: plan, credits left, buy buttons (Dodo Payments checkout), manage subscription,
 // and the user's own Claude key for the Own-key pass. Also exports BuyButton, used on the Pricing page.
@@ -13,6 +14,7 @@ type State = {
   owner: boolean; plan: "free" | "pro" | "own_key"; pro: boolean; own_key: boolean; allowance: number; used: number;
   monthly_left: number; topup: number; left: number; pro_until: string | null; pro_status: string | null;
   own_key_until: string | null; can_manage: boolean; has_key: boolean; key_last4: string | null;
+  pay_source?: "dodo" | "app_store" | "play_store" | null;
 };
 export type BillingInfo = { signedIn: boolean; canBuy: boolean; mode: "off" | "test" | "live"; state?: State | null };
 
@@ -22,6 +24,16 @@ export function useBilling() {
     fetch("/api/billing/state").then((r) => r.json()).then(setInfo).catch(() => setInfo(null));
   }, []);
   React.useEffect(load, [load]);
+  // In the app: after an in-app purchase the store's webhook updates billing within seconds; re-read twice.
+  React.useEffect(() => {
+    const on = (e: Event) => {
+      if ((e as CustomEvent<FromNative>).detail.type !== "purchased") return;
+      load();
+      setTimeout(load, 4000);
+    };
+    window.addEventListener(NATIVE_EVENT, on);
+    return () => window.removeEventListener(NATIVE_EVENT, on);
+  }, [load]);
   return { info, reload: load };
 }
 
@@ -30,6 +42,14 @@ export function BuyButton({ product, info, label, className }: { product: Produc
   if (!info) return null;
   if (!info.signedIn) {
     return <Link href="/login" className={className}>Log in to buy</Link>;
+  }
+  // In the iOS / Android app, purchases go through the App Store / Google Play (store rules), via the app.
+  if (isNativeApp()) {
+    return (
+      <button type="button" onClick={() => toNative({ type: "buy", product })} className={className}>
+        {label ?? `Buy ${PRODUCTS[product].name}`}
+      </button>
+    );
   }
   if (!info.canBuy) return <span className="text-xs text-muted-foreground">Coming soon</span>;
   const buy = async () => {
@@ -115,8 +135,18 @@ export function PlanCredits() {
           {!st.pro ? <BuyButton product="pro" info={info} label={`Go Pro · ${PRODUCTS.pro.price}/mo`} className={btn} /> : null}
           <BuyButton product="topup" info={info} label={`Top up ${PRODUCTS.topup.price}`} className={btn} />
           {!st.own_key ? <BuyButton product="season" info={info} label={`Own-key pass ${PRODUCTS.season.price}`} className={btn} /> : null}
-          {st.can_manage ? (
+          {st.pro && (st.pay_source === "app_store" || st.pay_source === "play_store") ? (
+            isNativeApp() ? (
+              <button type="button" onClick={() => toNative({ type: "manage-subscription" })} className={btn}>Manage subscription</button>
+            ) : (
+              <span className="text-xs text-muted-foreground">Pro was bought in the app: manage it in {st.pay_source === "app_store" ? "the App Store" : "Google Play"} on your phone</span>
+            )
+          ) : null}
+          {st.can_manage && st.pay_source !== "app_store" && st.pay_source !== "play_store" && !isNativeApp() ? (
             <button type="button" onClick={openPortal} className={btn}>Manage subscription ↗</button>
+          ) : null}
+          {isNativeApp() ? (
+            <button type="button" onClick={() => toNative({ type: "restore" })} className={btn}>Restore purchases</button>
           ) : null}
         </div>
       ) : null}

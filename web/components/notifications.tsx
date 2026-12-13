@@ -4,6 +4,7 @@ import * as React from "react";
 import { Bell, BellOff, Loader2 } from "lucide-react";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { toast } from "@/components/toast";
+import { NATIVE_EVENT, isNativeApp, toNative, type FromNative } from "@/lib/native";
 
 // Settings → Notifications: turn push on for this device and choose what to get. Subscriptions live in
 // push_subscriptions (one per device); the worker sends deadline reminders and injury alerts.
@@ -18,16 +19,34 @@ function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
   return out;
 }
 
-type Support = "ok" | "ios-browser" | "none" | "blocked";
+type Support = "ok" | "ios-browser" | "none" | "blocked" | "app";
 
 export function Notifications() {
   const [support, setSupport] = React.useState<Support | null>(null);
   const [sub, setSub] = React.useState<PushSubscription | null>(null);
   const [prefs, setPrefs] = React.useState({ deadline: true, injuries: true });
   const [busy, setBusy] = React.useState(false);
+  const [appOn, setAppOn] = React.useState(false); // inside the app: this account has an app device registered
+
+  // Inside the iOS / Android app, push is native: the app registers its Expo token as an "expo:" row.
+  const loadApp = React.useCallback(async () => {
+    const { data } = await createBrowserSupabase().from("push_subscriptions").select("deadline, injuries").like("endpoint", "expo:%").limit(1);
+    setAppOn(!!data?.length);
+    if (data?.[0]) setPrefs({ deadline: !!data[0].deadline, injuries: !!data[0].injuries });
+  }, []);
+  React.useEffect(() => {
+    const on = (e: Event) => { if ((e as CustomEvent<FromNative>).detail.type === "push-enabled") loadApp(); };
+    window.addEventListener(NATIVE_EVENT, on);
+    return () => window.removeEventListener(NATIVE_EVENT, on);
+  }, [loadApp]);
 
   React.useEffect(() => {
     const t = setTimeout(async () => {
+      if (isNativeApp()) {
+        setSupport("app");
+        await loadApp();
+        return;
+      }
       const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
       if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
         setSupport(ios ? "ios-browser" : "none");
@@ -43,7 +62,7 @@ export function Notifications() {
       }
     }, 0);
     return () => clearTimeout(t);
-  }, []);
+  }, [loadApp]);
 
   const save = async (s: PushSubscription, p = prefs) => {
     const res = await fetch("/api/push/subscribe", {
@@ -92,6 +111,11 @@ export function Notifications() {
   const setPref = async (k: "deadline" | "injuries", v: boolean) => {
     const next = { ...prefs, [k]: v };
     setPrefs(next);
+    if (support === "app") {
+      const { error } = await createBrowserSupabase().from("push_subscriptions").update({ [k]: v }).like("endpoint", "expo:%");
+      if (error) toast("Couldn't save that choice", "error", "push");
+      return;
+    }
     if (sub) await save(sub, next).catch(() => toast("Couldn't save that choice", "error", "push"));
   };
 
@@ -112,7 +136,27 @@ export function Notifications() {
         <li>• Injury alert when a player in your squad is newly flagged</li>
       </ul>
 
-      {support == null ? null : support === "ios-browser" ? (
+      {support == null ? null : support === "app" ? (
+        <div className="mt-3 space-y-2">
+          {appOn ? (
+            <>
+              <button type="button" onClick={test} disabled={busy} className="press inline-flex h-10 items-center gap-2 rounded-md bg-grad px-4 text-sm font-bold uppercase tracking-wide glow disabled:opacity-50">
+                {busy ? <Loader2 className="size-4 animate-spin" /> : <Bell className="size-4" aria-hidden />} Send a test
+              </button>
+              {([["deadline", "Deadline reminders"], ["injuries", "Injury alerts"]] as const).map(([k, label]) => (
+                <label key={k} className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg border border-border px-3 text-sm">
+                  {label}
+                  <input type="checkbox" checked={prefs[k]} onChange={(e) => setPref(k, e.target.checked)} className="size-5 accent-cyan-400" />
+                </label>
+              ))}
+            </>
+          ) : (
+            <button type="button" onClick={() => toNative({ type: "push-enable" })} className="press inline-flex h-10 items-center gap-2 rounded-md bg-grad px-4 text-sm font-bold uppercase tracking-wide glow">
+              <Bell className="size-4" aria-hidden /> Turn on for this phone
+            </button>
+          )}
+        </div>
+      ) : support === "ios-browser" ? (
         <p className="mt-3 text-sm text-amber-400">• On iPhone, add Point Taken to your home screen first (Guide → Install the app), then turn notifications on inside the installed app</p>
       ) : support === "none" ? (
         <p className="mt-3 text-sm text-amber-400">• This browser doesn&apos;t support notifications; try Chrome, Edge or the installed app</p>

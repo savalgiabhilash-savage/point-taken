@@ -63,7 +63,7 @@ export function AskBubble() {
         <section
           role="dialog"
           aria-label="Ask AI"
-          className="rise fixed inset-x-3 bottom-[calc(10rem+env(safe-area-inset-bottom))] z-50 flex h-[min(60dvh,560px)] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl md:inset-x-auto md:bottom-24 md:right-6 md:w-[400px]"
+          className="rise fixed inset-x-3 bottom-[calc(10rem+env(safe-area-inset-bottom))] native:bottom-20 z-50 flex h-[min(60dvh,560px)] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl md:inset-x-auto md:bottom-24 md:right-6 md:w-[400px]"
         >
           <header className="flex items-center gap-2 border-b border-border px-4 py-3">
             <MessageCircle className="size-4 text-sky-300" />
@@ -151,7 +151,7 @@ export function AskBubble() {
         aria-label={open ? "Close Ask AI" : "Ask AI"}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="press fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom))] right-4 z-50 flex size-12 items-center justify-center rounded-full bg-grad glow shadow-xl md:bottom-6 md:right-6 md:size-14"
+        className="press fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom))] native:bottom-4 right-4 z-50 flex size-12 items-center justify-center rounded-full bg-grad glow shadow-xl md:bottom-6 md:right-6 md:size-14"
       >
         {open ? <X className="size-5" /> : <MessageCircle className="size-6" />}
       </button>

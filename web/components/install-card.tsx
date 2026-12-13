@@ -13,7 +13,7 @@ function detect(): { platform: Platform; installed: boolean; dismissed: boolean 
   const ua = navigator.userAgent;
   const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const platform: Platform = ios ? (/CriOS/.test(ua) ? "ios-chrome" : "ios-safari") : /Android/.test(ua) ? "android" : "desktop";
-  const installed = window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
+  const installed = ua.includes("PointTakenApp") || window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
   let dismissed = false;
   try { dismissed = localStorage.getItem(DISMISS_KEY) === "1"; } catch {}
   return { platform, installed, dismissed };

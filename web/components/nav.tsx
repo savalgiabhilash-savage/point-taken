@@ -158,7 +158,7 @@ export function MobileTabs() {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-3 bottom-[max(.75rem,env(safe-area-inset-bottom))] z-40 flex gap-1 rounded-2xl border border-border bg-card/85 p-1.5 shadow-[0_12px_40px_-12px_rgba(0,0,0,.6)] backdrop-blur-xl md:hidden"
+      className="fixed inset-x-3 bottom-[max(.75rem,env(safe-area-inset-bottom))] z-40 flex gap-1 rounded-2xl border border-border bg-card/85 p-1.5 shadow-[0_12px_40px_-12px_rgba(0,0,0,.6)] backdrop-blur-xl native:hidden md:hidden"
     >
       {SECTIONS.map((s) => <Item key={s.key} s={s} active={cur?.key === s.key} vertical={false} />)}
     </nav>

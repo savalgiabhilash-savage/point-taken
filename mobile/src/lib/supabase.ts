@@ -2,32 +2,28 @@ import 'react-native-url-polyfill/auto';
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
-import { AppState, Platform } from 'react-native';
 
-// Same Supabase project and accounts as the web app. Shared data (players, projections) is public;
-// your own team needs sign-in (email + password, or Google), and RLS returns only your rows. The session
-// is kept in AsyncStorage, so you stay signed in between launches. PKCE: Google sign-in returns a one-time
-// code to the app (pointtaken://auth/callback), which the app swaps for a session itself.
+// Same Supabase project and accounts as the website. The app is a native shell around pointtakenfpl.com
+// (src/app/index.tsx): this client only runs the native sign-in (Google, Apple), then hands the session to the
+// website inside the WebView, which owns it from then on (cookies). It keeps nothing itself and never
+// refreshes, so the two sides can't race to rotate the same refresh token. AsyncStorage holds only the PKCE
+// verifier during a Google sign-in.
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
 const anon = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '';
 
 export const supabase = createClient(url, anon, {
   auth: {
     storage: AsyncStorage,
-    autoRefreshToken: true,
-    persistSession: true,
+    autoRefreshToken: false,
+    persistSession: false,
     detectSessionInUrl: false,
     flowType: 'pkce',
   },
 });
 
-// Refresh the session token only while the app is in the foreground (Supabase's React Native
-// guidance): a backgrounded app can't run timers reliably, so restart the refresh when it comes back.
-if (Platform.OS !== 'web') {
-  AppState.addEventListener('change', (state) => {
-    if (state === 'active') supabase.auth.startAutoRefresh();
-    else supabase.auth.stopAutoRefresh();
+/** A client that acts as the signed-in user (RLS applies), from the website's current access token. */
+export const asUser = (accessToken: string) =>
+  createClient(url, anon, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${accessToken}` } },
   });
-}
-
-export const MODEL_VERSION = 'rules-v9'; // must match worker/fpl_worker/model.py

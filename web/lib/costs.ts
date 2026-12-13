@@ -37,6 +37,7 @@ export const FIXED = [
   { item: "Gameweek preview: one Claude Opus 5 call a gameweek (~6k tokens in, ~1.5k out, ~$0.10; a second call only if a number fails the check)", usd: 1 },
   { item: "Line-up check before each deadline: one Claude Opus 5 call with web search (~$0.30)", usd: 2 },
   { item: "Deadline reminder emails (opt-in): Resend free plan, 3,000 emails a month and 100 a day (one email per opted-in user a gameweek; past ~100 opted-in users needs Resend Pro, $20/mo)", usd: 0 },
+  { item: "App stores: Apple Developer Program $99 a year (~$8.25 a month); Google Play $25 once; Expo builds and push on the free plan; RevenueCat free under $2.5k a month of in-app revenue", usd: 8.25 },
   { item: "Goalscorer odds: The Odds API free plan (500 credits a month; ~150 used at ~3 pulls of 10 matches a GW)", usd: 0 },
 ];
 export const FIXED_USD = FIXED.reduce((s, f) => s + f.usd, 0);
@@ -54,6 +55,7 @@ export const LEVERS = [
   "First limit you'd hit: Supabase egress (~330 active users). Caching the shared reads (players, projections, fixtures) on Vercel for an hour would lift it several times over",
   "Per-user AI is small (~$0.06 a month at 10 questions); a daily question cap per user would bound it",
   "Payments are live (Dodo Payments, merchant of record) on Vercel Pro ($20; the Hobby plan is non-commercial): ~6 Pro subscribers cover it",
+  "In-app purchases (iPhone / Android apps): the stores keep 15% (Apple Small Business Program, Google Play's first $1M) and RevenueCat is free under $2.5k a month, so a Pro month bought in the app nets ~$3.39 before tax (prices include VAT/GST in many countries) vs ~$3.35 on the website through Dodo",
   "Referral credits: a friend who signs up through an invite link and connects a team earns 20 credits for each side (inviters capped at 10 friends), so at most ~$0.25 of AI per friend (40 Ask AI questions)",
   "Per-user AI is paid for by credits (Free 20 a month is at most ~$0.12; Pro 200 is ~$1.24 of a ~$3.35 net), so free users' allowance is the only AI cost that grows with users",
   "Free plans pause nothing here: the cron keeps Supabase active, so the free project isn't paused for inactivity",

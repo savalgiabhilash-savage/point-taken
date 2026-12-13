@@ -14,6 +14,8 @@
               reminder by email, once per GW. Needs RESEND_API_KEY and EMAIL_FROM; without them email is skipped.
 
 Who gets what: push_subscriptions (one row per device, with the user's choices); what was sent: push_log.
+The iOS / Android apps register their Expo push token there too (endpoint "expo:<token>", migration 0029); those
+go through Expo's push service (no key needed) instead of web push.
 Push needs VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY (the same pair the website uses); without them push is skipped.
 """
 
@@ -53,9 +55,34 @@ def _subs(sb, pref: str) -> dict[str, list[dict]]:
     return out
 
 
-def _send(sb, subs: list[dict], payload: dict, key: str) -> int:
+EXPO_PUSH = "https://exp.host/--/api/v2/push/send"
+
+
+def _send_expo(sb, subs: list[dict], payload: dict) -> int:
+    """App devices: one request to Expo's push service; tokens the phone dropped (app removed) are deleted."""
+    if not subs:
+        return 0
+    msgs = [{"to": s["endpoint"][5:], "title": payload["title"], "body": payload["body"], "sound": "default",
+             "data": {"url": payload.get("url", "/team")}} for s in subs]
+    try:
+        tickets = httpx.post(EXPO_PUSH, json=msgs, timeout=20).raise_for_status().json().get("data", [])
+    except Exception as e:  # noqa: BLE001 — a push outage must not stop the refresh
+        print(f"  notify: Expo push failed ({e})")
+        return 0
     sent = 0
-    for s in subs:
+    for s, t in zip(subs, tickets):
+        if t.get("status") == "ok":
+            sent += 1
+        elif (t.get("details") or {}).get("error") == "DeviceNotRegistered":
+            sb.table("push_subscriptions").delete().eq("endpoint", s["endpoint"]).execute()
+        else:
+            print(f"  notify: Expo push error ({t.get('message')})")
+    return sent
+
+
+def _send(sb, subs: list[dict], payload: dict, key: str) -> int:
+    sent = _send_expo(sb, [s for s in subs if s["endpoint"].startswith("expo:")], payload)
+    for s in (s for s in subs if not s["endpoint"].startswith("expo:")):
         try:
             webpush(
                 subscription_info={"endpoint": s["endpoint"], "keys": {"p256dh": s["p256dh"], "auth": s["auth"]}},

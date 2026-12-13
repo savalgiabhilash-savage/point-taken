@@ -75,6 +75,7 @@ export async function POST(req: Request) {
     row.pro_status = d.status ?? null;
     row.pay_subscription_id = d.subscription_id ?? null;
     row.pay_customer_id = d.customer?.customer_id ?? null;
+    row.pay_source = "dodo";
   } else if (type === "payment.succeeded" || type === "refund.succeeded") {
     // One-time products only (subscription payments are handled by the subscription events). A refund carries
     // no product, so look the payment up.

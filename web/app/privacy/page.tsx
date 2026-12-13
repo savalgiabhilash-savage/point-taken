@@ -8,14 +8,14 @@ export default function PrivacyPage() {
     <LegalPage title="Privacy policy">
       <h2>What we store</h2>
       <ul>
-        <li>Your email address and sign-in details (Supabase Auth; Google sign-in if you use it).</li>
-        <li>Your FPL entry ID and the team data synced from FPL, saved plans, preferences and notification subscriptions.</li>
+        <li>Your email address and sign-in details (Supabase Auth; Google or Apple sign-in if you use it).</li>
+        <li>Your FPL entry ID and the team data synced from FPL, saved plans, preferences and notification subscriptions (in the iPhone and Android apps, a push token for your phone).</li>
         <li>Usage of paid features (which feature, tokens used, estimated cost) and your plan and credit balance.</li>
         <li>If you save your own Claude API key: stored encrypted, used only for your requests, never shown back in full.</li>
       </ul>
       <h2>Who processes it</h2>
       <ul>
-        <li>Supabase (database and sign-in), Vercel (hosting), Anthropic (AI answers and screenshot reading: your question or image and the relevant data are sent to Claude), Dodo Payments (payments: we never see your card details), Google (sign-in, if used).</li>
+        <li>Supabase (database and sign-in), Vercel (hosting), Anthropic (AI answers and screenshot reading: your question or image and the relevant data are sent to Claude), Dodo Payments (website payments: we never see your card details), Apple App Store, Google Play and RevenueCat (in-app purchases in the apps: we receive only what was bought and when), Expo (delivering app notifications), Google and Apple (sign-in, if used).</li>
       </ul>
       <h2>How it&apos;s protected</h2>
       <ul>
@@ -30,7 +30,7 @@ export default function PrivacyPage() {
       </ul>
       <h2>Your rights</h2>
       <ul>
-        <li>Ask for a copy of your data, a correction, or deletion of your account and data: email {CONTACT}. Removing your API key in Settings deletes it immediately.</li>
+        <li>Delete your account and all its data yourself in Settings → Delete account (website and apps). Ask for a copy of your data or a correction: email {CONTACT}. Removing your API key in Settings deletes it immediately.</li>
       </ul>
     </LegalPage>
   );
