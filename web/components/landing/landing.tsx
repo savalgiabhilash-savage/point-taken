@@ -6,6 +6,7 @@ import {
   ArrowRight, Brain, CalendarRange, ChevronDown, Crown, Gauge, Layers, LineChart, Radio, ScanLine, Search,
   ShieldCheck, Sparkles, Trophy, Wand2, Award, Users, Target, Shuffle, Timer,
   Database, Coins, Newspaper, Sigma, Cpu, History, Activity, Scale, Lock, KeyRound, EyeOff, FlaskConical, Check,
+  SlidersHorizontal, GitCompare, ArrowUp, ArrowDown, Menu, X, ListChecks, Bell, Gift, Smartphone, Swords, Shirt, BarChart3, Ban,
 } from "lucide-react";
 import { LogoMark } from "@/components/nav";
 import { HeroCanvas, type HeroPlayer } from "@/components/landing/hero-canvas";
@@ -85,8 +86,18 @@ function Spot({ children, className = "" }: { children: React.ReactNode; classNa
   return <div onPointerMove={onMove} className={`lp-spot ${className}`}>{children}</div>;
 }
 
+const NAV = [
+  { href: "#how", t: "How it works" },
+  { href: "#model", t: "Your model" },
+  { href: "#cards", t: "Try it" },
+  { href: "#features", t: "Features" },
+  { href: "#pricing", t: "Pricing" },
+  { href: "#faq", t: "FAQ" },
+];
+
 function Header({ deadline }: { deadline: Showcase["deadline"] }) {
   const [solid, setSolid] = React.useState(false);
+  const [open, setOpen] = React.useState(false);
   React.useEffect(() => {
     const on = () => setSolid(window.scrollY > 24);
     on();
@@ -94,26 +105,37 @@ function Header({ deadline }: { deadline: Showcase["deadline"] }) {
     return () => window.removeEventListener("scroll", on);
   }, []);
   return (
-    <header className={`fixed inset-x-0 top-0 z-50 transition-colors duration-300 ${solid ? "border-b border-border/60 bg-background/70 backdrop-blur-xl" : ""}`}>
+    <header className={`fixed inset-x-0 top-0 z-50 transition-colors duration-300 ${solid || open ? "border-b border-border/60 bg-background/70 backdrop-blur-xl" : ""}`}>
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
         <Link href="/" className="flex shrink-0 items-center gap-2 whitespace-nowrap text-lg font-bold tracking-tight">
           <LogoMark className="size-8 drop-shadow-[0_4px_12px_rgba(34,211,238,.35)]" />
           <span className="text-grad hidden min-[420px]:inline">Point Taken</span>
         </Link>
-        {/* Five stops in page order; the try-it sections (rate, cards, compare, tour) sit under "Try it" */}
-        <nav aria-label="Page sections" className="ml-6 hidden gap-6 whitespace-nowrap text-sm text-muted-foreground lg:flex">
-          <a href="#how" className="hover:text-foreground">How it works</a>
-          <a href="#cards" className="hover:text-foreground">Try it</a>
-          <a href="#features" className="hover:text-foreground">Features</a>
-          <a href="#pricing" className="hover:text-foreground">Pricing</a>
-          <a href="#faq" className="hover:text-foreground">FAQ</a>
+        {/* Stops in page order; the try-it sections (cards, compare, tour) sit under "Try it" */}
+        <nav aria-label="Page sections" className="ml-6 hidden gap-5 whitespace-nowrap text-sm text-muted-foreground lg:flex">
+          {NAV.map((n) => <a key={n.href} href={n.href} className="hover:text-foreground">{n.t}</a>)}
         </nav>
         <div className="ml-auto flex items-center gap-2">
           {deadline ? <Countdown gw={deadline.gw} at={deadline.at} variant="bar" /> : null}
           <Link href={START} className="hidden shrink-0 whitespace-nowrap rounded-md px-3 py-2 text-sm text-muted-foreground hover:text-foreground lg:block">Sign in</Link>
-          <Link href={START} className="press bg-grad glow shrink-0 whitespace-nowrap rounded-md px-4 py-2 text-sm font-semibold">Start free</Link>
+          <Link href={START} className="press bg-grad glow shrink-0 whitespace-nowrap rounded-md px-4 py-2 text-sm font-semibold max-sm:hidden">Start free</Link>
+          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={open ? "Close menu" : "Open menu"}
+            className="grid size-10 place-items-center rounded-md border border-border bg-card/60 lg:hidden">
+            {open ? <X className="size-5" /> : <Menu className="size-5" />}
+          </button>
         </div>
       </div>
+      {open ? (
+        <nav aria-label="Page sections" className="border-b border-border/60 bg-background/95 px-4 pb-4 backdrop-blur-xl lg:hidden">
+          <div className="grid grid-cols-2 gap-2">
+            {NAV.map((n) => (
+              <a key={n.href} href={n.href} onClick={() => setOpen(false)} className="rounded-md border border-border bg-card/60 px-3 py-2.5 text-sm font-medium">{n.t}</a>
+            ))}
+          </div>
+          <Link href={START} className="press bg-grad mt-3 block rounded-md py-2.5 text-center text-sm font-semibold sm:hidden">Start free</Link>
+          <Link href={START} className="mt-2 block rounded-md px-3 py-2 text-center text-sm text-muted-foreground">Already have an account? <span className="text-brand">Sign in</span></Link>
+        </nav>
+      ) : null}
     </header>
   );
 }
@@ -162,7 +184,7 @@ function Hero({ deadline, xi }: { deadline: Showcase["deadline"]; xi: HeroPlayer
             Your FPL team,<br /><span className="text-grad">planned to the point.</span>
           </h1>
           <p className="rise mt-5 max-w-xl text-base text-muted-foreground sm:text-lg [animation-delay:160ms]">
-            Point Taken projects every player for every gameweek, then plans your transfers, captain and chips, and shows you why.
+            Point Taken projects every player for every gameweek, then plans your transfers, captain and chips, and shows you why. Or build your own model and plan with that.
           </p>
           <div className="rise mt-7 flex flex-wrap justify-center gap-3 [animation-delay:240ms]">
             <Link href={START} className="press bg-grad glow inline-flex items-center gap-2 rounded-md px-6 py-3 font-semibold">
@@ -231,7 +253,34 @@ function HeroCards({ xi }: { xi: HeroPlayer[] }) {
   );
 }
 
-const MARQUEE = ["Captain pick", "Transfer plan", "Chip timing", "Live rank", "Mini-leagues", "Fixture ticker", "Differentials", "Compare players", "Best XI", "Ask AI", "Injury alerts", "Screenshot import"];
+const MARQUEE = ["Your own model", "Captain pick", "Transfer plan", "Chip timing", "Season replay", "Live rank", "Rivals deep-dive", "Fixture ticker", "Differentials", "Predicted line-ups", "Best XI", "Ask AI", "Injury alerts", "Gameweek preview"];
+
+/** What the app is, in four tiles that jump to the matching section. */
+function Glance() {
+  const items = [
+    { icon: LineChart, t: "See every player's points", d: "Projected points for every player and gameweek, broken into parts.", href: "#engine" },
+    { icon: Wand2, t: "Get your plan", d: "Transfers, hits, captain and chips for the next weeks, with reasons.", href: "#how" },
+    { icon: FlaskConical, t: "Build your own model", d: "Set what counts, plan with it, test it on last season.", href: "#model", hot: true },
+    { icon: Radio, t: "Follow your season", d: "Live rank, mini-leagues, rivals, alerts and Ask AI.", href: "#features" },
+  ];
+  return (
+    <section aria-label="Point Taken at a glance" className="mx-auto max-w-6xl px-4 pt-10 sm:px-6 sm:pt-16">
+      <div className="grid gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
+        {items.map((x, k) => (
+          <Reveal key={x.t} delay={k * 70}>
+            <a href={x.href} className={`lp-glass group flex h-full items-start gap-3 p-4 transition-colors hover:border-brand/60 ${x.hot ? "border-[#c084fc]/50" : ""}`}>
+              <x.icon className={`mt-0.5 size-5 shrink-0 ${x.hot ? "text-[#c084fc]" : "text-brand"}`} />
+              <span>
+                <span className="flex items-center gap-1.5 font-semibold">{x.t} <ArrowRight className="size-3.5 opacity-0 transition-opacity group-hover:opacity-100" /></span>
+                <span className="mt-0.5 block text-sm text-muted-foreground">{x.d}</span>
+              </span>
+            </a>
+          </Reveal>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 function Marquee() {
   return (
@@ -494,49 +543,200 @@ function Engine() {
   );
 }
 
-// ---- Features ----
+// ---- Build your own model (the Lab) ----
 
-const FEATURES = [
-  { icon: CalendarRange, t: "Multi-week transfer plan", d: "When to move, roll or take a −4 over the weeks ahead (you pick how far), with your squad for every week.", big: true, pro: true },
-  { icon: FlaskConical, t: "Model Lab", d: "Build your own model from ours: decide how much minutes, fixtures, form, odds and ownership count, set how you plan, see your plan next to ours and replay it on last season.", pro: true },
-  { icon: Crown, t: "Captain pick", d: "Captain and vice from the best projected XI, with how safe each pick is." },
-  { icon: Layers, t: "Chip timing", d: "The best week for Wildcard, Free Hit, Bench Boost and Triple Captain, and the exact moves.", pro: true },
-  { icon: Radio, t: "Live points & mini-leagues", d: "Live points and your rank in every league during a gameweek." },
-  { icon: Brain, t: "Ask AI", d: "Ask about captains, hits and chips. It only quotes real numbers from the app." },
-  { icon: Gauge, t: "Fixture ticker", d: "How easy every club's next 1, 3, 5 or 8 games are, for attack or defence." },
-  { icon: Shuffle, t: "Compare players", d: "Any 2–3 players side by side: ratings, projected points for 1, 3, 5 or 8 GWs, minutes, fixtures and the app's pick." },
-  { icon: Search, t: "Differentials", d: "Low-owned players the model rates highly, with the reasons." },
-  { icon: Award, t: "Rate my team", d: "A score out of 100 for any FPL team, its 3 weakest spots and an image to share. No sign-in." },
-  { icon: Users, t: "Predicted line-ups", d: "Every club's likely XI for the next gameweek, and who's in or out since last week." },
-  { icon: Target, t: "Set-piece takers", d: "Penalties, corners and free kicks at every club, first to third choice." },
-  { icon: ShieldCheck, t: "Injury & deadline alerts", d: "A nudge when one of your players is flagged, and before every deadline." },
+/** The Lab's selling point: tap a starting model and this gameweek's real top players re-rank (lib/landing-models.ts). */
+function ModelSection({ data }: { data: Showcase }) {
+  const demo = data.models;
+  const [i, setI] = React.useState(0);
+  const [auto, setAuto] = React.useState(true);
+  const [seen, setSeen] = React.useState(false);
+  const ref = React.useRef<HTMLElement>(null);
+  React.useEffect(() => {
+    const io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting), { threshold: 0.35 });
+    if (ref.current) io.observe(ref.current);
+    return () => io.disconnect();
+  }, []);
+  React.useEffect(() => {
+    if (!auto || !seen || !demo) return;
+    const t = setInterval(() => setI((x) => (x + 1) % demo.models.length), 3200);
+    return () => clearInterval(t);
+  }, [auto, seen, demo]);
+  const ROW = 52;
+  const model = demo?.models[i];
+  // every player who appears in any model's top list, so moves animate instead of popping
+  const all = demo ? [...new Map(demo.models.flatMap((m) => m.top).map((p) => [p.id, p])).values()] : [];
+  const steps = [
+    { n: 1, icon: SlidersHorizontal, t: "Build your model", d: "29 dials over every part of a projection, or start from 15 ready-made models: Form chaser, Fixture merchant, Bookies' favourite and more." },
+    { n: 2, icon: ListChecks, t: "Set how you plan", d: "Weeks ahead, the price of a hit, most transfers a week, money in the bank, captain style and when each chip may be played." },
+    { n: 3, icon: GitCompare, t: "Compare plans", d: "Your transfers, captain and chips next to Point Taken's for the same squad, each scored on both models." },
+    { n: 4, icon: History, t: "Test on last season", d: "Replay your decisions over the whole of 2025/26, scored on real points, against our usual settings." },
+  ];
+  return (
+    <section ref={ref} id="model" className="relative mx-auto max-w-6xl scroll-mt-20 px-4 py-12 sm:px-6 sm:py-24">
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-10 -z-10 mx-auto h-72 max-w-3xl rounded-full bg-[#c084fc]/10 blur-3xl" />
+      <Reveal className="mx-auto max-w-3xl text-center">
+        <p className="inline-flex items-center gap-2 text-sm font-semibold uppercase tracking-widest text-[#c084fc]"><FlaskConical className="size-4" /> The Lab · Pro</p>
+        <h2 className="font-display mt-3 text-[clamp(2.2rem,5.5vw,4rem)]">Think you know better? <span className="text-grad">Build your own model.</span></h2>
+        <p className="mx-auto mt-4 max-w-2xl text-muted-foreground">
+          Every projection is made of parts you can see. In the Lab you decide how much each one counts, then plan your
+          whole team with it: transfers, captain and chips. No other FPL tool lets you do this.
+        </p>
+      </Reveal>
+
+      {demo && model ? (
+        <Reveal className="mt-10 grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+          <div className="lp-glass p-5 sm:p-6">
+            <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Pick a model</p>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {demo.models.map((m, k) => (
+                <button key={m.id} type="button" onClick={() => { setI(k); setAuto(false); }} aria-pressed={k === i}
+                  className={`press rounded-xl border px-3 py-2.5 text-left transition-colors ${k === i ? "border-[#c084fc] bg-[#c084fc]/15" : "border-border bg-card/40 hover:border-[#c084fc]/60"}`}>
+                  <span className="block text-sm font-semibold">{m.name}</span>
+                </button>
+              ))}
+            </div>
+            <p className="mt-4 min-h-[3rem] text-sm text-muted-foreground">{model.blurb}</p>
+            <div className="mt-3 flex items-center gap-2 rounded-xl border border-[#c084fc]/40 bg-[#c084fc]/10 px-3 py-2 text-sm">
+              <FlaskConical className="size-4 shrink-0 text-[#c084fc]" />
+              <span>Then every screen says <b>Planning with: {model.name}</b></span>
+            </div>
+            <p className="mt-3 text-[11px] text-muted-foreground">Real GW{demo.gw} projections, re-ranked live with the Lab&apos;s own formula.</p>
+          </div>
+
+          <div className="lp-glass p-3 sm:p-6">
+            <div className="flex items-baseline justify-between">
+              <p className="font-display text-xl">GW{demo.gw} top {model.top.length}</p>
+              <p className="text-xs text-muted-foreground">vs Point Taken&apos;s ranking</p>
+            </div>
+            <div className="relative mt-3" style={{ height: model.top.length * ROW }}>
+              {all.map((p) => {
+                const r = model.top.findIndex((x) => x.id === p.id);
+                const on = r >= 0;
+                const me = on ? model.top[r] : p;
+                const move = on ? me.ptRank - (r + 1) : 0;
+                return (
+                  <div key={p.id} className="absolute inset-x-0 flex items-center gap-2 rounded-lg border border-border/60 bg-card/70 px-2 transition-all sm:gap-3 sm:px-3 duration-700 ease-out"
+                    style={{ height: ROW - 8, transform: `translateY(${(on ? r : model.top.length) * ROW}px)`, opacity: on ? 1 : 0 }} aria-hidden={!on}>
+                    <span className="w-5 text-right font-display text-lg tabular-nums text-muted-foreground">{on ? r + 1 : ""}</span>
+                    <span className="min-w-0 flex-1 truncate">
+                      <b>{p.name}</b> <span className="text-xs text-muted-foreground">{p.pos}<span className="max-sm:hidden"> · {p.club}</span></span>
+                      {on && r === 0 ? <Crown className="ml-1.5 inline size-4 text-amber-300" aria-label="captain" /> : null}
+                    </span>
+                    {model.id !== "pt" && on ? (
+                      <span className={`inline-flex w-9 items-center justify-end gap-0.5 text-xs sm:w-12 tabular-nums ${move > 0 ? "text-emerald-300" : move < 0 ? "text-rose-300" : "text-muted-foreground"}`}>
+                        {move > 0 ? <ArrowUp className="size-3" /> : move < 0 ? <ArrowDown className="size-3" /> : null}{move === 0 ? "–" : Math.abs(move)}
+                      </span>
+                    ) : <span className="w-9 sm:w-12" />}
+                    <span className="w-10 text-right font-semibold tabular-nums">{me.xp.toFixed(1)}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </Reveal>
+      ) : null}
+
+      <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {steps.map((st, k) => (
+          <Reveal key={st.t} delay={k * 80}>
+            <div className="lp-glass h-full p-5">
+              <div className="flex items-center gap-2">
+                <span className="grid size-7 place-items-center rounded-full border border-[#c084fc]/60 text-xs font-bold text-[#c084fc]">{st.n}</span>
+                <st.icon className="size-5 text-[#c084fc]" />
+              </div>
+              <h3 className="mt-3 font-semibold">{st.t}</h3>
+              <p className="mt-1 text-sm text-muted-foreground">{st.d}</p>
+            </div>
+          </Reveal>
+        ))}
+      </div>
+      <Reveal className="mt-8 flex flex-wrap items-center justify-center gap-3">
+        <Link href={START} className="press bg-grad glow inline-flex items-center gap-2 rounded-md px-6 py-3 font-semibold">
+          Try it free for {TRIAL_DAYS} days <ArrowRight className="size-4" />
+        </Link>
+        <span className="text-sm text-muted-foreground">No card. Point Taken&apos;s model stays the default.</span>
+      </Reveal>
+    </section>
+  );
+}
+
+// ---- Features: everything in the app, grouped ----
+
+type Feat = { icon: typeof Brain; t: string; d: string; pro?: boolean; href?: string };
+const FEATURE_GROUPS: { k: string; h: string; items: Feat[] }[] = [
+  { k: "Plan", h: "Plan your team", items: [
+    { icon: CalendarRange, t: "Multi-week transfer plan", d: "When to move, roll or take a −4 over the next 1–8+ weeks, with your squad for every week and the why and risk of each move.", pro: true },
+    { icon: Sparkles, t: "Best for this week", d: "Your best free-transfer move and captain for the next deadline." },
+    { icon: Layers, t: "Chip timing", d: "The best week for Wildcard, Free Hit, Bench Boost and Triple Captain in each half, planned with your transfers.", pro: true },
+    { icon: Wand2, t: "Planner", d: "Try your own moves week by week: bank, free transfers, hits and chips add up for you.", pro: true },
+    { icon: Ban, t: "Lock, ban & play style", d: "Keep or avoid players, and plan Safe, Balanced or Bold.", pro: true },
+    { icon: Bell, t: "Plan-change alerts", d: "A push when team news changes your plan before the deadline.", pro: true },
+  ] },
+  { k: "Your model", h: "Your own model", items: [
+    { icon: SlidersHorizontal, t: "29 dials, 15 starting models", d: "Minutes, attack, defence, fixtures, form, odds, set pieces, ownership and value: you decide what counts.", pro: true },
+    { icon: ListChecks, t: "Planning decisions", d: "Weeks ahead, hit price, transfers a week, bank, captain style and chip rules, or one of 13 planning styles.", pro: true },
+    { icon: GitCompare, t: "Side by side", d: "Your plan next to Point Taken's for the same squad, scored on both models.", pro: true },
+    { icon: History, t: "Season replay", d: "Your decisions played through last season on real points, week by week.", pro: true },
+    { icon: BarChart3, t: "Track record", d: "How your model's picks scored against actual points, gameweek by gameweek.", pro: true },
+  ] },
+  { k: "Research", h: "Research every player", items: [
+    { icon: LineChart, t: "Projected points", d: "Every player, every gameweek, broken into the parts it's made of." },
+    { icon: Activity, t: "Ranges & haul chance", d: "A likely range for each player and the chance of 10+ points." },
+    { icon: Shirt, t: "Best XI & captain call", d: "The best team for the week and the top captain picks." },
+    { icon: Newspaper, t: "Gameweek preview", d: "Captains, transfers, differentials and injuries, written from our numbers before each deadline." },
+    { icon: Gauge, t: "Fixture ticker", d: "How easy every club's next 1, 3, 5 or 8 games are, for attack or defence." },
+    { icon: Search, t: "Differentials & form", d: "Low-owned players we rate highly, and who's in form." },
+    { icon: Shuffle, t: "Compare players", d: "Any 2–3 players side by side over 1, 3, 5 or 8 gameweeks." },
+    { icon: Users, t: "Predicted line-ups", d: "Every club's likely XI, and who's in or out since last week." },
+    { icon: Target, t: "Set-piece takers", d: "Penalties, corners and free kicks at every club." },
+    { icon: History, t: "Accuracy record", d: "How our predictions scored, week by week, in the open." },
+  ] },
+  { k: "Your season", h: "Your season", items: [
+    { icon: Radio, t: "Live points & mini-leagues", d: "Live points and your rank in every league during a gameweek." },
+    { icon: Swords, t: "Rivals deep-dive", d: "Your chance to win your league, their threats and your edges.", pro: true },
+    { icon: Award, t: "Rate my team", d: "A score out of 100 for any FPL team, its 3 weakest spots and an image to share." },
+    { icon: Brain, t: "Ask AI", d: "Ask about captains, hits or chips. It only quotes real numbers from the app." },
+    { icon: ShieldCheck, t: "Injury & deadline alerts", d: "A nudge when one of your players is flagged, and before every deadline." },
+    { icon: Smartphone, t: "On your phone", d: "Add it to your home screen and it opens full screen, like an app." },
+    { icon: Gift, t: "Invite friends", d: "Free AI credits for you and a friend when they connect a team." },
+  ] },
 ];
 
 function Features() {
+  const [g, setG] = React.useState(0);
+  const group = FEATURE_GROUPS[g];
   return (
     <section id="features" className="relative mx-auto max-w-6xl scroll-mt-20 px-4 py-12 sm:px-6 sm:py-24">
       <Reveal className="mx-auto max-w-2xl text-center">
         <p className="text-sm font-semibold uppercase tracking-widest text-brand">Every FPL tool in one place</p>
         <h2 className="font-display mt-3 text-[clamp(2rem,5vw,3.6rem)]">Built for the <span className="text-grad">decisions</span> that cost points</h2>
       </Reveal>
-      <div className="mt-8 grid gap-2 sm:mt-14 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
-        {FEATURES.map((f, i) => (
-          <Reveal key={f.t} delay={(i % 3) * 80} className={f.big ? "sm:col-span-2" : ""}>
-            <Spot className="lp-glass flex h-full gap-3 p-3 sm:block sm:p-6">
-              <f.icon className="mt-0.5 size-5 shrink-0 text-brand sm:size-6" />
-              <div>
-                <h3 className="flex items-center gap-2 font-semibold sm:mt-4 sm:text-lg">{f.t}{"pro" in f && f.pro ? <span className="rounded-full border border-brand/50 px-1.5 py-px text-[10px] font-bold uppercase tracking-wider text-brand">Pro</span> : null}</h3>
-                <p className="mt-0.5 text-sm text-muted-foreground sm:mt-2">{f.d}</p>
-              </div>
-            </Spot>
-          </Reveal>
+      <div role="tablist" aria-label="Feature groups" className="mx-auto mt-8 flex max-w-full gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:justify-center">
+        {FEATURE_GROUPS.map((x, k) => (
+          <button key={x.k} role="tab" aria-selected={k === g} type="button" onClick={() => setG(k)}
+            className={`press shrink-0 rounded-full border px-4 py-2 text-sm font-semibold ${k === g ? "bg-grad glow border-transparent" : "border-border bg-card/40 text-muted-foreground hover:text-foreground"}`}>
+            {x.k} <span className="ml-1 text-xs opacity-70">{x.items.length}</span>
+          </button>
+        ))}
+      </div>
+      <div key={group.k} className="rise mt-6 grid gap-2 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+        {group.items.map((f) => (
+          <Spot key={f.t} className="lp-glass flex h-full gap-3 p-3 sm:block sm:p-6">
+            <f.icon className="mt-0.5 size-5 shrink-0 text-brand sm:size-6" />
+            <div>
+              <h3 className="flex flex-wrap items-center gap-2 font-semibold sm:mt-4 sm:text-lg">
+                {f.t}
+                <span className={`rounded-full border px-1.5 py-px text-[10px] font-bold uppercase tracking-wider ${f.pro ? "border-brand/50 text-brand" : "border-emerald-400/40 text-emerald-300"}`}>{f.pro ? "Pro" : "Free"}</span>
+              </h3>
+              <p className="mt-0.5 text-sm text-muted-foreground sm:mt-2">{f.d}</p>
+            </div>
+          </Spot>
         ))}
       </div>
     </section>
   );
 }
-
-// ---- Proof: true numbers only ----
 
 function Proof() {
   const stats = [
@@ -1206,8 +1406,10 @@ export function Landing({ showcase }: { showcase: Showcase | null }) {
       <Header deadline={showcase?.deadline ?? null} />
       <Hero deadline={showcase?.deadline ?? null} xi={showcase?.heroXi ?? null} />
       <Marquee />
+      <Glance />
       <RateStrip />
       <How />
+      {showcase?.models ? <ModelSection data={showcase} /> : null}
       <Engine />
       {showcase ? <Cards data={showcase} /> : null}
       {showcase ? <CompareSection data={showcase} /> : null}

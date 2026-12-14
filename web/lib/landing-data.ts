@@ -1,6 +1,7 @@
 import { loadCompare, type ComparePlayer, type Fixture } from "@/lib/compare";
 import { createSupabaseServerClient } from "@/lib/supabase";
 import type { HeroPlayer } from "@/components/landing/hero-canvas";
+import { loadModelDemo, type ModelDemo } from "@/lib/landing-models";
 
 // Live data for the landing page's showcase: this week's top player cards, the clubs with the easiest next
 // fixtures and the best low-owned picks. Same numbers as /compare, /fixtures and /differentials. If the load
@@ -13,13 +14,15 @@ export type Showcase = {
   pool: ComparePlayer[]; // the compare section's choices: the top 10 per position by next-5 xPts
   deadline: { gw: number; at: string } | null; // next FPL deadline, for the hero countdown
   heroXi: HeroPlayer[] | null; // the hero pitch: best 3-4-3 by next-GW xPts (GK, 3 DEF, 4 MID, 3 FWD), captain = highest
+  models: ModelDemo | null; // "Build your own model": this GW re-ranked by a few Lab starting models
 };
 
 export async function loadShowcase(): Promise<Showcase | null> {
   try {
-    const [{ players, gws }, dl] = await Promise.all([
+    const [{ players, gws }, dl, models] = await Promise.all([
       loadCompare(), // sorted by next-5 projected points
       createSupabaseServerClient().from("gw_deadlines").select("gw, deadline").gt("deadline", new Date().toISOString()).order("deadline").limit(1).maybeSingle(),
+      loadModelDemo(),
     ]);
     if (players.length < 3) return null;
 
@@ -53,7 +56,7 @@ export async function loadShowcase(): Promise<Showcase | null> {
     const heroXi = xiPlayers.length === 11
       ? xiPlayers.map((p) => ({ name: p.name, photo: p.photo, xp: p.xp1, cap: p.id === capId, card: p }))
       : null;
-    return { cards: players.slice(0, 3), pair: [top, rival], ticker, diffs, gws, pool, deadline, heroXi };
+    return { cards: players.slice(0, 3), pair: [top, rival], ticker, diffs, gws, pool, deadline, heroXi, models };
   } catch {
     return null;
   }

@@ -40,6 +40,7 @@ export const JSON_LD = {
       featureList: [
         "Projected points (xPts) for every FPL player and gameweek",
         "Multi-week FPL transfer planner",
+        "Build your own FPL prediction model and test it on last season",
         "Captain and vice-captain picks",
         "Chip timing: Wildcard, Free Hit, Bench Boost, Triple Captain",
         "Live points and mini-league ranks",
