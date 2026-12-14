@@ -480,8 +480,9 @@ export function PlayersTable({ players, nextGw }: { players: PlayerRow[]; nextGw
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-border bg-card">
-        {/* Scrolls inside its own box (about one screen tall) so the header row can stay pinned. */}
-        <Table containerClassName="max-h-[calc(100dvh-11rem)] overflow-auto overscroll-contain">
+        {/* From md up it scrolls inside its own box (about one screen tall) so the header row stays pinned. On phones
+            that box trapped the swipe (the page wouldn't move), so there the page scrolls and the table only sideways. */}
+        <Table containerClassName="md:max-h-[calc(100dvh-11rem)] md:overflow-auto md:overscroll-contain">
           <TableHeader className="sticky top-0 z-10">
             {table.getHeaderGroups().map((hg) => (
               <TableRow key={hg.id} className="hover:bg-transparent">

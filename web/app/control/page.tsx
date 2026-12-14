@@ -179,7 +179,7 @@ export default async function ControlPage() {
 
       {/* costs */}
       <Section title="What it costs">
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
           <div>
             <h3 className="mb-2 text-sm font-semibold">Fixed each month (any number of users): ~${FIXED_USD}</h3>
             <ul className="space-y-1 text-sm text-muted-foreground">
@@ -241,7 +241,7 @@ export default async function ControlPage() {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="mt-6 rounded-2xl border border-border bg-card px-4 py-4">
+    <section className="mt-6 min-w-0 rounded-2xl border border-border bg-card px-4 py-4 [overflow-wrap:anywhere]">
       <h2 className="mb-3 font-display text-lg">{title}</h2>
       {children}
     </section>
@@ -250,7 +250,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 function Tile({ label, value, sub, warn }: { label: string; value: string; sub?: string; warn?: boolean }) {
   return (
-    <div className={`rounded-xl border px-3 py-2.5 ${warn ? "border-amber-500/50 bg-amber-500/10" : "border-border bg-background/40"}`}>
+    <div className={`min-w-0 rounded-xl border px-3 py-2.5 ${warn ? "border-amber-500/50 bg-amber-500/10" : "border-border bg-background/40"}`}>
       <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
       <div className="mt-0.5 text-lg font-semibold tabular-nums">{value}</div>
       {sub ? <div className="text-xs text-muted-foreground">{sub}</div> : null}

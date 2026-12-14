@@ -1,17 +1,29 @@
+import Link from "next/link";
+import { ArrowRight, ChevronDown, Info, LineChart, ScanLine, Wand2 } from "lucide-react";
 import { PageHeader } from "@/components/shell";
 import { pageMeta } from "@/lib/seo";
 import { WalkthroughButtons } from "@/components/walkthrough";
-// Static in-app guide: how to use the tool and what every number, colour, and chip means.
-// Kept in sync by hand with the real signals in players-table.tsx / fixtures / the model.
+import { SECTIONS, inkMix, tint } from "@/lib/sections";
+// Static in-app guide: short and scannable. Start in 3 steps, one card per tab (one line per page), a legend for
+// every number and colour, and fold-outs for the details. Kept in sync by hand with players-table.tsx, fixtures,
+// the model and lib/pricing.ts.
 
 export const metadata = pageMeta("/guide", "How to Use Point Taken: FPL Guide", "How to use Point Taken for Fantasy Premier League: the tabs, what every number, colour and chip means, the transfer plan, chips and credits.");
 
-function Card({ title, children }: { title: string; children: React.ReactNode }) {
+function H({ children }: { children: React.ReactNode }) {
+  return <h2 className="font-display text-xl sm:text-2xl">{children}</h2>;
+}
+
+/** A fold-out: the title is one line, the detail only when asked for. */
+function More({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl border border-border bg-card p-5">
-      <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{title}</h2>
-      <div className="mt-3 space-y-3 text-sm leading-relaxed">{children}</div>
-    </section>
+    <details className="group rounded-xl border border-border bg-card">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+        {title}
+        <ChevronDown className="ml-auto size-4 text-muted-foreground transition-transform group-open:rotate-180" />
+      </summary>
+      <ul className="space-y-1.5 px-4 pb-4 text-sm leading-relaxed text-muted-foreground">{children}</ul>
+    </details>
   );
 }
 
@@ -27,6 +39,33 @@ function Dot({ cls }: { cls: string }) {
   return <span className={`inline-block size-2.5 rounded-full ${cls}`} />;
 }
 const B = ({ children }: { children: React.ReactNode }) => <li>• {children}</li>;
+
+// One line per page, keyed by href (pages come from lib/sections.ts, so new pages show up with a fallback).
+const WHAT: Record<string, string> = {
+  "/team": "Your squad on a pitch, live points and league ranks",
+  "/optimizer": "Your transfer plan: who to buy and sell, when to take a hit (Pro: several weeks ahead, the Planner, lock / ban)",
+  "/chips": "The best week for each chip, and the moves it needs",
+  "/leagues": "Your mini-leagues: gaps, rivals' captains and chips, your chance to win",
+  "/rate": "A score out of 100 for any team, and its 3 weakest spots",
+  "/players": "Every player ranked by projected points; tap one for why",
+  "/form": "Who's in form, club by club",
+  "/differentials": "Low-owned players we rate highly",
+  "/fixtures": "How easy each club's next 1–8 games are",
+  "/compare": "2 or 3 players side by side",
+  "/lineups": "Every club's likely starting XI",
+  "/set-pieces": "Who takes penalties, corners and free kicks",
+  "/market": "Price rises and falls (FPL's own predictor) and the most bought and sold",
+  "/stats": "Each gameweek's average, top scores, captain, chips and Dream Team; season leaders",
+  "/best": "The best team this week and the top captain picks",
+  "/preview": "A short write-up before each deadline",
+  "/accuracy": "How our predictions scored, week by week",
+  "/lab": "Build your own model: 29 dials or 15 ready-made ones (Pro)",
+  "/lab/decisions": "How you plan: weeks ahead, hits, captain style, chip rules (Pro)",
+  "/lab/plans": "Your plan next to Point Taken's (Pro)",
+  "/lab/replay": "Your decisions played over last season (Pro)",
+  "/guide": "This page",
+  "/pricing": "Free vs Pro, and AI credits",
+};
 
 const CHIPS: { label: string; cls: string; meaning: string }[] = [
   { label: "injury", cls: "bg-rose-500/15 text-rose-600 ring-rose-500/30 dark:text-rose-400", meaning: "A knock, doubt, or fitness concern: real risk of missing out" },
@@ -65,164 +104,172 @@ const STATUS: { cls: string; label: string }[] = [
 ];
 
 export default function GuidePage() {
+  const steps = [
+    { icon: ScanLine, t: "Connect your team", d: "Settings → FPL team: paste your team ID. Squad, bank, transfers and chips sync every 2 hours.", href: "/settings" },
+    { icon: LineChart, t: "Check the projections", d: "Scout → Players: points for every player and week. Tap the i on anyone to see why.", href: "/players" },
+    { icon: Wand2, t: "Follow your plan", d: "My Team → Transfers: your moves, captain and chips, each with a reason and a risk.", href: "/optimizer" },
+  ];
+  const tabs = SECTIONS.filter((s) => s.key !== "help");
   return (
-    <main className="mx-auto w-full max-w-4xl px-4 py-5 sm:px-6 sm:py-8">
-      <PageHeader title="How to use this app">
+    <main className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-8">
+      <PageHeader title="How to use Point Taken">
         <ul>
-          <B>Point Taken is a personal FPL assistant for picks, transfers, captaincy and chips; independent, not affiliated with the Premier League</B>
-          <B>Every projected number breaks down into named parts; tap the i on any player to see why</B>
+          <B>Projected points for every FPL player, and a plan for your transfers, captain and chips</B>
+          <B>Independent, not affiliated with the Premier League</B>
         </ul>
       </PageHeader>
 
-      <div className="mt-6 grid gap-4">
-        <div id="tour" className="scroll-mt-24 rounded-xl border border-border bg-card p-4">
-          <p className="mb-3 text-sm text-muted-foreground">A 60-second walkthrough of the app, or just the latest features (signed in).</p>
-          <WalkthroughButtons />
-        </div>
-        <Card title="The tabs">
-          <ul className="space-y-1.5">
-            <B>Four tabs (bottom bar on a phone, left side on a computer); each has pill buttons for its pages</B>
-            <B><b>My Team</b> → <b>Live &amp; squad</b>: your squad on a pitch, live points and league ranks during a gameweek; upload a screenshot to plan with unsynced transfers</B>
-            <B><b>My Team</b> → <b>Transfers</b> → <b>Optimizer plan</b>: a multi-week transfer plan (when to move, roll or take a −4), chip timing, and your 15-man squad for every week of the plan with fixtures</B>
-            <B>Every transfer, hit, captain, vice, chip and roll in the Optimizer plan has an <b>i</b>: tap it for <b>Why</b> (points gained, when it pays back, next fixtures) and <b>Risk</b> (High / Med / Low with a %: flags, rotation, blank chance, slow payback)</B>
-            <B><b>My Team</b> → <b>Transfers</b> → <b>Planner</b>: plan your own transfers week by week: tap a player to sell, pick a replacement you can afford, set a chip, then <b>Next week</b> for another free transfer; shows free transfers left, hits, bank and projected points, and saves to your account</B>
-            <B><b>My Team</b> → <b>Transfers</b> → <b>Lock / ban</b>: search a player and <b>Lock</b> him (he&apos;s kept or bought in every week of the plan) or <b>Ban</b> him (never held; sold now if you own him), then <b>Save &amp; re-plan</b> (free). If they leave no legal squad the plan ignores them and says so</B>
-            <B><b>My Team</b> → <b>Rivals</b>: your private mini-leagues up to 50 managers: the gap to each rival, their captain, chips left and chip played, the players that decide the league (rivals have, you don&apos;t: threats; you start, few have: your edges), and everyone&apos;s chance to win from thousands of simulated finishes</B>
-            <B><b>My Team</b> → <b>Chips</b>: for each chip, the best week and the exact moves if you play it in any week</B>
-            <B><b>My Team</b> → <b>Rate</b>: a score out of 100 for any FPL team ID (no sign-in needed): its best XI&apos;s projected points over the next 5 GWs vs the best XI the same budget could buy, the 3 weakest spots with the best transfer for each, and a link and image to share</B>
-            <B><b>Scout</b> → <b>Players</b>: every player ranked by projected points; click a row for the breakdown</B>
-            <B><b>Scout</b> → <b>Form</b>: clubs and players in form over the last 6 games, hot picks, and a profile for each club</B>
-            <B><b>Scout</b> → <b>Differentials</b>: low-owned players the model rates highly, with the reasons</B>
-            <B><b>Scout</b> → <b>Fixtures</b>: how easy each club&apos;s next 1, 3, 5 or 8 fixtures are, from opponents&apos; current form and the model; Attack, Defence or Overall view; colours rank each fixture against the others shown</B>
-            <B><b>Scout</b> → <b>Compare</b>: 2 or 3 players side by side, Ultimate Team style: an overall rating, six attributes (form, attack, defence, minutes, fixtures, value); then, for a horizon you pick (next GW, 3, 5 or 8 GWs), the app&apos;s pick with reasons, the likely points range, where the points come from, DefCon and defence, attack and minutes, best in each row marked ▲</B>
-            <B><b>Scout</b> → <b>Line-ups</b>: every club&apos;s predicted starting XI for the next gameweek (the same one the model uses), with the source, who&apos;s new and who&apos;s dropped since last week; your players highlighted</B>
-            <B><b>Scout</b> → <b>Set pieces</b>: first, second and third choice for penalties, corners and direct free kicks at every club, from the official FPL data</B>
-            <B><b>Predict</b> → <b>Best XI</b> and <b>Accuracy</b>: the best squad for this gameweek, then how the predictions scored against actual points</B>
-            <B><b>Predict</b> → <b>Preview</b>: a short preview of each gameweek (captains, transfers in, differentials, fixtures, injuries), written by Claude about two days before the deadline from the app&apos;s projections and checked so every number in it matches them. Each section is a one-line verdict and a few bullets next to a chart from the same numbers: captain bars, the best picks per position, ownership meters for differentials, the fixture grid and chance-of-playing badges</B>
-            <B><b>Model Lab</b> (Pro): build your own model from the parts of ours (29 dials, 15 ready-made models), compare it player by player, score it on actual points, then press <b>Plan with this model</b> to plan your transfers, captain and chips with it. The <b>Lab</b> tab has four steps: <b>My model</b>, <b>Decisions</b> (weeks ahead, hits, captain style, bank, chip rules; 13 planning styles), <b>Side by side</b> (your plan next to ours) and <b>Replay</b> (your decisions on last season, real points). Transfers, Chips and This week show which model made the plan</B>
-            <B><b>We said / it happened</b> (Accuracy → a gameweek): a shareable card per finished gameweek: the Best XI and captain projected vs scored, our top picks&apos; hits and misses, and the best scorer we didn&apos;t rate</B>
-            <B><b>Player pages</b>: every player has a public page (search a player, or <b>Full player page</b> in the i panel) with projected points for the next 5 gameweeks and how each is built, each week&apos;s likely range, a picker for his chance of any score (6+, 10+, 15+…), fixtures, the model&apos;s view and the latest news. Best XI also shows a <b>Captain call</b>: the top 3 picks with their range and 10+ chance</B>
-            <B><b>Help</b> → <b>Guide</b>: this page</B>
-            <B><b>Search</b> (top of the sidebar, the magnifier on a phone, or Ctrl+K): type a feature, player or club and jump straight there</B>
-            <B><b>Ask AI</b> (the round chat button, bottom right, when signed in): ask about captains, transfers, hits and chips; it only cites real numbers from the app</B>
-            <B>Settings (the gear on your account card, bottom of the sidebar on a computer; your avatar menu, top right, on a phone): FPL team, sync, Plan &amp; credits, play style (Safe, Balanced or Bold, with a short quiz), notifications (deadline reminders, plan-change alerts in the last 48 hours, and injury alerts), Dark / Light / Match device and invite friends, with a section menu to jump between them</B>
-            <B><b>Planning with</b>: the chip above your account (top bar on a phone) shows the model every plan is made with, Point Taken&apos;s unless you picked your own in the Lab; tap it to change</B>
-            <B><b>Free and Pro</b> (Help → Pricing): every research page and your best free-transfer move and captain each week are free. Pro adds the full multi-week transfer plan, chip timing, the Planner, lock / ban, the rivals deep-dive and plan-change alerts: $3.99 a month or $19.99 for the season (to 31 July). Every Pro feature is free for 7 days when you first connect your team (at least until the next deadline), no card needed</B>
-            <B><b>Credits</b>: Ask AI uses 1 credit, a screenshot import 2, Optimize my squad 1 (automatic re-plans are free). Free accounts get 20 credits a month; Pro gets 200; top-ups ($3.99 for 300) never expire; the Own-key pass ($9.99 a season) runs AI on your own Claude API key with no credits. Credits left show in Settings and in the Ask AI panel</B>
-            <B><b>Invite friends</b> (Settings → Invite friends): share your link; when a friend signs up with it and connects their FPL team, you both get 20 credits that never expire (up to 10 friends)</B>
-            <B><b>Delete account</b> (Settings, at the bottom): removes your account and everything stored for it. A Pro plan bought on the website is cancelled; one bought in the iPhone or Android app is cancelled in that store</B>
-            <B><b>Welcome tour</b>: new accounts get a short walkthrough of the app; each release brings a <b>What&apos;s new</b> card with a walkthrough of the new features. Replay either from the top of this page</B>
-            <B>Signed out, pointtakenfpl.com opens on a short tour of what the app does; once you&apos;re signed in it goes straight to the app. pointtakenfpl.com/welcome shows the tour any time, with this week&apos;s top player cards, a compare where you pick any two top players, a deadline countdown and a feature tour</B>
-          </ul>
-        </Card>
-
-        <Card title="Install the app">
-          <ul className="space-y-1.5">
-            <B>Opens full screen from your home screen, starts on My Team, no browser bars</B>
-            <B><b>iPhone, Chrome</b>: tap the Share button at the right of the address bar → <b>Add to Home Screen</b> → <b>Add</b></B>
-            <B><b>iPhone, Safari</b>: tap the Share button (square with an arrow) in the toolbar → <b>Add to Home Screen</b> → <b>Add</b></B>
-            <B><b>Android, Chrome</b>: tap <b>Install</b> when offered, or the ⋮ menu → <b>Add to Home screen</b> → <b>Install</b></B>
-            <B><b>Computer, Chrome or Edge</b>: the install icon at the right of the address bar, or the menu → <b>Install Point Taken</b>; Safari on a Mac: <b>File → Add to Dock</b></B>
-            <B>On iPhone the installed app keeps its own sign-in, so log in once inside it</B>
-          </ul>
-        </Card>
-
-        <Card title="The i button">
-          <ul className="space-y-1.5">
-            <B>On every recommended player: pitch cards, transfers, chip squads, differentials, the Players table</B>
-            <B>&ldquo;Why this pick&rdquo;: the reason for that spot (captain, transfer in, chip squad…)</B>
-            <B>Then the model&apos;s factors: minutes and availability, news, form, fixture, points breakdown, price and ownership</B>
-            <B>A purple <b>D</b> badge marks a differential (under 10% owned)</B>
-          </ul>
-        </Card>
-
-        <Card title="Reading the Players table">
-          <ul className="space-y-1.5">
-            <B><b>xPts</b>: projected points next gameweek; greener is higher</B>
-            <B><b>Next 5</b>: projected points over the next five gameweeks</B>
-            <B><b>Opp</b>: next opponent, &ldquo;v MUN (H)&rdquo; at home or &ldquo;v MUN (A)&rdquo; away, coloured by difficulty</B>
-            <B><b>Price</b>, <b>Own %</b> (managers who own him), <b>Last szn</b> (last season&apos;s points)</B>
-            <li className="flex flex-wrap items-center gap-1">
-              • <b>Pos</b>:
-              <Chip cls="bg-amber-400/15 text-amber-600 ring-amber-400/30 dark:text-amber-400">GK</Chip>
-              <Chip cls="bg-emerald-400/15 text-emerald-600 ring-emerald-400/30 dark:text-emerald-400">DEF</Chip>
-              <Chip cls="bg-sky-400/15 text-sky-600 ring-sky-400/30 dark:text-sky-400">MID</Chip>
-              <Chip cls="bg-rose-400/15 text-rose-600 ring-rose-400/30 dark:text-rose-400">FWD</Chip>
-            </li>
-            <li className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span>
-                • <b>Status dot</b>:
-              </span>
-              {STATUS.map((st) => (
-                <span key={st.label} className="inline-flex items-center gap-1.5">
-                  <Dot cls={st.cls} /> {st.label}
-                </span>
-              ))}
-            </li>
-          </ul>
-        </Card>
-
-        <Card title="The xPts breakdown">
-          <ul className="space-y-1.5">
-            <B>Each projection is the sum of the parts below</B>
-            <B>Each part is scaled by the chance he starts and his expected minutes</B>
-            {COMPONENTS.map((c) => (
-              <li key={c.label} className="flex items-start gap-2">
-                <span className={`mt-1 size-2.5 shrink-0 rounded-full ${c.cls}`} />
-                <span>
-                  <b>{c.label}</b>: {c.note}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-
-        <Card title="Fixture difficulty (FDR)">
-          <ul className="space-y-1.5">
-            <B>A 1–5 difficulty from team expected goals (last season and this season), not FPL&apos;s rating</B>
-            <B>Lower is easier; the projections themselves use each fixture&apos;s expected goals directly</B>
-          </ul>
-          <div className="flex flex-wrap gap-2">
-            {FDR.map((f) => (
-              <span key={f.label} className={`inline-flex min-w-16 items-center justify-center rounded-md px-2 py-1 text-xs font-medium ${f.cls}`}>
-                {f.label}
-              </span>
+      <div className="mt-6 space-y-10">
+        {/* 1. Start */}
+        <section id="tour" className="scroll-mt-24 space-y-3">
+          <H>Start in 3 steps</H>
+          <div className="grid gap-3 md:grid-cols-3">
+            {steps.map((st, k) => (
+              <Link key={st.t} href={st.href} className="group rounded-xl border border-border bg-card p-4 transition-colors hover:border-brand/60">
+                <div className="flex items-center gap-2">
+                  <span className="grid size-7 place-items-center rounded-full bg-brand/15 text-xs font-bold text-brand">{k + 1}</span>
+                  <st.icon className="size-4 text-brand" />
+                  <ArrowRight className="ml-auto size-4 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+                </div>
+                <p className="mt-2 font-semibold">{st.t}</p>
+                <p className="mt-0.5 text-sm text-muted-foreground">{st.d}</p>
+              </Link>
             ))}
           </div>
-        </Card>
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3">
+            <span className="text-sm text-muted-foreground">Prefer a tour? 60 seconds, or just what&apos;s new:</span>
+            <WalkthroughButtons />
+          </div>
+        </section>
 
-        <Card title="News signals">
-          <ul className="space-y-1.5">
-            <B>Headlines for flagged and popular players are read by Claude twice a day</B>
-            <B>Injury, suspension, rotation, transfer and off-pitch news lowers a player&apos;s chance of starting</B>
-            <B>Fresh news counts fully; it fades out over two weeks as FPL&apos;s own flag catches up</B>
-            <B>If FPL&apos;s flag is already lower, the news isn&apos;t counted twice</B>
-            <B>How much news counts is re-learned every gameweek from who actually started</B>
-            {CHIPS.map((c) => (
-              <li key={c.label} className="flex items-center gap-2">
-                <Chip cls={c.cls}>{c.label}</Chip>
-                <span className="text-muted-foreground">{c.meaning}</span>
-              </li>
+        {/* 2. Where things are */}
+        <section className="space-y-3">
+          <H>Where everything is</H>
+          <p className="text-sm text-muted-foreground">
+            Four tabs: the bottom bar on a phone, the left side on a computer. Each tab has buttons for its pages. Search
+            anything with the magnifier or Ctrl+K; ask anything with the chat button.
+          </p>
+          <div className="grid gap-3 md:grid-cols-2">
+            {tabs.map((s) => (
+              <div key={s.key} className="rounded-xl border bg-card p-4" style={{ borderColor: tint(s.color, 0.35) }}>
+                <p className="flex items-center gap-2 font-display text-lg" style={{ color: inkMix(s.color) }}>
+                  <s.Icon className="size-5" /> {s.label}
+                </p>
+                <ul className="mt-2 divide-y divide-border/60">
+                  {s.pages.filter((p) => !p.owner).map((p) => (
+                    <li key={p.href}>
+                      <Link href={p.href} className="group flex items-baseline gap-3 py-2 text-sm">
+                        <span className="w-24 shrink-0 font-semibold group-hover:text-brand">{p.label}</span>
+                        <span className="text-muted-foreground">{WHAT[p.href] ?? ""}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
-          </ul>
-        </Card>
+          </div>
+        </section>
 
-        <Card title="How the model works">
-          <ul className="space-y-1.5">
-            <B><b>Minutes first</b>: his last 8 gameweeks, recent ones weighted most, plus injury flags and news</B>
-            <B><b>Form</b>: expected goals and assists this season, with last season at half weight, pulled toward the position average</B>
-            <B><b>Fixtures</b>: each team&apos;s expected goals for and against, from recent team form blended with bookmaker odds</B>
-            <B><b>Accuracy</b>: every change is tested on three past seasons before it ships</B>
-            <B><b>Limits</b>: bonus is a rough estimate; set pieces and fixture congestion are being added</B>
-          </ul>
-        </Card>
+        {/* 3. Reading the numbers */}
+        <section className="space-y-3">
+          <H>What the numbers and colours mean</H>
+          <div className="grid gap-3 md:grid-cols-2">
+            <div className="rounded-xl border border-border bg-card p-4">
+              <p className="font-semibold">xPts = projected points</p>
+              <p className="mt-0.5 text-sm text-muted-foreground">The sum of these parts, each scaled by his chance of starting and his minutes:</p>
+              <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
+                {COMPONENTS.map((c) => (
+                  <li key={c.label} className="flex items-center gap-2" title={c.note}>
+                    <span className={`size-2.5 shrink-0 rounded-full ${c.cls}`} /> {c.label}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="rounded-xl border border-border bg-card p-4">
+              <p className="font-semibold">Fixture difficulty</p>
+              <p className="mt-0.5 text-sm text-muted-foreground">Our own 1–5, from each team&apos;s expected goals, not FPL&apos;s rating.</p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {FDR.map((f) => (
+                  <span key={f.label} className={`rounded-md px-2 py-1 text-xs font-medium ${f.cls}`}>{f.label}</span>
+                ))}
+              </div>
+            </div>
+            <div className="rounded-xl border border-border bg-card p-4">
+              <p className="font-semibold">Player status</p>
+              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
+                {STATUS.map((st) => (
+                  <span key={st.label} className="inline-flex items-center gap-1.5"><Dot cls={st.cls} /> {st.label}</span>
+                ))}
+              </div>
+              <p className="mt-3 flex flex-wrap items-center gap-1.5 text-sm">
+                <span>Positions:</span>
+                <Chip cls="bg-amber-400/15 text-amber-600 ring-amber-400/30 dark:text-amber-400">GK</Chip>
+                <Chip cls="bg-emerald-400/15 text-emerald-600 ring-emerald-400/30 dark:text-emerald-400">DEF</Chip>
+                <Chip cls="bg-sky-400/15 text-sky-600 ring-sky-400/30 dark:text-sky-400">MID</Chip>
+                <Chip cls="bg-rose-400/15 text-rose-600 ring-rose-400/30 dark:text-rose-400">FWD</Chip>
+              </p>
+              <p className="mt-2 text-sm text-muted-foreground">A purple <b className="text-foreground">D</b> marks a differential (under 10% owned).</p>
+            </div>
+            <div className="rounded-xl border border-border bg-card p-4">
+              <p className="font-semibold">News tags</p>
+              <div className="mt-2 grid grid-cols-1 gap-1.5 text-sm sm:grid-cols-2">
+                {CHIPS.map((c) => (
+                  <span key={c.label} className="flex items-center gap-2" title={c.meaning}>
+                    <Chip cls={c.cls}>{c.label}</Chip>
+                    <span className="truncate text-muted-foreground">{c.meaning.split(":")[0]}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+          <p className="flex items-center gap-2 rounded-xl border border-brand/30 bg-brand/5 px-4 py-3 text-sm">
+            <Info className="size-4 shrink-0 text-brand" />
+            Tap the <b>i</b> on any player or move for the reason behind it: minutes, news, form, fixture, points breakdown, price and risk.
+          </p>
+        </section>
 
-        <Card title="How fresh is the data?">
-          <ul className="space-y-1.5">
-            <B>Prices, injuries, projections, your team and the optimizer refresh every 2 hours</B>
-            <B>News is refreshed twice a day</B>
-          </ul>
-        </Card>
+        {/* 4. Details, folded */}
+        <section className="space-y-3">
+          <H>More detail</H>
+          <div className="grid gap-2">
+            <More title="Free, Pro and credits">
+              <B>Free: every research page, plus your best free transfer and captain each week</B>
+              <B>Pro ($3.99 a month or $19.99 for the season): the multi-week plan, chip timing, the Planner, lock / ban, the rivals deep-dive, plan-change alerts and the Lab</B>
+              <B>Every Pro feature is free for 7 days when you first connect your team, no card needed</B>
+              <B>AI credits: Ask AI 1, screenshot import 2, Optimize my squad 1. Free gets 20 a month, Pro 200; top-ups never expire</B>
+              <B>Invite friends (Settings): you both get 20 credits when they connect a team</B>
+            </More>
+            <More title="Your own model (the Lab)">
+              <B><b>My model</b>: set how much each part of a projection counts, or start from a ready-made model</B>
+              <B><b>Decisions</b>: how many weeks ahead to plan, the price of a hit, captain style, bank and chip rules</B>
+              <B><b>Side by side</b>: your plan next to ours for the same squad</B>
+              <B><b>Replay</b>: your decisions over last season, scored on real points</B>
+              <B>Press <b>Plan with this model</b> and every screen shows <b>Planning with</b> your model</B>
+            </More>
+            <More title="How the model works">
+              {COMPONENTS.map((c) => <B key={c.label}><b>{c.label}</b>: {c.note}</B>)}
+              <B><b>Minutes first</b>: his last 8 gameweeks, recent ones weighted most, plus injury flags and news</B>
+              <B><b>Fixtures</b>: each team&apos;s expected goals for and against, from recent form blended with bookmaker odds</B>
+              <B><b>News</b>: headlines read by Claude twice a day lower a player&apos;s chance of starting, fading over two weeks</B>
+              <B><b>Tested</b>: every change is replayed on three past seasons before it ships</B>
+            </More>
+            <More title="Install it on your phone">
+              <B><b>iPhone</b>: Share → <b>Add to Home Screen</b> → Add (log in once inside the installed app)</B>
+              <B><b>Android</b>: tap <b>Install</b> when offered, or ⋮ → <b>Add to Home screen</b></B>
+              <B><b>Computer</b>: the install icon in the address bar (Chrome or Edge); Safari on a Mac: File → Add to Dock</B>
+            </More>
+            <More title="Settings, alerts and your account">
+              <B>Settings: the gear on your account card (your avatar on a phone)</B>
+              <B>Alerts: deadline reminders, injury flags on your players, and plan changes in the last 48 hours</B>
+              <B>Play style: Safe, Balanced or Bold changes how much risk your plan takes</B>
+              <B>Dark, Light or Match device; Delete account at the bottom removes everything</B>
+            </More>
+            <More title="How fresh is the data?">
+              <B>Prices, injuries, projections, your team and your plan: every 2 hours</B>
+              <B>News: twice a day. Line-ups and your plan again about 100 minutes before each deadline</B>
+            </More>
+          </div>
+        </section>
       </div>
     </main>
   );

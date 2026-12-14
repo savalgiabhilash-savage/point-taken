@@ -31,6 +31,8 @@ export const SECTIONS: Section[] = [
       { href: "/compare", label: "Compare" },
       { href: "/lineups", label: "Line-ups" },
       { href: "/set-pieces", label: "Set pieces" },
+      { href: "/market", label: "Market" },
+      { href: "/stats", label: "Stats" },
     ],
   },
   {

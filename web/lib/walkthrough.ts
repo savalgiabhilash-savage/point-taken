@@ -20,6 +20,16 @@ export const ONBOARDING: Step[] = [
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-15b",
+    date: "15 Dec 2026",
+    title: "Prices, stats and a clearer accuracy page",
+    steps: [
+      { icon: "Target", title: "Market", body: "Who's about to rise or fall in price (FPL's own predictor: tonight, tomorrow or in 2 days), price changes since the deadline, and the most bought and sold.", href: "/market", cta: "Open Market" },
+      { icon: "Layers", title: "Stats", body: "Each gameweek's average and highest score, most captained, chips played and the Dream Team, plus season leaders for points, goals, DefCon, bonus and more.", href: "/stats", cta: "Open Stats" },
+      { icon: "Gauge", title: "Accuracy, in plain words", body: "Our top 20 picks against the average player, our Best XI against FPL's average manager, and how often we put two players in the right order.", href: "/accuracy", cta: "See accuracy" },
+    ],
+  },
+  {
     id: "2026-12-15",
     date: "15 Dec 2026",
     title: "The Lab: your model, your decisions",
