@@ -50,7 +50,7 @@ export const FEATURES: Feature[] = [
   { href: "/settings#play-style", label: "Play style", where: "Settings", desc: "Safe, Balanced or Bold; take the quiz or switch", words: "play style risk safe balanced bold quiz goal appetite" },
   { href: "/settings#appearance", label: "Appearance", where: "Settings", desc: "Dark, Light or Match device", words: "theme dark light mode appearance colour" },
   { href: "/settings#notifications", label: "Notifications", where: "Settings", desc: "Deadline reminders, plan-change and injury alerts", words: "notifications push alerts reminders deadline injury plan change" },
-  { href: "/settings#ai-usage", label: "AI usage", where: "Settings", desc: "Your Ask AI use and its estimated cost", words: "ai usage cost tokens spend" },
+  { href: "/settings#ai-usage", label: "AI usage", where: "Settings", desc: "Your Ask AI use and its estimated cost (owner only)", words: "ai usage cost tokens spend", owner: true },
   { href: "/control", label: "Control room", where: "Help › Control room", desc: "Users, costs, capacity and admin links", words: "control room admin costs capacity users dashboard links stack", owner: true },
   { href: "/docs", label: "Docs (blueprint)", where: "Help › Docs", desc: "How the whole app is built", words: "docs blueprint architecture model documentation", owner: true },
 ];

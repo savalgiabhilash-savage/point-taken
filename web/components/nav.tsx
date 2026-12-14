@@ -6,8 +6,9 @@ import { usePathname } from "next/navigation";
 import { SECTIONS, sectionFor, inkMix, tint, visiblePages } from "@/lib/sections";
 import { useOwner } from "@/lib/use-owner";
 import { AccountMenu } from "@/components/auth-button";
-import { ChevronDown, Settings } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { CommandButton } from "@/components/command-box";
+import { ActiveModelChip } from "@/components/active-model";
 
 /**
  * The logo: a captain's "C" on a slanted broadcast tag, with the ball as its full stop: "Captain. Full stop."
@@ -124,14 +125,9 @@ export function Sidebar() {
           </div>
         ))}
       </nav>
-      <div className="mt-auto space-y-1 pt-3">
-        <Link
-          href="/settings"
-          aria-current={path === "/settings" ? "page" : undefined}
-          className={`press flex min-h-11 items-center gap-3 rounded-lg px-3 font-display text-[17px] tracking-wide ${path === "/settings" ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground"}`}
-        >
-          <Settings aria-hidden className="size-5" /> Settings
-        </Link>
+      <div className="mt-auto space-y-2 pt-3">
+        {/* Which model every plan on screen comes from (Point Taken's unless a Lab model is active) */}
+        <ActiveModelChip />
         <AccountMenu placement="side" />
       </div>
     </aside>
@@ -145,7 +141,8 @@ export function MobileTop() {
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border/70 bg-background/80 px-4 backdrop-blur-xl md:hidden">
       <Logo />
-      <div className="flex items-center gap-2">
+      <div className="flex min-w-0 items-center gap-1.5">
+        <ActiveModelChip compact />
         <CommandButton compact />
         <AccountMenu placement="top" />
       </div>

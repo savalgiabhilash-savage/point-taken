@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Loader2, RotateCcw, Save, Wand2, Trash2, ChevronDown, ChevronRight } from "lucide-react";
 import { toast } from "@/components/toast";
+import { MODEL_EVENT } from "@/components/active-model";
 import {
   DIALS, GROUPS, PRESETS, DEFAULT_DIALS, MAX_MODELS, cleanDials, labContext, labXp, bestXi,
   type Dials, type DialKey, type Decisions, type LabRow, type LabParts, type Position,
@@ -83,6 +84,7 @@ export function ModelLab({ gw, rows, models: models0, past }: { gw: number | nul
       const res = await fetch("/api/lab", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action, id, name, dials, ...extra }) });
       const d = await res.json();
       if (!res.ok) { toast(d.error ?? "Couldn't save", "error", "lab"); return null; }
+      window.dispatchEvent(new Event(MODEL_EVENT)); // sidebar / top bar "Planning with" chip
       return d as { id?: string; replanning?: boolean };
     } finally {
       setBusy(null);

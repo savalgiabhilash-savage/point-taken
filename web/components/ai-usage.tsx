@@ -4,7 +4,7 @@ import * as React from "react";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { PRICES } from "@/lib/ai-usage";
 
-// Settings → AI usage: this account's Claude usage (Assistant answers, screenshot team reads) for a chosen
+// Settings → AI usage (owner only): this account's Claude usage (Assistant answers, screenshot team reads) for a chosen
 // period, with the estimated cost. Rows come from ai_usage (RLS: each user sees only their own).
 
 const PERIODS = [
@@ -129,7 +129,7 @@ export function AiUsage({ userId }: { userId: string }) {
       <ul className="mt-3 space-y-0.5 text-xs text-muted-foreground">
         <li>• Estimate = tokens × Anthropic list prices: Claude Haiku 4.5 ${PRICES["claude-haiku-4-5"].input} per 1M input, ${PRICES["claude-haiku-4-5"].output} per 1M output; Anthropic&apos;s bill is the final figure</li>
         <li>• Logged from when usage tracking was switched on; one Assistant answer can take several calls</li>
-        <li>• News and line-up checks run once for everyone, so they aren&apos;t counted per account</li>
+        <li>• News, line-up checks and gameweek previews run once for everyone, so they aren&apos;t counted per account (Control room has the app-wide total)</li>
       </ul>
     </section>
   );

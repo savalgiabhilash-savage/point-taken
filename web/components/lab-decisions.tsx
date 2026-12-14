@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Save, Wand2, History, RotateCcw } from "lucide-react";
 import { toast } from "@/components/toast";
+import { MODEL_EVENT } from "@/components/active-model";
 import {
   DECISIONS, DECISION_PRESETS, CAPTAIN_RULES, CHIPS, MAX_MODELS, cleanDecisions, describeDecisions,
   type Decisions, type DecisionKey, type Chip,
@@ -44,6 +45,7 @@ export function LabDecisions({ models: models0, nextGw }: { models: SavedModel[]
     try {
       const d = await post("/api/lab", { action, id, name, decisions: dec });
       if (!d) return;
+      window.dispatchEvent(new Event(MODEL_EVENT)); // sidebar / top bar "Planning with" chip
       const nid = (d.id as string) ?? id!;
       setId(nid);
       setModels((ms) => {

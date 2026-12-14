@@ -5,7 +5,8 @@ import Link from "next/link";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { TeamUpload } from "@/components/team-upload";
 import { toast } from "@/components/toast";
-import { Loader2, Lock } from "lucide-react";
+import { Loader2, Lock, RefreshCw, Users, CreditCard, SlidersHorizontal, Bell, Palette, Gift, Cpu, ShieldAlert, ChevronDown, type LucideIcon } from "lucide-react";
+import { isOwnerEmail } from "@/lib/owner";
 import { PageHeader, ThemePicker } from "@/components/shell";
 import { AiUsage } from "@/components/ai-usage";
 import { Notifications } from "@/components/notifications";
@@ -16,7 +17,7 @@ import { DeleteAccount } from "@/components/delete-account";
 
 function Appearance() {
   return (
-    <section className="mt-6 rounded-3xl border border-border bg-card p-5">
+    <section className="h-full rounded-2xl border border-border bg-card p-5">
       <h2 className="font-display text-lg">Appearance</h2>
       <p className="mt-0.5 text-sm text-muted-foreground">• Saved on this device</p>
       <div className="mt-3"><ThemePicker /></div>
@@ -24,9 +25,35 @@ function Appearance() {
   );
 }
 
+// Section menu: a sticky list on desktop, a scrolling chip row on phones. ids match App search (lib/command.ts).
+type Nav = { id: string; label: string; Icon: LucideIcon };
+function SectionMenu({ items }: { items: Nav[] }) {
+  return (
+    <>
+      <nav aria-label="Settings sections" className="sticky top-14 z-20 -mx-4 mb-4 flex gap-2 overflow-x-auto border-b border-border/60 bg-background/90 px-4 py-2 backdrop-blur [scrollbar-width:none] lg:hidden">
+        {items.map((n) => (
+          <a key={n.id} href={`#${n.id}`} className="shrink-0 rounded-full border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground">{n.label}</a>
+        ))}
+      </nav>
+      <nav aria-label="Settings sections" className="sticky top-8 hidden self-start lg:block">
+        <ul className="space-y-0.5">
+          {items.map(({ id, label, Icon }) => (
+            <li key={id}>
+              <a href={`#${id}`} className="flex min-h-10 items-center gap-2.5 rounded-lg px-3 text-sm text-muted-foreground hover:bg-accent hover:text-foreground">
+                <Icon className="size-4" aria-hidden />{label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </>
+  );
+}
+
 export default function SettingsPage() {
   const [ready, setReady] = React.useState(false);
   const [userId, setUserId] = React.useState<string | null>(null);
+  const [owner, setOwner] = React.useState(false);
   const [entryId, setEntryId] = React.useState("");
   const [saved, setSaved] = React.useState<number | null>(null);
   const [msg, setMsg] = React.useState<string | null>(null);
@@ -37,6 +64,7 @@ export default function SettingsPage() {
     sb.auth.getUser().then(async ({ data }) => {
       const uid = data.user?.id ?? null;
       setUserId(uid);
+      setOwner(isOwnerEmail(data.user?.email));
       if (uid) {
         const { data: p } = await sb.from("profiles").select("fpl_entry_id").eq("id", uid).maybeSingle();
         if (p?.fpl_entry_id) {
@@ -84,89 +112,106 @@ export default function SettingsPage() {
   };
 
   if (!ready) {
-    return <main className="mx-auto w-full max-w-md px-4 py-5 sm:px-6 sm:py-8 text-sm text-muted-foreground">Loading…</main>;
+    return <main className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-8 text-sm text-muted-foreground">Loading…</main>;
   }
 
   if (!userId) {
     return (
-      <main className="mx-auto w-full max-w-md px-4 py-5 sm:px-6 sm:py-8">
+      <main className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-8">
         <PageHeader title="Settings" />
         <p className="mt-3 text-sm text-muted-foreground">
           <Link href="/login" className="text-brand hover:underline">Log in</Link> to connect your FPL team.
         </p>
-        <Appearance />
+        <div className="mt-6 max-w-md"><Appearance /></div>
       </main>
     );
   }
 
+  const items: Nav[] = [
+    { id: "team", label: "FPL team", Icon: Users },
+    { id: "plan", label: "Plan & credits", Icon: CreditCard },
+    { id: "play-style", label: "Play style", Icon: SlidersHorizontal },
+    { id: "notifications", label: "Notifications", Icon: Bell },
+    { id: "appearance", label: "Appearance", Icon: Palette },
+    { id: "invite", label: "Invite friends", Icon: Gift },
+    ...(owner ? [{ id: "ai-usage", label: "AI usage", Icon: Cpu }] : []),
+    { id: "delete-account", label: "Account", Icon: ShieldAlert },
+  ];
+  const card = "rounded-2xl border border-border bg-card p-5";
+
   return (
-    <main className="mx-auto w-full max-w-md px-4 py-5 sm:px-6 sm:py-8">
-      <PageHeader title="Settings" />
-      <p className="mt-1 text-sm text-muted-foreground">
-        Connect your Fantasy Premier League team so the app can personalise picks for you.
-      </p>
-      <p className="mt-2 flex items-start gap-1.5 text-xs text-muted-foreground">
-        <Lock className="mt-0.5 size-3.5 shrink-0 text-brand" />
-        <span>
-          Your plans and settings are private to your account and encrypted in transit and at rest; other users can&apos;t see
-          them and we never sell or share them. <Link href="/privacy" className="text-brand hover:underline">How we protect it</Link>
-        </span>
-      </p>
+    <main className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-8">
+      <PageHeader title="Settings">
+        <ul>
+          <li>• Your FPL team, plan, how the optimizer plans for you, alerts and appearance</li>
+        </ul>
+      </PageHeader>
 
-      <div id="team" className="mt-6 scroll-mt-24 space-y-2">
-        <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          Your FPL entry ID
-        </label>
-        <div className="flex gap-2">
-          <input
-            inputMode="numeric"
-            value={entryId}
-            onChange={(e) => setEntryId(e.target.value)}
-            placeholder="e.g. 3429940"
-            className="h-11 flex-1 rounded-2xl border border-border bg-card px-4 text-base outline-none sm:text-sm focus:border-brand/60"
-          />
-          <button
-            onClick={saveId}
-            disabled={busy}
-            className="h-11 press rounded-md bg-grad glow px-4 text-sm font-bold uppercase tracking-wide hover:brightness-110 disabled:opacity-40"
-          >
-            Save
-          </button>
+      <div className="mt-6 lg:grid lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-8">
+        <SectionMenu items={items} />
+
+        {/* Components bring their own top margin; the column's gap spaces them instead. */}
+        <div className="space-y-6 [&_section]:mt-0">
+          <section id="team" className={`${card} scroll-mt-28`}>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="font-display text-lg">Your FPL team</h2>
+                <p className="mt-0.5 text-sm text-muted-foreground">• Connect it so every plan, captain and chip call is for your squad</p>
+              </div>
+              {saved != null ? <span className="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-xs text-emerald-300">Connected · {saved}</span> : null}
+            </div>
+            <label htmlFor="entry-id" className="mt-4 block text-xs font-medium uppercase tracking-wide text-muted-foreground">FPL entry ID</label>
+            <div className="mt-1.5 flex flex-wrap gap-2">
+              <input
+                id="entry-id"
+                inputMode="numeric"
+                value={entryId}
+                onChange={(e) => setEntryId(e.target.value)}
+                placeholder="e.g. 3429940"
+                className="h-11 min-w-0 flex-1 basis-40 rounded-xl border border-border bg-background px-4 text-base outline-none sm:text-sm focus:border-brand/60"
+              />
+              <button onClick={saveId} disabled={busy} className="press h-11 rounded-md bg-grad glow px-4 text-sm font-bold uppercase tracking-wide hover:brightness-110 disabled:opacity-40">
+                Save
+              </button>
+              {saved != null && (
+                <button onClick={sync} disabled={busy} className="inline-flex h-11 items-center gap-2 rounded-md border border-border px-4 text-sm font-medium hover:border-brand/60 disabled:opacity-40">
+                  {busy ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}Sync now
+                </button>
+              )}
+            </div>
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              From your team&apos;s URL on the FPL site: fantasy.premierleague.com/entry/<b>ID</b>/event/… Your team syncs every 2 hours on its own.
+            </p>
+            {msg && <p className="mt-3 text-sm text-amber-500">{msg}</p>}
+            <p className="mt-4 flex items-start gap-1.5 text-xs text-muted-foreground">
+              <Lock className="mt-0.5 size-3.5 shrink-0 text-brand" />
+              <span>
+                Your plans and settings are private to your account and encrypted in transit and at rest; other users can&apos;t see
+                them and we never sell or share them. <Link href="/privacy" className="text-brand hover:underline">How we protect it</Link>
+              </span>
+            </p>
+            <details className="group mt-4 rounded-xl border border-border/70 bg-background/40">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm">
+                <span><b>Or upload a team screenshot</b><span className="block text-xs text-muted-foreground">For unsynced transfers, or preseason when squads are private</span></span>
+                <ChevronDown className="size-4 shrink-0 transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="border-t border-border/60 px-4 py-3">
+                <TeamUpload note="Screenshot your team (from the FPL app or site) and upload it: the app reads the 15 players, captain and bench, and loads them as your team." />
+              </div>
+            </details>
+          </section>
+
+          <div id="plan" className="scroll-mt-28"><PlanCredits /></div>
+          <PlayStyleSection userId={userId} />{/* has its own id="play-style" */}
+          <div className="grid gap-6 md:grid-cols-2">
+            <div id="notifications" className="scroll-mt-28 [&>section]:h-full"><Notifications /></div>
+            <div id="appearance" className="scroll-mt-28"><Appearance /></div>
+          </div>
+          <div id="invite" className="scroll-mt-28"><InviteFriends /></div>
+          {owner ? <div id="ai-usage" className="scroll-mt-28"><AiUsage userId={userId} /></div> : null}
+          <div id="delete-account" className="scroll-mt-28"><DeleteAccount /></div>
         </div>
-        <p className="text-xs text-muted-foreground">
-          Find it in your team&apos;s URL on the FPL site: fantasy.premierleague.com/entry/<b>ID</b>/event/…
-        </p>
       </div>
-
-      {saved != null && (
-        <div className="mt-6">
-          <button
-            onClick={sync}
-            disabled={busy}
-            className="h-11 w-full rounded-2xl border border-border bg-card text-sm font-medium transition-colors hover:border-brand/60 disabled:opacity-40"
-          >
-            {busy ? <span className="inline-flex items-center gap-2"><Loader2 className="size-4 animate-spin" />Syncing…</span> : "Sync my team now"}
-          </button>
-        </div>
-      )}
-
-      {msg && <p className="mt-4 text-sm text-amber-500">{msg}</p>}
-
-      <div className="mt-10 border-t border-border/50 pt-6">
-        <TeamUpload
-          title="Or upload a team screenshot"
-          note="Preseason your squad is private on the FPL API. Screenshot your team (from the FPL app or site) and upload it — the app reads the 15 players, captain, and bench, and loads them as your team."
-        />
-      </div>
-
-      {/* ids: App search links straight to each section (lib/command.ts) */}
-      {userId ? <PlayStyleSection userId={userId} /> : null}{/* has its own id="play-style" */}
-      <div id="appearance" className="scroll-mt-24"><Appearance /></div>
-      <div id="notifications" className="scroll-mt-24"><Notifications /></div>
-      <div id="plan" className="scroll-mt-24"><PlanCredits /></div>
-      {userId ? <div id="invite" className="scroll-mt-24"><InviteFriends /></div> : null}
-      <div id="ai-usage" className="scroll-mt-24"><AiUsage userId={userId} /></div>
-      {userId ? <div id="delete-account" className="scroll-mt-24"><DeleteAccount /></div> : null}
     </main>
   );
 }
