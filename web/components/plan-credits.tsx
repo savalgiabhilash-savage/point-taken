@@ -16,6 +16,7 @@ type State = {
   own_key_until: string | null; can_manage: boolean; has_key: boolean; key_last4: string | null;
   pay_source?: "dodo" | "app_store" | "play_store" | null;
   access?: boolean; trial?: boolean; trial_until?: string | null;
+  view_as?: "free" | "pro" | null; // owner only (migration 0032): see the app as a free user or as Pro
 };
 export type BillingInfo = { signedIn: boolean; canBuy: boolean; mode: "off" | "test" | "live"; state?: State | null };
 
@@ -134,6 +135,8 @@ export function PlanCredits() {
         <Tile label="Resets" value="1st of the month" sub="top-ups never expire" />
       </div>
 
+      {st.owner ? <OwnerView view={st.view_as ?? "pro"} /> : null}
+
       {!st.owner ? (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {!st.pro ? <BuyButton product="pro" info={info} label={`Go Pro · ${PRODUCTS.pro.price}/mo`} className={btn} /> : null}
@@ -196,6 +199,35 @@ function Tile({ label, value, sub }: { label: string; value: string; sub?: strin
       <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
       <div className="mt-0.5 text-lg font-semibold tabular-nums">{value}</div>
       {sub ? <div className="text-xs text-muted-foreground">{sub}</div> : null}
+    </div>
+  );
+}
+
+/** Owner only: switch between seeing the app as a free user and as Pro (api/owner-view, migration 0032). */
+function OwnerView({ view }: { view: "free" | "pro" }) {
+  const [busy, setBusy] = React.useState(false);
+  const pick = async (v: "free" | "pro") => {
+    if (v === view) return;
+    setBusy(true);
+    try {
+      const j = await (await fetch("/api/owner-view", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ view: v }) })).json();
+      if (!j.ok) { toast(j.error ?? "Couldn't switch."); return; }
+      toast(`Viewing as ${v === "free" ? "a free user" : "Pro"}${j.replanning ? " · your plan is re-made in ~2 min" : ""}`);
+      setTimeout(() => window.location.reload(), 800);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-sm">
+      <span className="text-muted-foreground">Owner: see the app as</span>
+      <div className="inline-flex overflow-hidden rounded-md border border-border">
+        {(["free", "pro"] as const).map((v) => (
+          <button key={v} type="button" disabled={busy} aria-pressed={view === v} onClick={() => pick(v)}
+            className={`px-3 py-1 text-xs ${view === v ? "bg-brand-soft font-semibold" : "text-muted-foreground"}`}>{v === "free" ? "Free user" : "Pro"}</button>
+        ))}
+      </div>
+      <span className="text-xs text-muted-foreground">Only you see this. Free view stores this week&apos;s plan only, like a free account.</span>
     </div>
   );
 }

@@ -192,6 +192,14 @@ def simulate(season: str, horizon: int = 5, verbose: bool = False, chips: bool =
         universe = optimize._bounded_universe(current, pool)
         budget = sum(sell.values()) + bank
         joint = chips and optimize.JOINT_CHIPS and g != rounds[0]
+
+        def lab_captain(rs):  # Lab captain rule (lab_replay.py): floor / ceiling from the fitted ranges
+            rule = optimize.RULES.get("captain")
+            if rule:
+                pos = now["pos"].to_dict()
+                optimize.RULES["capv"] = {e: {r: optimize.captain_value(v, *risk.fitted_range(v, pos.get(e, "MID")),
+                                                                        own.get(e, 0.0), rule)
+                                              for r, v in by.items() if r in rs} for e, by in xp_by_gw.items()}
         if joint:
             half_end = optimize.CHIP_HALF_END if g <= optimize.CHIP_HALF_END else optimize.LAST_GW
             tail_gws = [r for r in rounds if gws[-1] < r <= half_end and r < g + H_MAX] if optimize.CHIP_TAIL else []
@@ -201,9 +209,11 @@ def simulate(season: str, horizon: int = 5, verbose: bool = False, chips: bool =
             for e, r, v in tc[["element", "round", "pred"]].itertuples(index=False):
                 xp_by_gw.setdefault(int(e), {})[int(r)] = xp_by_gw.get(int(e), {}).get(int(r), 0.0) + float(v)
             _apply_risk(xp_by_gw, tail_gws, profile, own, now["pos"].to_dict())
+            lab_captain(set(gws) | set(tail_gws))
             plan = optimize._plan_chips(universe, current + pool, budget, owned, ft, gws + tail_gws, xp_by_gw, held,
                                         len(tail_gws), time_limit=120.0, ft_value=optimize.FT_VALUE)
         else:
+            lab_captain(set(gws))
             plan = optimize._solve_path(universe, budget, owned, ft, gws, xp_by_gw, ft_unlimited=(g == rounds[0]),
                                         time_limit=120.0, ft_value=optimize.FT_VALUE)  # generous time limit
         step = plan["path"][0]
@@ -273,7 +283,7 @@ def simulate(season: str, horizon: int = 5, verbose: bool = False, chips: bool =
                   + (f" [{chip}]" if chip else ""), flush=True)
     gw_pts = [x[3] for x in log]
     return {"season": season, "points": total, "hits": hits_total, "transfers": sum(x[1] for x in log[1:]),
-            "chips": played_chips, "big": sum(p >= 80 for p in gw_pts), "poor": sum(p <= 40 for p in gw_pts)}
+            "chips": played_chips, "by_gw": [(x[0], round(x[3], 1)) for x in log], "big": sum(p >= 80 for p in gw_pts), "poor": sum(p <= 40 for p in gw_pts)}
 
 
 def main() -> None:

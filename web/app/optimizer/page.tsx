@@ -6,6 +6,7 @@ import { opponentLabels } from "@/lib/fixtures";
 import { OptimizeControls } from "@/components/optimize-controls";
 import { PlayerInfo } from "@/components/player-info";
 import { PageHeader } from "@/components/shell";
+import { ModelUsed } from "@/components/model-used";
 import { chipStatus, chipStatusLabel } from "@/lib/chips";
 import { RECOMMENDED_HORIZON } from "@/lib/horizon";
 import { RISK, asRisk } from "@/lib/play-style";
@@ -68,6 +69,7 @@ type Chip = {
 };
 
 type Transfers = {
+  model?: string | null; // Lab model the plan was made with (null = Point Taken's)
   locked?: Locked; // free tier ("best for this week"): the full plan's headline, for the paywall
   out: Move[];
   in: Move[];
@@ -395,7 +397,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-8">
-      <PageHeader title={free ? "Best for this week" : "Transfer optimizer"}>
+      <PageHeader title={free ? "Best for this week" : "Transfer optimizer"} right={<ModelUsed name={transfers?.model} />}>
         {free ? (
           <ul>
             <li>• Your best moves this week using only your free transfers (never a hit), and your captain</li>

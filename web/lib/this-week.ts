@@ -24,6 +24,7 @@ export type ThisWeek = {
   chipNext: { name: string; gw: number } | null; // the next planned chip when none is played this GW
   stale: boolean; // the squad changed since this plan was made
   planTime: string | null;
+  model: string | null; // the Lab model the plan was made with (null = Point Taken's)
 };
 
 const label = (m: Move) => `${m.web_name} (${m.team_short})`;
@@ -47,7 +48,7 @@ export async function loadThisWeek(sb: SupabaseClient, userId: string, currentId
     .limit(1);
   const run = runs?.[0];
   if (!run) return null;
-  const t = (run.transfers ?? {}) as { path?: Step[]; chips?: Chip[]; based_on?: number[] };
+  const t = (run.transfers ?? {}) as { path?: Step[]; chips?: Chip[]; based_on?: number[]; model?: string | null };
   const step = t.path?.[0] ?? null;
   const gw = step?.gw ?? (run.gw as number);
   const squad = (run.suggested_squad ?? []) as SquadP[];
@@ -85,5 +86,6 @@ export async function loadThisWeek(sb: SupabaseClient, userId: string, currentId
     chipNext: next ? { name: next.chip, gw: next.plan_gw! } : null,
     stale,
     planTime: (run.created_at as string | null) ?? null,
+    model: t.model ?? null,
   };
 }

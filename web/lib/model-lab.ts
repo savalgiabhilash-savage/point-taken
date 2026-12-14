@@ -269,30 +269,82 @@ export function unflatten(r: Record<string, unknown>) {
   return { ...(r as unknown as Parameters<typeof toLabRow>[0]), components };
 }
 
-// --- decisions: how the optimizer plans with the model (worker optimize.py run_plan, DECISIONS) ---------------
-export type DecisionKey = "horizon" | "decay" | "hit_cost" | "ft_value" | "bench" | "chip_scale";
+// --- decisions: how the optimizer plans with the model (worker optimize.py apply_decisions) -----------------
+// Sliders (number settings) and rules (captain, weekly limit, bank, chips). A setting left at its default means
+// "Point Taken's usual setting", so only changed ones are stored.
+export type DecisionKey = "horizon" | "decay" | "hit_cost" | "ft_value" | "bench" | "chip_scale" | "max_moves" | "min_bank";
 export type Decision = { key: DecisionKey; label: string; help: string; min: number; max: number; step: number; def: number; fmt: (v: number) => string };
 export const DECISIONS: Decision[] = [
-  { key: "horizon", label: "Weeks to plan ahead", help: "0 keeps the horizon you pick on the Transfers page. The season replay scored most at 8.", min: 0, max: 8, step: 1, def: 0, fmt: (v) => (v ? `${v} GW` : "Mine") },
-  { key: "decay", label: "Weight on later weeks", help: "How much a point in a later week counts against one this week (per week). Lower = live for now.", min: 0.7, max: 1, step: 0.01, def: 0.9, fmt: (v) => `×${v.toFixed(2)}/wk` },
-  { key: "hit_cost", label: "Cost of a −4 hit", help: "What the plan charges itself per extra transfer. Higher = fewer hits. Default follows your play style (4–6).", min: 4, max: 12, step: 0.5, def: 0, fmt: (v) => (v ? `${v} pts` : "Play style") },
-  { key: "ft_value", label: "Value of a saved transfer", help: "Points a free transfer still banked at the end of the plan is worth. Higher = roll more.", min: 0, max: 3, step: 0.1, def: 0, fmt: (v) => `${v.toFixed(1)} pts` },
-  { key: "bench", label: "Bench strength", help: "Share of a bench player's points you expect to come on as an auto-sub. Higher = spend more on the bench.", min: 0, max: 0.4, step: 0.01, def: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
-  { key: "chip_scale", label: "Chip patience", help: "Below 1 plays chips sooner; above 1 waits for a bigger week.", min: 0.5, max: 2, step: 0.05, def: 1, fmt: (v) => `×${v.toFixed(2)}` },
+  { key: "horizon", label: "Weeks to plan ahead", help: "How far ahead the plan looks. 0 keeps the weeks you pick on the Transfers page; the season replay scored most at 8.", min: 0, max: 8, step: 1, def: 0, fmt: (v) => (v ? `${v} weeks` : "Your Transfers setting") },
+  { key: "decay", label: "Later weeks count", help: "How much a point next week counts against one this week. Lower lives for now; 1 treats every week the same.", min: 0.7, max: 1, step: 0.01, def: 0.9, fmt: (v) => `${Math.round(v * 100)}% per week` },
+  { key: "hit_cost", label: "Price of a −4 hit", help: "What the plan charges itself for each extra transfer. Higher means fewer hits. Off follows your play style.", min: 0, max: 12, step: 0.5, def: 0, fmt: (v) => (v ? `${v} pts` : "Play style") },
+  { key: "max_moves", label: "Most transfers in a week", help: "Never make more than this many transfers in one week (a Wildcard week is free of this).", min: 0, max: 5, step: 1, def: 0, fmt: (v) => (v ? `${v}` : "No limit") },
+  { key: "ft_value", label: "Value of a saved transfer", help: "Points a free transfer still saved at the end of the plan is worth. Higher means it rolls transfers more.", min: 0, max: 3, step: 0.1, def: 0, fmt: (v) => (v ? `${v.toFixed(1)} pts` : "None") },
+  { key: "min_bank", label: "Keep money in the bank", help: "Never spend below this, to keep money for a future move.", min: 0, max: 30, step: 5, def: 0, fmt: (v) => (v ? `£${(v / 10).toFixed(1)}m` : "None") },
+  { key: "bench", label: "Bench strength", help: "Share of a bench player's points you expect to come on. Higher spends more on the bench.", min: 0, max: 0.4, step: 0.01, def: 0.1, fmt: (v) => `${Math.round(v * 100)}%` },
+  { key: "chip_scale", label: "Chip patience", help: "Below 1 plays chips sooner; above 1 waits for a bigger week.", min: 0.5, max: 2, step: 0.05, def: 1, fmt: (v) => (v === 1 ? "Usual" : v < 1 ? `Sooner (×${v.toFixed(2)})` : `Wait for bigger (×${v.toFixed(2)})`) },
 ];
-export type Decisions = Partial<Record<DecisionKey, number>>;
+export const CAPTAIN_RULES = [
+  { id: "top", label: "Most points", help: "The highest projection (usual)" },
+  { id: "floor", label: "Safest", help: "Favours players with a good bad-week score" },
+  { id: "ceiling", label: "Biggest haul", help: "Favours players who can score big" },
+  { id: "differential", label: "Differential", help: "Favours captains few others own, to climb ranks" },
+] as const;
+export type CaptainRule = (typeof CAPTAIN_RULES)[number]["id"];
+export const CHIPS = ["Wildcard", "Free Hit", "Bench Boost", "Triple Captain"] as const;
+export type Chip = (typeof CHIPS)[number];
+/** Per chip: "save" (keep it out of the plan) or the first GW it may be played; absent = whenever it pays. */
+export type ChipRules = Partial<Record<Chip, "save" | number>>;
+export type Decisions = Partial<Record<DecisionKey, number>> & { captain?: CaptainRule; chips?: ChipRules };
 
-/** Only the decisions changed from their defaults (a default means "Point Taken's usual setting"). */
+/** Only the decisions changed from their defaults. */
 export function cleanDecisions(input: unknown): Decisions {
   const src = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
   const out: Decisions = {};
   for (const d of DECISIONS) {
     const v = Number(src[d.key]);
     if (!Number.isFinite(v)) continue;
-    const c = Math.min(d.max, Math.max(d.min, v));
-    if (d.key === "hit_cost" && c > 0 && c < 4) continue;
+    let c = Math.min(d.max, Math.max(d.min, v));
+    if (d.key === "hit_cost" && c > 0 && c < 4) c = 4;
+    if (d.key === "horizon" || d.key === "max_moves" || d.key === "min_bank") c = Math.round(c);
     if (c !== d.def) out[d.key] = c;
   }
+  if (typeof src.captain === "string" && CAPTAIN_RULES.some((r) => r.id === src.captain) && src.captain !== "top") out.captain = src.captain as CaptainRule;
+  const chips = (src.chips && typeof src.chips === "object" ? src.chips : {}) as Record<string, unknown>;
+  const rules: ChipRules = {};
+  for (const c of CHIPS) {
+    const v = chips[c];
+    if (v === "save") rules[c] = "save";
+    else if (Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 38) rules[c] = v as number;
+  }
+  if (Object.keys(rules).length) out.chips = rules;
+  return out;
+}
+
+export type DecisionPreset = { id: string; name: string; blurb: string; decisions: Decisions };
+// Planning styles FPL managers use, as decisions. Starting points: replay them to see how they'd have done.
+export const DECISION_PRESETS: DecisionPreset[] = [
+  { id: "pt", name: "Point Taken", blurb: "The usual settings, tuned on three replayed seasons.", decisions: {} },
+  { id: "long", name: "Long-term planner", blurb: "8 weeks ahead, later weeks count nearly as much.", decisions: { horizon: 8, decay: 0.95, ft_value: 1 } },
+  { id: "short", name: "This week first", blurb: "3 weeks ahead, the next one counts most.", decisions: { horizon: 3, decay: 0.8 } },
+  { id: "hits", name: "Hit-happy", blurb: "Takes −4s whenever they pay back.", decisions: { hit_cost: 4 } },
+  { id: "roll", name: "Roll and bank", blurb: "Rarely takes hits, saves transfers for big moves.", decisions: { hit_cost: 9, ft_value: 2, max_moves: 2 } },
+  { id: "steady", name: "One move a week", blurb: "At most one transfer a week, no hits.", decisions: { max_moves: 1, hit_cost: 12 } },
+  { id: "chips-early", name: "Chips early", blurb: "Plays chips as soon as they help.", decisions: { chip_scale: 0.6 } },
+  { id: "chips-patient", name: "Chips for big weeks", blurb: "Waits for doubles and the biggest weeks.", decisions: { chip_scale: 1.6 } },
+  { id: "safe-cap", name: "Safe captain", blurb: "Armband on the most reliable scorer.", decisions: { captain: "floor" } },
+  { id: "haul-cap", name: "Haul captain", blurb: "Armband on the biggest ceiling.", decisions: { captain: "ceiling" } },
+  { id: "diff-cap", name: "Differential captain", blurb: "Armband on players few others own, to climb.", decisions: { captain: "differential" } },
+  { id: "bench", name: "Strong bench", blurb: "Spends more on the bench, for Bench Boost and rotation.", decisions: { bench: 0.25 } },
+  { id: "bank", name: "Money in the bank", blurb: "Keeps £1.0m spare for a future move.", decisions: { min_bank: 10 } },
+];
+
+/** Plain-language summary of decisions ("8 weeks ahead · Safe captain · Free Hit saved"). */
+export function describeDecisions(d: Decisions): string[] {
+  const out: string[] = [];
+  for (const x of DECISIONS) if (d[x.key] !== undefined) out.push(`${x.label}: ${x.fmt(d[x.key]!)}`);
+  if (d.captain) out.push(`Captain: ${CAPTAIN_RULES.find((r) => r.id === d.captain)?.label}`);
+  for (const [c, v] of Object.entries(d.chips ?? {})) out.push(v === "save" ? `${c}: saved` : `${c}: not before GW${v}`);
   return out;
 }
 

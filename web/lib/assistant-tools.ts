@@ -253,6 +253,10 @@ export async function runTool(name: string, input: unknown, userId = "me", clien
     }
     return {
       gameweek: run.gw,
+      // Which projection model the plan was made with: the user's own Model Lab model, or Point Taken's. Say so
+      // when quoting the plan, e.g. "with your model 'Fixture merchant'".
+      model: (t.model as string | null | undefined) ?? "Point Taken",
+      model_decisions: t.rules ?? null,
       recommended_captain: squad.find((p) => p.is_captain)?.web_name ?? null,
       expected_gain_pts: run.expected_gain,
       chip_recommendation: run.chip_reco,

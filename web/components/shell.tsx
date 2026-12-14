@@ -69,10 +69,12 @@ export function SectionPills() {
 }
 
 function SubTabs({ pages, path, className }: { pages: { href: string; label: string }[]; path: string; className: string }) {
+  // The longest matching page is the active one (/lab/decisions is Decisions, not also My model at /lab).
+  const current = pages.filter((p) => path === p.href || path.startsWith(p.href + "/")).sort((a, b) => b.href.length - a.href.length)[0]?.href;
   return (
     <nav aria-label="Section" className={`fade-right -mx-1 gap-2 overflow-x-auto px-1 pb-1 pr-8 [scrollbar-width:none] ${className}`}>
       {pages.map((p) => {
-        const active = path === p.href || path.startsWith(p.href + "/");
+        const active = p.href === current;
         return (
           <Link
             key={p.href}

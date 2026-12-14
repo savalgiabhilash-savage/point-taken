@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { Check, ExternalLink, AlertTriangle } from "lucide-react";
 import type { ThisWeek } from "@/lib/this-week";
+import { ModelUsed } from "@/components/model-used";
 
 // "This week" checklist: what to set in FPL before the deadline. Ticks are saved on this device per GW.
 
@@ -80,6 +81,7 @@ export function ThisWeekCard({ w }: { w: ThisWeek }) {
             <span className="inline-block skew-x-12 text-[11px] font-bold uppercase tracking-[0.16em]">This week</span>
           </span>
           <h2 className="mt-1 font-display text-xl">GW{w.gw} checklist</h2>
+          <ModelUsed name={w.model} className="mt-1.5" />
         </div>
         <div className="text-right text-sm">
           {w.deadline && (

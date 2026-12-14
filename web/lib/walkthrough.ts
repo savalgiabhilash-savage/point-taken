@@ -20,6 +20,17 @@ export const ONBOARDING: Step[] = [
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-15",
+    date: "15 Dec 2026",
+    title: "The Lab: your model, your decisions",
+    steps: [
+      { icon: "Brain", title: "A Lab tab of its own", body: "Model Lab moved to its own tab with four steps: build your model, set how you plan, compare plans, test on last season.", href: "/lab", cta: "Open the Lab" },
+      { icon: "Target", title: "Your planning decisions", body: "Weeks ahead, the price of a hit, most transfers a week, money in the bank, captain style and when each chip may be played. Start from 13 planning styles.", href: "/lab/decisions", cta: "Set decisions" },
+      { icon: "Layers", title: "Side by side and replay", body: "See your plan next to ours, and replay your decisions over last season on real points.", href: "/lab/replay", cta: "Try a replay" },
+      { icon: "Wand2", title: "Model shown everywhere", body: "Transfers, Chips and This week now say which model made the plan: yours, or Point Taken's.", href: "/optimizer", cta: "See my plan" },
+    ],
+  },
+  {
     id: "2026-12-14",
     date: "14 Dec 2026",
     title: "Pro, with a 7-day free trial",

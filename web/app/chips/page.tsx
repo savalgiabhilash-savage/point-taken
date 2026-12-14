@@ -3,6 +3,7 @@ import { createServerSupabase } from "@/lib/supabase/server";
 import { ChipStrategy, type ChipEntry } from "@/components/chip-strategy";
 import { opponentLabels } from "@/lib/fixtures";
 import { PageHeader } from "@/components/shell";
+import { ModelUsed } from "@/components/model-used";
 import { Paywall } from "@/components/paywall";
 import { proAccess } from "@/lib/billing";
 
@@ -43,7 +44,7 @@ export default async function ChipsPage() {
     .order("created_at", { ascending: false })
     .limit(1);
   const run = runs?.[0];
-  const t = (run?.transfers ?? {}) as { chips?: ChipEntry[] };
+  const t = (run?.transfers ?? {}) as { chips?: ChipEntry[]; model?: string | null };
   const chips = (t.chips ?? []).filter((c) => Array.isArray(c.options));
   // Each chip option's GW, so its squad cards show the opponents of that week.
   const opponentsByGw = await opponentLabels(supabase, chips.flatMap((c) => c.options.map((o) => o.gw)));
@@ -55,7 +56,7 @@ export default async function ChipsPage() {
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-8">
-      <PageHeader title="Chips">
+      <PageHeader title="Chips" right={<ModelUsed name={t.model} />}>
         <ul>
         <li>• What each chip would change in your squad, for any gameweek in your plan</li>
         <li>• Gains are extra projected points compared with playing that week normally</li>

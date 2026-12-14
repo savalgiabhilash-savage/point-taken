@@ -349,6 +349,13 @@ def _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, ft_unlimited=
     team = [u["team_id"] for u in universe]
     init = [1 if ids[i] in current_ids else 0 for i in range(n)]
     xp = [[xp_by_gw.get(ids[i], {}).get(g, 0.0) for g in gws] for i in range(n)]
+    # Lab captain rule: the armband goes to the best captain VALUE (floor / ceiling / differential, captain_value);
+    # every number reported stays plain expected points.
+    cv = RULES.get("capv")
+    capx = [[cv.get(ids[i], {}).get(g, xp[i][gi]) for gi, g in enumerate(gws)] for i in range(n)] if cv else xp
+    # Lab "keep money in the bank": never spend below min_bank (or below today's bank if it's already less).
+    bank0 = budget - sum(cost[i] * init[i] for i in range(n))
+    spend_cap = budget - min(RULES.get("min_bank", 0), max(bank0, 0))
 
     own = [[h.addBinary() for _ in range(H)] for _ in range(n)]
     start = [[h.addBinary() for _ in range(H)] for _ in range(n)]
@@ -366,7 +373,7 @@ def _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, ft_unlimited=
                 h.addConstr(own[i][g] == (1 if ids[i] in FORCE["lock"] else 0))
     for g in range(H):
         h.addConstr(sum(own[i][g] for i in range(n)) == 15)
-        h.addConstr(sum(cost[i] * own[i][g] for i in range(n)) <= budget)
+        h.addConstr(sum(cost[i] * own[i][g] for i in range(n)) <= spend_cap)
         for P, q in SQUAD_QUOTA.items():
             h.addConstr(sum(own[i][g] for i in range(n) if pos[i] == P) == q)
         for t in teams:
@@ -393,6 +400,8 @@ def _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, ft_unlimited=
         tf = sum(buy[i][g] for i in range(n))     # transfers made this GW (= number bought)
         if g >= H - tail or chip_at.get(g) == "Free Hit":
             h.addConstr(tf == 0)                   # look-ahead week (squad held) / Free Hit week (moves revert)
+        elif RULES.get("max_moves") and chip_at.get(g) != "Wildcard" and not (ft_unlimited and g == 0):
+            h.addConstr(tf <= RULES["max_moves"])  # Lab rule: at most this many transfers in a week
         if chip_at.get(g) != "Wildcard":           # a Wildcard week's transfers are all free
             h.addConstr(pen[g] >= tf - free[g])    # anything over the free allowance is a hit
             h.addConstr(pen[g] <= tf)              # and no hit without a transfer (a "phantom" hit can't bank an FT)
@@ -418,7 +427,7 @@ def _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, ft_unlimited=
         return (2.0 if c == "Triple Captain" else 1.0), (c == "Bench Boost")
 
     obj = (
-        sum(DECAY ** g * (xp[i][g] * start[i][g] + week_w(g)[0] * xp[i][g] * cap[i][g]
+        sum(DECAY ** g * (xp[i][g] * start[i][g] + week_w(g)[0] * capx[i][g] * cap[i][g]
                           + (1.0 if week_w(g)[1] else _bench_w(pos[i])) * xp[i][g] * (own[i][g] - start[i][g]))
             for i in range(n) for g in range(H) if chip_at.get(g) != "Free Hit")
         - HIT_COST * sum(pen[g] for g in range(H))
@@ -553,7 +562,8 @@ def _plan_chips(universe, fh_pool, budget, current_ids, ft0, gws, xp_by_gw, held
 
     def weeks(c):  # (allowed GW indexes, hold cost) for chip c: this half if held, else the next half
         lo, hi = (gws[0], cur_end) if c in held else (cur_end + 1, LAST_GW)
-        gis = [i for i, g in enumerate(gws) if lo <= g <= hi and not (c == "Wildcard" and i >= H - tail)]
+        gis = [i for i, g in enumerate(gws) if lo <= g <= hi and not (c == "Wildcard" and i >= H - tail)
+               and chip_allowed(c, g)]
         if gws[-1] >= hi:
             hold = CHIP_THRESHOLDS[c] * HOLD_VISIBLE * (hi - gws[0] + 1) / 19
         else:
@@ -819,7 +829,8 @@ def _chip_plan(plan_squads, hits_by_gw, universe, budget, xp_by_gw, gws, chips_a
 
     # The plan: the held chip that most clears its bar, at its best week (see the note at CHIP_THRESHOLDS).
     # Every other chip is held. Every screen and the assistant show this one verdict.
-    ok = [c for c in chips if c["available"] and c["gain"] > 0 and c["gain"] >= c["threshold"]]
+    ok = [c for c in chips if c["available"] and c["gain"] > 0 and c["gain"] >= c["threshold"]
+          and chip_allowed(c["chip"], c["gw"])]
     pick = max(ok, key=lambda c: c["gain"] - c["threshold"]) if ok else None
     for c in chips:
         c["plan_gw"] = c["gw"] if c is pick else None      # the week to play it (None = hold)
@@ -1187,13 +1198,77 @@ def _free_week(universe, budget, current_ids, ft0, ft, gws, xp_true, hold_pts) -
     return res, round(pts - hold_pts, 1)
 
 
-# Model Lab (migration 0031): the user's active model, set per user by run_plan like FORCE. dials re-weight the
-# projections (model_lab.py); decisions override the optimizer settings below for that user only.
+# Model Lab (migrations 0031-0032): the user's active model, set per user by run_plan like FORCE. dials re-weight
+# the projections (model_lab.py); decisions change how this user's plan is made (apply_decisions). The season
+# replay (lab_replay.py) applies the same decisions.
 LAB: dict = {}
+RULES: dict = {}   # captain rule (+ capv), max_moves, min_bank (tenths of £m), chips {chip: "save" | first GW}, hit_cost
+CAPTURE: dict = {}  # set while the comparison plan (Point Taken's model, default decisions) is being made
 DECISIONS = {  # key: (module setting, min, max)
     "decay": ("DECAY", 0.7, 1.0), "bench": ("BENCH_WEIGHT", 0.0, 0.4), "ft_value": ("FT_VALUE", 0.0, 3.0),
 }
+CAPTAIN_RULES = ("top", "floor", "ceiling", "differential")
 _LAB_CACHE: dict = {}
+
+
+def chip_allowed(chip: str, gw: int) -> bool:
+    """Lab chip rule: "save" keeps the chip out of the plan; a GW number means not before that GW."""
+    r = (RULES.get("chips") or {}).get(chip)
+    return r != "save" and not (isinstance(r, int) and gw < r)
+
+
+def captain_value(xp: float, p10: float, p90: float, own: float, rule: str) -> float:
+    """What the armband is worth to a manager with this captain rule (top = plain expected points):
+    floor = half way from xp to the bad-week score, ceiling = half way to the good-week score,
+    differential = up to +15% for a player nobody owns, down to -35% for one everyone owns."""
+    if rule == "floor":
+        return xp - 0.5 * max(0.0, xp - p10)
+    if rule == "ceiling":
+        return xp + 0.5 * max(0.0, p90 - xp)
+    if rule == "differential":
+        return xp * (1 + 0.5 * (0.3 - min(1.0, max(0.0, own))))
+    return xp
+
+
+def apply_decisions(dec: dict) -> dict:
+    """Set this module's planning settings from Lab decisions (values clamped). Returns what to pass to
+    restore_decisions afterwards."""
+    saved = {n: globals()[n] for n in ("DECAY", "BENCH_WEIGHT", "BENCH_WEIGHT_GK", "FT_VALUE")}
+    saved["CHIP_THRESHOLDS"] = dict(CHIP_THRESHOLDS)
+    saved["_RULES"] = dict(RULES)
+
+    def num(k):
+        return isinstance(dec.get(k), (int, float)) and not isinstance(dec.get(k), bool)
+
+    for key, (name, lo, hi) in DECISIONS.items():
+        if num(key):
+            globals()[name] = min(hi, max(lo, float(dec[key])))
+            if name == "BENCH_WEIGHT":
+                globals()["BENCH_WEIGHT_GK"] = globals()[name]
+    if num("chip_scale"):  # < 1 plays chips more readily, > 1 waits for bigger weeks
+        scale = min(2.0, max(0.5, float(dec["chip_scale"])))
+        globals()["CHIP_THRESHOLDS"] = {k: v * scale for k, v in CHIP_THRESHOLDS.items()}
+    if num("hit_cost") and dec["hit_cost"] >= 4:
+        RULES["hit_cost"] = min(12.0, float(dec["hit_cost"]))
+    if dec.get("captain") in CAPTAIN_RULES[1:]:
+        RULES["captain"] = dec["captain"]
+    if num("max_moves") and 1 <= dec["max_moves"] <= 5:
+        RULES["max_moves"] = int(dec["max_moves"])
+    if num("min_bank") and dec["min_bank"] > 0:
+        RULES["min_bank"] = int(min(50, dec["min_bank"]))
+    chips = dec.get("chips") if isinstance(dec.get("chips"), dict) else {}
+    rules = {c: (v if v == "save" else int(v)) for c, v in chips.items()
+             if c in CHIP_CODES and (v == "save" or (isinstance(v, (int, float)) and 1 <= v <= LAST_GW))}
+    if rules:
+        RULES["chips"] = rules
+    return saved
+
+
+def restore_decisions(saved: dict) -> None:
+    saved = dict(saved)
+    RULES.clear()
+    RULES.update(saved.pop("_RULES"))
+    globals().update(saved)
 
 
 def _active_model(sb, user_id) -> dict | None:
@@ -1208,13 +1283,36 @@ def _active_model(sb, user_id) -> dict | None:
     return rows[0] if rows and has_access(sb, user_id) else None
 
 
-def _lab_xp(sb, dials: dict) -> dict[int, dict[int, float]]:
-    """Every player's projection per GW under the dials. Projections and players are read once per process."""
+def _lab_rows(sb) -> list[dict]:
+    """Projections with their parts (Lab formula, captain ranges). Read once per process."""
     if "rows" not in _LAB_CACHE:
         _LAB_CACHE["rows"] = model_lab.fetch_rows(sb, MODEL_VERSION)
         _LAB_CACHE["players"] = {p["fpl_id"]: p for p in sb.table("players").select(
             "fpl_id, position, now_cost, form, ict_index").execute().data}
+    return _LAB_CACHE["rows"]
+
+
+def _lab_xp(sb, dials: dict) -> dict[int, dict[int, float]]:
+    """Every player's projection per GW under the dials."""
+    _lab_rows(sb)
     return model_lab.xp_by_gw(_LAB_CACHE["rows"], _LAB_CACHE["players"], dials)
+
+
+def _captain_values(sb, xp_by_gw: dict, gws: set, rule: str) -> dict:
+    """Captain value per player and GW for a Lab captain rule, from the stored ranges (scaled to the model's xp)."""
+    out: dict = {}
+    for r in _lab_rows(sb):
+        g = r["gw"]
+        xp = xp_by_gw.get(r["player_id"], {}).get(g)
+        if g not in gws or xp is None:
+            continue
+        c = r.get("components") or {}
+        rg, base = c.get("range") or {}, r.get("x_pts") or 0.0
+        lo = (rg.get("p10", base) / base) if base > 0 else 1.0
+        hi = (rg.get("p90", base) / base) if base > 0 else 1.0
+        own = (c.get("why") or {}).get("own") or 0.0
+        out.setdefault(r["player_id"], {})[g] = captain_value(xp, xp * lo, xp * hi, own, rule)
+    return out
 
 
 def _lock_ban(sb, user_id) -> tuple[set[int], set[int]]:
@@ -1229,43 +1327,80 @@ def _lock_ban(sb, user_id) -> tuple[set[int], set[int]]:
         return set(), set()
 
 
+def _plan_with_fallback(sb, user_id, horizon, profile, lock, ban) -> None:
+    try:
+        _run_plan(sb, user_id, horizon, profile)
+    except RuntimeError as exc:
+        if not (lock or ban):
+            raise
+        # No legal squad with these locks/bans (budget, 3-per-club, position counts): plan without them and
+        # say so on the Optimizer page (transfers.forced.ignored).
+        print(f"  lock/ban made the plan impossible ({exc}); planning without them")
+        FORCE["lock"], FORCE["ban"], FORCE["ignored"] = set(), set(), {1}
+        _run_plan(sb, user_id, horizon, profile)
+
+
 def run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
     lock, ban = _lock_ban(sb, user_id)
     FORCE["lock"], FORCE["ban"] = lock - ban, ban
     model = _active_model(sb, user_id)
-    saved = {name: globals()[name] for name, _, _ in DECISIONS.values()} | {"CHIP_THRESHOLDS": dict(CHIP_THRESHOLDS)}
-    if model:
+    try:
+        if not model:
+            _plan_with_fallback(sb, user_id, horizon, profile, lock, ban)
+            return
         dec = model.get("decisions") or {}
-        for key, (name, lo, hi) in DECISIONS.items():
-            if isinstance(dec.get(key), (int, float)):
-                globals()[name] = min(hi, max(lo, float(dec[key])))
-                if name == "BENCH_WEIGHT":
-                    globals()["BENCH_WEIGHT_GK"] = globals()[name]
-        if isinstance(dec.get("chip_scale"), (int, float)):  # < 1 plays chips more readily, > 1 waits for bigger weeks
-            scale = min(2.0, max(0.5, float(dec["chip_scale"])))
-            globals()["CHIP_THRESHOLDS"] = {k: v * scale for k, v in CHIP_THRESHOLDS.items()}
         if horizon is None and isinstance(dec.get("horizon"), (int, float)) and dec["horizon"] >= 1:
             horizon = int(dec["horizon"])
-        LAB.update(name=model.get("name"), dials=model.get("dials") or {},
-                   hit_cost=float(dec["hit_cost"]) if isinstance(dec.get("hit_cost"), (int, float)) else None)
-        print(f"  Lab model '{model.get('name')}' (decisions {dec})")
-    saved["BENCH_WEIGHT_GK"] = BENCH_WEIGHT_GK
-    try:
+        # Side by side: first the plan Point Taken's model would make with the usual settings (not stored), ...
+        CAPTURE.clear()
+        CAPTURE["on"] = True
         try:
-            _run_plan(sb, user_id, horizon, profile)
-        except RuntimeError as exc:
-            if not (lock or ban):
-                raise
-            # No legal squad with these locks/bans (budget, 3-per-club, position counts): plan without them and
-            # say so on the Optimizer page (transfers.forced.ignored).
-            print(f"  lock/ban made the plan impossible ({exc}); planning without them")
-            FORCE["lock"], FORCE["ban"], FORCE["ignored"] = set(), set(), {1}
-            _run_plan(sb, user_id, horizon, profile)
+            _plan_with_fallback(sb, user_id, horizon, profile, lock, ban)
+        except Exception as exc:  # noqa: BLE001 — the comparison is optional; the user's plan must still be made
+            print(f"  comparison plan failed ({exc}); planning without it")
+        baseline = {k: v for k, v in CAPTURE.items() if k != "on"} or None
+        CAPTURE.clear()
+        FORCE["lock"], FORCE["ban"] = lock - ban, ban
+        FORCE.pop("ignored", None)
+        # ... then the user's plan on their model and decisions.
+        saved = apply_decisions(dec)
+        LAB.update(name=model.get("name"), dials=model.get("dials") or {}, baseline=baseline)
+        print(f"  Lab model '{model.get('name')}' (decisions {dec})")
+        try:
+            _plan_with_fallback(sb, user_id, horizon, profile, lock, ban)
+        finally:
+            restore_decisions(saved)
     finally:
         FORCE.pop("ignored", None)
         FORCE["lock"], FORCE["ban"] = set(), set()
         LAB.clear()
-        globals().update(saved)
+        CAPTURE.clear()
+
+
+def _plan_summary(path_res, gws, chips, captain) -> dict:
+    """A plan in brief for the Lab's side-by-side view."""
+    return {
+        "planned_pts": path_res["planned_pts"],
+        "captain": captain["web_name"] if captain else None,
+        "moves": [{"gw": st["gw"], "out": [o["web_name"] for o in st["out"]], "in": [i["web_name"] for i in st["in"]],
+                   "hits": st["hits"], "chip": st.get("chip")} for st in path_res["path"]],
+        "chips": [{"chip": c["chip"], "gw": c["plan_gw"]} for c in chips["all"] if c.get("plan_gw")],
+        "squads": [[p["fpl_id"] for p in sq] for sq in path_res["plan_squads"]],
+        "hits_by_gw": list(path_res["hits_by_gw"]),
+        "gws": list(gws[:len(path_res["plan_squads"])]),
+        "meta": {p["fpl_id"]: {"fpl_id": p["fpl_id"], "web_name": p["web_name"], "position": p["position"]}
+                 for sq in path_res["plan_squads"] for p in sq},
+    }
+
+
+def _plan_value(summary: dict, xp: dict) -> float:
+    """A plan's squads valued on a model's projections: best XI + captain each GW, minus FPL's -4 per hit
+    (chips not counted)."""
+    meta = summary["meta"]
+    total = 0.0
+    for g, ids, hits in zip(summary["gws"], summary["squads"], summary["hits_by_gw"]):
+        total += _plan_val_at([meta[i] for i in ids], xp, g)["xi_cap"] - 4 * hits
+    return round(total, 1)
 
 
 def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
@@ -1273,6 +1408,7 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
     if not all_gws:
         print("No projections found — run the model first.")
         return
+    xp_pt = xp_by_gw  # Point Taken's projections (for the side-by-side valuation)
     if "dials" in LAB:
         # The user's own model: their re-weighted projections replace ours for every player and GW.
         xp_by_gw = _lab_xp(sb, LAB["dials"])
@@ -1301,6 +1437,8 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
     xp_true = xp_by_gw
     if profile != "balanced":
         xp_by_gw = _profile_values(sb, xp_true, list(gws) + list(scan or []), profile)
+    if RULES.get("captain"):
+        RULES["capv"] = _captain_values(sb, xp_by_gw, set(gws) | set(scan or []), RULES["captain"])
 
     current_ids = set(state["ids"])
     cur_rows = (
@@ -1341,8 +1479,8 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
     solve_time = min(300.0, 45.0 + 7.0 * len(gws))
     global HIT_COST
     HIT_COST = risk.HIT_COST[profile]  # the hit charged in the plan; FPL's real -4 is what's reported
-    if LAB.get("hit_cost"):
-        HIT_COST = min(12.0, max(4.0, LAB["hit_cost"]))  # Lab decision: how reluctant to take a hit
+    if RULES.get("hit_cost"):
+        HIT_COST = RULES["hit_cost"]  # Lab decision: how reluctant to take a hit
     joint = JOINT_CHIPS and ft is not None
     try:
         if joint:
@@ -1419,6 +1557,25 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
     print(f"\nThis week's XI (captain {captain['web_name'] if captain else '?'}):")
     _print_squad(squad, captain)
 
+    if CAPTURE.get("on"):
+        CAPTURE.update(_plan_summary(path_res, gws, chips, captain))
+        return
+    compare = None
+    if LAB.get("baseline"):
+        b = LAB["baseline"]
+        mine = _plan_summary(path_res, gws, chips, captain)
+        compare = {
+            "model": LAB.get("name"),
+            "pt": {k: b[k] for k in ("planned_pts", "captain", "moves", "chips")},
+            "mine": {k: mine[k] for k in ("planned_pts", "captain", "moves", "chips")},
+            # each plan valued on both models' projections (XI + captain - hits; chips not counted)
+            "value": {"pt_on_pt": _plan_value(b, xp_pt), "mine_on_pt": _plan_value(mine, xp_pt),
+                      "pt_on_mine": _plan_value(b, xp_true), "mine_on_mine": _plan_value(mine, xp_true)},
+        }
+        v = compare["value"]
+        print(f"  side by side: on our projections yours {v['mine_on_pt']} vs ours {v['pt_on_pt']}; "
+              f"on yours {v['mine_on_mine']} vs {v['pt_on_mine']}")
+
     if not has_access(sb, user_id):
         # Free tier: only this week's no-hit moves are stored (the full plan never leaves the worker, so it can't
         # be read from optimizer_runs); `locked` carries the full plan's headline for the paywall.
@@ -1457,6 +1614,8 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
         "chip_now": chips["now"]["chip"] if chips["now"] else None,  # the chip to play this GW (one verdict)
         "risk": risk_info,  # profile used, and its cost in expected points vs Balanced
         "model": LAB.get("name"),  # the user's Lab model this plan was made on (None = Point Taken's)
+        "rules": {k: v for k, v in RULES.items() if k != "capv"} or None,  # the Lab decisions applied
+        "compare": compare,  # Lab: this plan vs Point Taken's (model + usual settings), valued on both models
         "planned_pts": path_res["planned_pts"],
         "hold_pts": round(hold_pts, 1),
         # The squad this plan was computed against, so the web can detect when the user's team has

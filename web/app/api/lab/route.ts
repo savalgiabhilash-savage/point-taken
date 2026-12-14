@@ -34,10 +34,16 @@ export async function POST(req: Request) {
   }
   if (b.action !== "save" && b.action !== "activate") return Response.json({ error: "Unknown action." }, { status: 400 });
 
-  const dials = cleanDials(b.dials);
-  // store only the dials moved from Point Taken's values, so the saved model reads as "what I changed"
-  const changed = Object.fromEntries(Object.entries(dials).filter(([k, v]) => DEFAULT_DIALS[k as keyof typeof DEFAULT_DIALS] !== v));
-  const row = { user_id: uid, name: (b.name ?? "").trim().slice(0, 40) || "My model", dials: changed, decisions: cleanDecisions(b.decisions), updated_at: new Date().toISOString() };
+  // store only the dials moved from Point Taken's values, so the saved model reads as "what I changed".
+  // The My model page sends dials, the Decisions page sends decisions: a field left out keeps its saved value.
+  const changed = () => Object.fromEntries(Object.entries(cleanDials(b.dials)).filter(([k, v]) => DEFAULT_DIALS[k as keyof typeof DEFAULT_DIALS] !== v));
+  const row = {
+    user_id: uid,
+    ...(b.name !== undefined || !b.id ? { name: (b.name ?? "").trim().slice(0, 40) || "My model" } : {}),
+    ...(b.dials !== undefined || !b.id ? { dials: changed() } : {}),
+    ...(b.decisions !== undefined || !b.id ? { decisions: cleanDecisions(b.decisions) } : {}),
+    updated_at: new Date().toISOString(),
+  };
 
   let id = b.id;
   if (id) {

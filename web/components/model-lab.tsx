@@ -2,10 +2,11 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, RotateCcw, Save, Wand2, Trash2, ChevronDown } from "lucide-react";
+import Link from "next/link";
+import { Loader2, RotateCcw, Save, Wand2, Trash2, ChevronDown, ChevronRight } from "lucide-react";
 import { toast } from "@/components/toast";
 import {
-  DIALS, GROUPS, PRESETS, DECISIONS, DEFAULT_DIALS, MAX_MODELS, cleanDials, labContext, labXp, bestXi,
+  DIALS, GROUPS, PRESETS, DEFAULT_DIALS, MAX_MODELS, cleanDials, labContext, labXp, bestXi,
   type Dials, type DialKey, type Decisions, type LabRow, type LabParts, type Position,
 } from "@/lib/model-lab";
 
@@ -41,7 +42,6 @@ export function ModelLab({ gw, rows, models: models0, past }: { gw: number | nul
   const [id, setId] = React.useState<string | undefined>(start?.id);
   const [name, setName] = React.useState(start?.name ?? "My model");
   const [dials, setDials] = React.useState<Dials>(cleanDials({ ...DEFAULT_DIALS, ...(start?.dials ?? {}) }));
-  const [dec, setDec] = React.useState<Decisions>(start?.decisions ?? {});
   const [pos, setPos] = React.useState<Position | "ALL">("ALL");
   const [open, setOpen] = React.useState<number | null>(null);
   const [busy, setBusy] = React.useState<string | null>(null);
@@ -70,7 +70,6 @@ export function ModelLab({ gw, rows, models: models0, past }: { gw: number | nul
     setId(m?.id);
     setName(m?.name ?? "My model");
     setDials(cleanDials({ ...DEFAULT_DIALS, ...(m?.dials ?? {}) }));
-    setDec(m?.decisions ?? {});
   };
   const preset = (pid: string) => {
     const p = PRESETS.find((x) => x.id === pid)!;
@@ -81,7 +80,7 @@ export function ModelLab({ gw, rows, models: models0, past }: { gw: number | nul
   const call = async (action: string, extra?: Record<string, unknown>) => {
     setBusy(action);
     try {
-      const res = await fetch("/api/lab", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action, id, name, dials, decisions: dec, ...extra }) });
+      const res = await fetch("/api/lab", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action, id, name, dials, ...extra }) });
       const d = await res.json();
       if (!res.ok) { toast(d.error ?? "Couldn't save", "error", "lab"); return null; }
       return d as { id?: string; replanning?: boolean };
@@ -96,7 +95,8 @@ export function ModelLab({ gw, rows, models: models0, past }: { gw: number | nul
     setId(nid);
     setModels((ms) => {
       const rest = ms.filter((m) => m.id !== nid).map((m) => (action === "activate" ? { ...m, active: false } : m));
-      const me = { id: nid, name, dials, decisions: dec, active: action === "activate" || !!ms.find((m) => m.id === nid)?.active };
+      const old = ms.find((m) => m.id === nid);
+      const me = { id: nid, name, dials, decisions: old?.decisions ?? {}, active: action === "activate" || !!old?.active };
       return [...rest, me];
     });
     if (action === "save") toast("Model saved", "success", "lab");
@@ -154,7 +154,7 @@ export function ModelLab({ gw, rows, models: models0, past }: { gw: number | nul
             {busy === "activate" ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4" />}Plan with this model
           </button>
           {active ? <button type="button" className={`${btn} border-border`} disabled={!!busy} onClick={stop}>Use Point Taken&apos;s</button> : null}
-          <button type="button" className={`${btn} border-border`} onClick={() => { setDials(DEFAULT_DIALS); setDec({}); }}><RotateCcw className="size-4" />Reset</button>
+          <button type="button" className={`${btn} border-border`} onClick={() => setDials(DEFAULT_DIALS)}><RotateCcw className="size-4" />Reset</button>
           {id ? <button type="button" aria-label="Delete model" className={`${btn} border-border text-rose-300`} disabled={!!busy} onClick={remove}><Trash2 className="size-4" /></button> : null}
         </div>
         <div className="mt-3">
@@ -200,34 +200,10 @@ export function ModelLab({ gw, rows, models: models0, past }: { gw: number | nul
               </details>
             );
           })}
-          <details className="group rounded-xl border border-border bg-card">
-            <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3">
-              <span className="font-medium">How to plan with it</span>
-              {Object.keys(dec).length ? <span className="rounded-full bg-brand-soft px-2 text-[11px]">{Object.keys(dec).length} changed</span> : null}
-              <ChevronDown className="ml-auto size-4 transition group-open:rotate-180" />
-            </summary>
-            <div className="space-y-3 border-t border-border/60 px-4 py-3">
-              <p className="text-xs text-muted-foreground">Used when you press Plan with this model: how the optimizer weighs weeks, hits, rolls, the bench and chips.</p>
-              {DECISIONS.map((d) => {
-                const v = dec[d.key] ?? d.def;
-                return (
-                  <label key={d.key} className="block">
-                    <span className="flex items-baseline justify-between gap-2 text-sm">
-                      <span>{d.label}</span>
-                      <span className={`tabular-nums text-xs ${dec[d.key] !== undefined ? "text-brand" : "text-muted-foreground"}`}>{d.fmt(v)}</span>
-                    </span>
-                    <input type="range" min={d.key === "hit_cost" ? 3.5 : d.min} max={d.max} step={d.step} value={d.key === "hit_cost" && !v ? 3.5 : v} aria-label={d.label}
-                      onChange={(e) => {
-                        let n = Number(e.target.value);
-                        if (d.key === "hit_cost" && n < 4) n = 0;
-                        setDec((x) => { const o = { ...x }; if (n === d.def) delete o[d.key]; else o[d.key] = n; return o; });
-                      }} className="w-full accent-[var(--brand)]" />
-                    <span className="block text-[11px] leading-snug text-muted-foreground">{d.help}</span>
-                  </label>
-                );
-              })}
-            </div>
-          </details>
+          <Link href="/lab/decisions" className="flex items-center justify-between rounded-xl border border-[#c084fc]/40 bg-[#c084fc]/5 px-4 py-3 text-sm hover:border-[#c084fc]">
+            <span><b>Next: set how you plan</b><span className="block text-xs text-muted-foreground">Weeks ahead, hits, captain style, bank and chips</span></span>
+            <ChevronRight className="size-4" />
+          </Link>
         </section>
 
         {/* Results */}

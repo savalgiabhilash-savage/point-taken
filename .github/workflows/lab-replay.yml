@@ -1,0 +1,41 @@
+# Model Lab replay: score one user's planning decisions on a past season (worker/fpl_worker/lab_replay.py).
+# Started by the web app (POST /api/lab/replay) with the lab_replays row id. ~15-30 min per run.
+# Requires repo secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
+name: lab-replay
+
+on:
+  workflow_dispatch:
+    inputs:
+      replay_id:
+        description: "lab_replays row id"
+        required: true
+
+concurrency:
+  group: lab-replay-${{ github.event.inputs.replay_id }}
+  cancel-in-progress: false
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: worker
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Sync dependencies
+        run: uv sync
+
+      - name: Replay
+        env:
+          IN_ID: ${{ github.event.inputs.replay_id }}
+        run: uv run python -m fpl_worker.lab_replay --id "$IN_ID"

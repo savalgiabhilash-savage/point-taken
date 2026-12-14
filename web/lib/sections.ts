@@ -1,6 +1,6 @@
-import { Shirt, Search, Sparkles, LifeBuoy, type LucideIcon } from "lucide-react";
+import { Shirt, Search, Sparkles, FlaskConical, LifeBuoy, type LucideIcon } from "lucide-react";
 
-// The app's 4 top-level tabs, one per job (MECE). Each has its own colour (header stripe and tag, active nav)
+// The app's 5 top-level tabs, one per job (MECE). Each has its own colour (header stripe and tag, active nav)
 // and pill sub-tabs. Colours are cool hues only: green, red and amber carry data meaning in this app. Page URLs are unchanged, so old links still work.
 export type Section = {
   key: string;
@@ -39,7 +39,16 @@ export const SECTIONS: Section[] = [
       { href: "/best", label: "Best XI" },
       { href: "/preview", label: "Preview" },
       { href: "/accuracy", label: "Accuracy" },
-      { href: "/lab", label: "Model Lab" },
+    ],
+  },
+  {
+    // Model Lab (Pro): your own model and planning decisions. Every decision screen says which model made it.
+    key: "lab", label: "Lab", Icon: FlaskConical, color: "#c084fc",
+    pages: [
+      { href: "/lab", label: "My model" },
+      { href: "/lab/decisions", label: "Decisions" },
+      { href: "/lab/plans", label: "Side by side" },
+      { href: "/lab/replay", label: "Replay" },
     ],
   },
   {

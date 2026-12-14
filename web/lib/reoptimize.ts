@@ -38,3 +38,19 @@ export async function triggerReoptimize(opts?: { horizon?: number; userId?: stri
     return { ok: false, status: null, error: e instanceof Error ? e.message : "fetch-failed" };
   }
 }
+
+/** Model Lab: start a season replay of a user's decisions (.github/workflows/lab-replay.yml). */
+export async function triggerLabReplay(replayId: string): Promise<DispatchResult> {
+  const token = [...(process.env.GITHUB_DISPATCH_TOKEN ?? "")].filter((c) => c.charCodeAt(0) !== 0xfeff).join("").trim();
+  if (!token) return { ok: false, status: null, error: "no-token" };
+  try {
+    const res = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/lab-replay.yml/dispatches`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "content-type": "application/json", "user-agent": "fpl-selector" },
+      body: JSON.stringify({ ref: "master", inputs: { replay_id: replayId } }),
+    });
+    return res.ok ? { ok: true, status: res.status } : { ok: false, status: res.status, error: (await res.text().catch(() => "")).slice(0, 200) };
+  } catch (e) {
+    return { ok: false, status: null, error: e instanceof Error ? e.message : "fetch-failed" };
+  }
+}
