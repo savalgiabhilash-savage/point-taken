@@ -9,7 +9,9 @@
 
   --plan-changes  Run by the 2-hourly refresh after re-optimizing: within PLAN_WINDOW_H of the deadline, if a
               user's plan for the coming GW changed (transfers, captain or chip, e.g. after team news), push
-              "Your GW12 plan changed: …". The first plan seen for a GW is only recorded.
+              "Your GW12 plan changed: …". The first plan seen for a GW is only recorded. Pro / trial only
+              (optimize.has_access, migration 0030); free users still get deadline reminders and injury alerts.
+              Same run: "Your Pro trial ends tomorrow" with what the user's full plan is worth, once per user.
   Email (with --deadline): users who opted in (profiles.email_digest, migration 0025) also get the deadline
               reminder by email, once per GW. Needs RESEND_API_KEY and EMAIL_FROM; without them email is skipped.
 
@@ -24,17 +26,19 @@ from __future__ import annotations
 import argparse
 import json
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import httpx
 from dotenv import load_dotenv
 from pywebpush import WebPushException, webpush
 
 from . import db
+from .optimize import has_access
 
 SUBJECT = "https://pointtakenfpl.com"
 DEADLINE_WINDOW_H = 3
 PLAN_WINDOW_H = 48
+TRIAL_NOTICE_H = 30  # "trial ends tomorrow" goes out once, when the trial has under this many hours left
 STATUS = {"d": "doubtful", "i": "injured", "s": "suspended", "u": "unavailable", "n": "not in the squad"}
 
 
@@ -172,6 +176,8 @@ def plan_changes(sb, key: str) -> None:
     if (dl - datetime.now(timezone.utc)).total_seconds() > PLAN_WINDOW_H * 3600:
         return
     for uid, subs in _subs(sb, "deadline").items():
+        if not has_access(sb, uid):
+            continue
         p = _plan(sb, uid)
         if not p:
             continue
@@ -186,6 +192,33 @@ def plan_changes(sb, key: str) -> None:
         n = _send(sb, subs, {"title": f"Your GW{gw} plan changed", "body": text, "url": "/optimizer", "tag": f"plan-{gw}"}, key)
         _log(sb, uid, "plan", [ref], sent=n > 0)
         print(f"  notify: plan change GW{gw} → {uid[:8]} ({n} device(s))")
+
+
+def trial_ending(sb, key: str) -> None:
+    """Once, about a day before a user's Pro trial ends (migration 0030): what the full plan is worth to them now,
+    so the end of the trial shows what Pro does rather than a bare countdown. Skipped for paid Pro."""
+    now = datetime.now(timezone.utc)
+    soon = (now + timedelta(hours=TRIAL_NOTICE_H)).isoformat()
+    try:
+        rows = sb.table("billing").select("user_id, trial_until, pro_until").gt("trial_until", now.isoformat()) \
+            .lte("trial_until", soon).execute().data
+    except Exception:  # noqa: BLE001 — before migration 0030
+        return
+    subs_by = _subs(sb, "deadline")
+    for r in rows:
+        uid = r["user_id"]
+        if uid not in subs_by or (r.get("pro_until") and r["pro_until"] > now.isoformat()):
+            continue
+        if _logged(sb, uid, "trial"):
+            continue
+        run = sb.table("optimizer_runs").select("expected_gain, horizon").eq("user_id", uid).limit(1).execute().data
+        gain = run[0].get("expected_gain") if run else None
+        h = run[0].get("horizon") if run else None
+        body = (f"Your {h}-week plan is worth {gain:+.1f} projected points. Keep it, chips and the Planner with Pro."
+                if gain is not None and h else "Keep your full plan, chip timing and the Planner with Pro.")
+        n = _send(sb, subs_by[uid], {"title": "Your Pro trial ends tomorrow", "body": body, "url": "/pricing", "tag": "trial"}, key)
+        _log(sb, uid, "trial", ["ending"], sent=n > 0)
+        print(f"  notify: trial ending → {uid[:8]} ({n} device(s))")
 
 
 def email_deadline(sb) -> None:
@@ -293,6 +326,7 @@ def main() -> None:
         injuries(sb, key)
     if args.plan_changes:
         plan_changes(sb, key)
+        trial_ending(sb, key)
 
 
 if __name__ == "__main__":

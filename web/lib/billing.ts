@@ -11,7 +11,15 @@ export type CreditsState = {
   allowance: number; used: number; monthly_left: number; topup: number; left: number;
   pro_until: string | null; pro_status: string | null; own_key_until: string | null; can_manage: boolean;
   has_key: boolean; key_last4: string | null; ok?: boolean;
+  // Pro features (migration 0030): owner, paid Pro or the free trial. Undefined before 0030 → treated as access.
+  access?: boolean; trial?: boolean; trial_until?: string | null; pay_source?: string | null;
 };
+
+/** Pro features for the signed-in user (paywall gates). Fails open before migration 0030 (old, all-free app). */
+export async function proAccess(sb: SupabaseClient): Promise<{ access: boolean; state: CreditsState | null }> {
+  const state = await creditsState(sb);
+  return { access: state?.access ?? true, state };
+}
 
 export async function creditsState(sb: SupabaseClient): Promise<CreditsState | null> {
   const { data, error } = await sb.rpc("credits_state");

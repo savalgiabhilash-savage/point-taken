@@ -19,7 +19,9 @@ export default function TermsPage() {
       </ul>
       <h2>Plans, credits and payment</h2>
       <ul>
-        <li>Free accounts get a monthly credit allowance. Pro is a monthly subscription that renews until you cancel; cancelling keeps Pro until the end of the paid month.</li>
+        <li>Free accounts get the research pages, this week&apos;s best move and a monthly credit allowance. Pro adds the multi-week plan, chip timing and the other Pro features listed on the Pricing page.</li>
+        <li>Free trial: the first time an FPL team is connected, the account gets Pro features free for 7 days (at least until the next deadline), once per FPL team. No payment details are taken and nothing is charged when it ends; the account simply returns to Free. Trial accounts keep the free credit allowance.</li>
+        <li>Pro is a monthly subscription that renews until you cancel; cancelling keeps Pro until the end of the paid month. The Pro season pass is one payment for Pro until 31 July of the season it was bought in and does not renew.</li>
         <li>Top-up credits never expire while the service runs. The Own-key pass lasts until 31 July of the season it was bought in; with it, AI features use your own Anthropic API key and Anthropic bills you for that use.</li>
         <li>Payments are processed by Dodo Payments, our merchant of record, which also handles sales tax and invoices.</li>
         <li>We may change prices with notice; changes don&apos;t affect a period you have already paid for.</li>

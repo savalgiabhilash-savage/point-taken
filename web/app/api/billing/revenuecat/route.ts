@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { triggerReoptimize } from "@/lib/reoptimize";
 import { adminClient } from "@/lib/billing";
 import { TOPUP_CREDITS, productForStore, seasonEnd } from "@/lib/pricing";
 
@@ -78,6 +79,10 @@ export async function POST(req: Request) {
     if (product === "topup") {
       const { error } = await db.rpc("add_topup", { uid: userId, delta: refunded ? -TOPUP_CREDITS : TOPUP_CREDITS });
       if (error) return fail(`db error: ${error.message}`);
+    } else if (product === "pro_season") {
+      row.pro_until = refunded ? now : seasonEnd().toISOString();
+      row.pro_status = refunded ? "refunded" : "season";
+      row.pay_source = e.store === "PLAY_STORE" ? "play_store" : "app_store";
     } else {
       row.own_key_until = refunded ? now : seasonEnd().toISOString();
     }
@@ -87,5 +92,6 @@ export async function POST(req: Request) {
 
   const { error } = await db.from("billing").upsert({ user_id: userId, ...row }, { onConflict: "user_id" });
   if (error) return fail(`db error: ${error.message}`);
+  if ("pro_until" in row) await triggerReoptimize({ userId }); // full plan now (or back to "best for this week")
   return new Response("ok", { status: 200 });
 }

@@ -3,6 +3,8 @@ import { PageHeader } from "@/components/shell";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { myLeagues, rivalView, type KeyPlayer, type RivalView } from "@/lib/rivals";
 import { playerHref } from "@/lib/player-slug";
+import { Paywall } from "@/components/paywall";
+import { proAccess } from "@/lib/billing";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Mini-league rivals", robots: { index: false } };
@@ -69,6 +71,8 @@ export default async function LeaguesPage({ searchParams }: { searchParams: Prom
   if (!leagues.length && !error) return wrap(<p className="mt-4 text-sm text-muted-foreground">You&apos;re not in a private classic league of 50 managers or fewer. Join one on the FPL site and it shows up here.</p>);
   if (!view) return wrap(<p className="mt-4 text-sm text-amber-400">Couldn&apos;t load your leagues from FPL ({error}). Try again in a minute.</p>);
 
+  // Free: the table and captains. Pro: chance to win, threats and your edges (the deep-dive).
+  const { access } = await proAccess(sb);
   const me = view.rows.find((r) => r.me);
   const leader = view.rows[0];
   const sameCap = me?.captain ? view.rows.filter((r) => !r.me && r.captain === me.captain).length : 0;
@@ -87,7 +91,7 @@ export default async function LeaguesPage({ searchParams }: { searchParams: Prom
         {[
           ["Your rank", me ? `${me.rank} of ${view.rows.length}` : "—"],
           ["Gap to 1st", me ? (me.rank === 1 ? `+${me.total - (view.rows[1]?.total ?? me.total)} ahead` : `${me.total - leader.total} pts`) : "—"],
-          ["Chance to win", me ? `${me.winPct < 1 && me.winPct > 0 ? "<1" : Math.round(me.winPct)}%` : "—"],
+          ["Chance to win", !access ? "Pro" : me ? `${me.winPct < 1 && me.winPct > 0 ? "<1" : Math.round(me.winPct)}%` : "—"],
           ["GWs left", String(view.gwsLeft)],
         ].map(([l, v]) => (
           <div key={l} className="rounded-lg border border-border bg-card p-3">
@@ -102,7 +106,7 @@ export default async function LeaguesPage({ searchParams }: { searchParams: Prom
           <thead>
             <tr className="bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
               <th className="px-3 py-2">#</th><th className="px-3 py-2">Team</th><th className="px-3 py-2 text-right">Total</th><th className="px-3 py-2 text-right">Gap</th>
-              <th className="px-3 py-2 text-right">GW{view.gw}</th><th className="px-3 py-2">Captain</th><th className="px-3 py-2">Chips left</th><th className="px-3 py-2 text-right">Win</th>
+              <th className="px-3 py-2 text-right">GW{view.gw}</th><th className="px-3 py-2">Captain</th><th className="px-3 py-2">Chips left</th>{access ? <th className="px-3 py-2 text-right">Win</th> : null}
             </tr>
           </thead>
           <tbody>
@@ -115,17 +119,21 @@ export default async function LeaguesPage({ searchParams }: { searchParams: Prom
                 <td className="px-3 py-2 text-right font-mono tabular-nums">{r.lastGw}</td>
                 <td className="px-3 py-2">{r.captain ?? "—"}{r.chipPlayed ? <span className="ml-1 rounded bg-amber-400/15 px-1 text-[10px] text-amber-200">{r.chipPlayed}</span> : null}</td>
                 <td className="px-3 py-2"><div className="flex gap-1">{r.chipsLeft.length ? r.chipsLeft.map((c) => <span key={c} className="rounded border border-border px-1 text-[10px]">{c}</span>) : <span className="text-xs text-muted-foreground">none</span>}</div></td>
-                <td className="px-3 py-2 text-right font-mono tabular-nums">{r.winPct < 1 && r.winPct > 0 ? "<1" : Math.round(r.winPct)}%</td>
+                {access ? <td className="px-3 py-2 text-right font-mono tabular-nums">{r.winPct < 1 && r.winPct > 0 ? "<1" : Math.round(r.winPct)}%</td> : null}
               </tr>
             ))}
           </tbody>
         </table>
       </section>
 
+      {access ? (
       <section className="mt-6 grid gap-4 md:grid-cols-2">
         <Players title="Threats" sub={`Players your rivals have that you don't start; swing = next-GW xPts × (your share − theirs)`} list={view.threats} />
         <Players title="Your edges" sub="Players you start that few rivals have" list={view.edges} />
       </section>
+      ) : (
+        <Paywall title="How to catch your rivals" preview={false} lines={["Threats: the players your rivals have that you don't, and what each could swing", "Your edges: the players that can win you the league", "Every manager's chance to win, from thousands of simulated finishes"]} />
+      )}
 
       {view.captains.length ? (
         <section className="mt-6 rounded-2xl border border-border bg-card p-4">

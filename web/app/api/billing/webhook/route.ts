@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { adminClient } from "@/lib/billing";
 import { DODO, dodo, productFor } from "@/lib/payments";
 import { TOPUP_CREDITS, seasonEnd } from "@/lib/pricing";
+import { triggerReoptimize } from "@/lib/reoptimize";
 
 export const runtime = "nodejs";
 
@@ -9,7 +10,8 @@ export const runtime = "nodejs";
 // payment.succeeded, refund.succeeded and the subscription.* events). Standard Webhooks signing: HMAC-SHA256 over
 // "<webhook-id>.<webhook-timestamp>.<raw body>" with the base64 secret after "whsec_", sent as "v1,<base64>"
 // entries in webhook-signature. Retries are de-duplicated by webhook-id (pay_events). Then `billing` is updated
-// with the service role: Pro until the next billing date, Own-key pass until 31 July, top-ups +300, refunds undo.
+// with the service role: Pro until the next billing date, Pro season pass and Own-key pass until 31 July, top-ups
+// +300, refunds undo.
 
 type Data = {
   payload_type?: string;
@@ -98,6 +100,11 @@ export async function POST(req: Request) {
       if (e) return fail(`db error: ${e.message}`);
     } else if (product === "season") {
       row.own_key_until = refunded ? new Date().toISOString() : seasonEnd().toISOString();
+    } else if (product === "pro_season") {
+      // Pro season pass (one payment): Pro until 31 July. A refund ends it now.
+      row.pro_until = refunded ? new Date().toISOString() : seasonEnd().toISOString();
+      row.pro_status = refunded ? "refunded" : "season";
+      row.pay_source = "dodo";
     } else {
       return new Response("ignored", { status: 200 });
     }
@@ -108,5 +115,7 @@ export async function POST(req: Request) {
 
   const { error } = await db.from("billing").upsert({ user_id: userId, ...row }, { onConflict: "user_id" });
   if (error) return fail(`db error: ${error.message}`);
+  // Pro changed: re-plan now, so the full plan (or, after it ends, "best for this week") replaces the old one.
+  if ("pro_until" in row) await triggerReoptimize({ userId });
   return new Response("ok", { status: 200 });
 }

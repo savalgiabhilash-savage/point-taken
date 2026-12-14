@@ -213,12 +213,16 @@ def snapshot_predictions(sb, pool, xp_by_gw, gw, fpl_ep: dict[int, float] | None
         sb, "projections", "player_id, gw, x_appearance_pts, exp_minutes:components->exp_minutes, "
         "level_mult:components->level_calibration, pos_mult:components->calibration",
         eq=("gw", gw), eq2=("model_version", MODEL_VERSION))}
+    # Model Lab (migration 0031): the projection's parts and the inputs behind them, in the shape the web's
+    # lib/model-lab.ts reads (LAB_COLS), so users' own models can be scored against actual points for this GW.
+    lab = {r["player_id"]: _lab_row(r) for r in _all(sb, "projections", LAB_COLS, eq=("gw", gw), eq2=("model_version", MODEL_VERSION))}
     rows = [{"gw": gw, "player_id": p["fpl_id"], "position": p["position"],
              "predicted_xp": round(xp_by_gw[p["fpl_id"]][gw], 3),
              "exp_minutes": _round(extra.get(p["fpl_id"], {}).get("exp_minutes"), 1),
              "x_app_pts": _round(extra.get(p["fpl_id"], {}).get("x_appearance_pts"), 3),
              "level_mult": _round(extra.get(p["fpl_id"], {}).get("level_mult") or 1.0, 3),
              "pos_mult": _round(extra.get(p["fpl_id"], {}).get("pos_mult") or 1.0, 3),
+             "lab": lab.get(p["fpl_id"]),
              **({"fpl_ep": fpl_ep.get(p["fpl_id"])} if fpl_ep is not None else {})}
             for p in pool if gw in xp_by_gw.get(p["fpl_id"], {})]
     # Replace the unscored snapshot for this GW rather than upserting over it, so players who have
@@ -226,9 +230,9 @@ def snapshot_predictions(sb, pool, xp_by_gw, gw, fpl_ep: dict[int, float] | None
     # The GW only changes at the deadline (model uses FPL's is_next), so the last pre-deadline run is
     # the snapshot that gets scored.
     sb.table("prediction_log").delete().eq("gw", gw).eq("scored", False).execute()
-    # Optional columns by migration: pos_mult 0023, fpl_ep 0010, exp_minutes/x_app_pts 0014, level_mult 0016.
+    # Optional columns by migration: lab 0031, pos_mult 0023, fpl_ep 0010, exp_minutes/x_app_pts 0014, level_mult 0016.
     # Drop the newest first, then all of them, so the prediction itself is always stored.
-    for optional in (set(), {"pos_mult"}, {"pos_mult", "fpl_ep", "exp_minutes", "x_app_pts", "level_mult"}):
+    for optional in (set(), {"lab"}, {"lab", "pos_mult"}, {"lab", "pos_mult", "fpl_ep", "exp_minutes", "x_app_pts", "level_mult"}):
         try:
             db.upsert(sb, "prediction_log", [{k: v for k, v in r.items() if k not in optional} for r in rows],
                       on_conflict="gw,player_id")
@@ -240,6 +244,24 @@ def snapshot_predictions(sb, pool, xp_by_gw, gw, fpl_ep: dict[int, float] | None
 
 
 # --- helpers ------------------------------------------------------------------
+
+# The columns web/lib/model-lab.ts LAB_COLS selects (components flattened); keep the two in step.
+LAB_KEYS = ("calibration", "level_calibration", "crowd_pts", "p_start", "atk_mult", "p_cs", "rest_days", "opponents",
+            "range", "f", "why")
+LAB_COLS = ("player_id, x_pts, x_appearance_pts, x_goals_pts, x_assist_pts, x_cs_pts, x_saves_pts, x_defcon_pts, "
+            "x_bonus_pts, x_deductions_pts, components")
+
+
+def _lab_row(r: dict) -> dict:
+    c = r.get("components") or {}
+    out = {k: v for k, v in r.items() if k not in ("components", "player_id")}
+    for k in LAB_KEYS:
+        v = c.get(k)
+        if k == "range" and isinstance(v, dict):
+            v = {kk: vv for kk, vv in v.items() if kk != "p_ge"}  # the full curve isn't needed to score a model
+        out[k] = v
+    return out
+
 
 def _round(v, nd: int):
     return None if v is None else round(float(v), nd)

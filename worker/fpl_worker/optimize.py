@@ -29,6 +29,7 @@ from . import db
 from .fpl_client import FplClient
 from .model import LAST_GW, MODEL_VERSION
 from . import risk
+from . import model_lab
 from .sync_team import CHIP_HALF_END, selling_prices
 from .active_users import active_profiles
 
@@ -1142,13 +1143,78 @@ def _last_horizon(sb, user_id, default=DEFAULT_HORIZON):
     picked via the Optimizer's "Optimize my squad" control, instead of reverting to the default."""
     try:
         rows = (
-            sb.table("optimizer_runs").select("horizon").eq("user_id", user_id)
+            sb.table("optimizer_runs").select("horizon, objective").eq("user_id", user_id)
             .order("created_at", desc=True).limit(1).execute().data
         )
-        h = rows[0].get("horizon") if rows else None
+        # A free-tier run ("best for this week") isn't the user's horizon choice, so don't make it sticky.
+        h = rows[0].get("horizon") if rows and rows[0].get("objective") != "best_this_week" else None
         return int(h) if h else default
     except Exception:  # noqa: BLE001 — table/column may be missing; fall back to the default
         return default
+
+
+def has_access(sb, user_id) -> bool:
+    """Pro features (migration 0030 has_access: owner, paid Pro or the 7-day trial). The shared demo ("me") always
+    has them; so does everyone before 0030 is run (the old, all-free behaviour)."""
+    if user_id == "me":
+        return True
+    try:
+        return bool(sb.rpc("has_access", {"uid": user_id}).execute().data)
+    except Exception:  # noqa: BLE001 — before migration 0030
+        return True
+
+
+# Free tier = "best for this week": a one-week plan on free transfers only (a hit is never worth this). The season
+# replay (optimizer_backtest --horizon 1 --hit-cost 100) scores it ~28 pts/season better than the one-week plan
+# with hits, and ~354 below the full plan with chips: that gap is what Pro sells.
+FREE_HIT_COST = 100
+
+
+def _free_week(universe, budget, current_ids, ft0, ft, gws, xp_true, hold_pts) -> tuple[dict, float]:
+    """This week's best moves without hits (path_res shape), and their worth over `gws` if the squad is then held
+    (vs holding the current squad), so free users can compare it with the full plan's gain."""
+    global HIT_COST
+    HIT_COST = FREE_HIT_COST
+    try:
+        res = _solve_path(universe, budget, current_ids, ft0, gws[:1], xp_true, ft_unlimited=(ft is None),
+                          time_limit=60.0)
+    finally:
+        HIT_COST = 4
+    pts = 0.0
+    for g in gws:
+        val, xi, _ = _best_xi(_owned_at_gw(res["gw0_squad"], xp_true, g))
+        pts += val + max((p["xp"] for p in xi), default=0.0)
+    return res, round(pts - hold_pts, 1)
+
+
+# Model Lab (migration 0031): the user's active model, set per user by run_plan like FORCE. dials re-weight the
+# projections (model_lab.py); decisions override the optimizer settings below for that user only.
+LAB: dict = {}
+DECISIONS = {  # key: (module setting, min, max)
+    "decay": ("DECAY", 0.7, 1.0), "bench": ("BENCH_WEIGHT", 0.0, 0.4), "ft_value": ("FT_VALUE", 0.0, 3.0),
+}
+_LAB_CACHE: dict = {}
+
+
+def _active_model(sb, user_id) -> dict | None:
+    """The user's active Lab model, if they have Pro access (owner / paid / trial); None before migration 0031."""
+    if user_id == "me":
+        return None
+    try:
+        rows = (sb.table("user_models").select("name, dials, decisions").eq("user_id", user_id).eq("active", True)
+                .limit(1).execute().data)
+    except Exception:  # noqa: BLE001 — before migration 0031
+        return None
+    return rows[0] if rows and has_access(sb, user_id) else None
+
+
+def _lab_xp(sb, dials: dict) -> dict[int, dict[int, float]]:
+    """Every player's projection per GW under the dials. Projections and players are read once per process."""
+    if "rows" not in _LAB_CACHE:
+        _LAB_CACHE["rows"] = model_lab.fetch_rows(sb, MODEL_VERSION)
+        _LAB_CACHE["players"] = {p["fpl_id"]: p for p in sb.table("players").select(
+            "fpl_id, position, now_cost, form, ict_index").execute().data}
+    return model_lab.xp_by_gw(_LAB_CACHE["rows"], _LAB_CACHE["players"], dials)
 
 
 def _lock_ban(sb, user_id) -> tuple[set[int], set[int]]:
@@ -1166,6 +1232,24 @@ def _lock_ban(sb, user_id) -> tuple[set[int], set[int]]:
 def run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
     lock, ban = _lock_ban(sb, user_id)
     FORCE["lock"], FORCE["ban"] = lock - ban, ban
+    model = _active_model(sb, user_id)
+    saved = {name: globals()[name] for name, _, _ in DECISIONS.values()} | {"CHIP_THRESHOLDS": dict(CHIP_THRESHOLDS)}
+    if model:
+        dec = model.get("decisions") or {}
+        for key, (name, lo, hi) in DECISIONS.items():
+            if isinstance(dec.get(key), (int, float)):
+                globals()[name] = min(hi, max(lo, float(dec[key])))
+                if name == "BENCH_WEIGHT":
+                    globals()["BENCH_WEIGHT_GK"] = globals()[name]
+        if isinstance(dec.get("chip_scale"), (int, float)):  # < 1 plays chips more readily, > 1 waits for bigger weeks
+            scale = min(2.0, max(0.5, float(dec["chip_scale"])))
+            globals()["CHIP_THRESHOLDS"] = {k: v * scale for k, v in CHIP_THRESHOLDS.items()}
+        if horizon is None and isinstance(dec.get("horizon"), (int, float)) and dec["horizon"] >= 1:
+            horizon = int(dec["horizon"])
+        LAB.update(name=model.get("name"), dials=model.get("dials") or {},
+                   hit_cost=float(dec["hit_cost"]) if isinstance(dec.get("hit_cost"), (int, float)) else None)
+        print(f"  Lab model '{model.get('name')}' (decisions {dec})")
+    saved["BENCH_WEIGHT_GK"] = BENCH_WEIGHT_GK
     try:
         try:
             _run_plan(sb, user_id, horizon, profile)
@@ -1180,6 +1264,8 @@ def run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
     finally:
         FORCE.pop("ignored", None)
         FORCE["lock"], FORCE["ban"] = set(), set()
+        LAB.clear()
+        globals().update(saved)
 
 
 def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
@@ -1187,6 +1273,14 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
     if not all_gws:
         print("No projections found — run the model first.")
         return
+    if "dials" in LAB:
+        # The user's own model: their re-weighted projections replace ours for every player and GW.
+        xp_by_gw = _lab_xp(sb, LAB["dials"])
+        for pid, by in xp_by_gw.items():
+            xpn_by_id[pid] = by.get(all_gws[0], 0.0)
+            xp5_by_id[pid] = sum(by.get(g, 0.0) for g in all_gws[:5])
+        for p in pool:
+            p["xpn"] = round(xpn_by_id.get(p["fpl_id"], 0.0), 3)
     state = _current_state(sb, user_id)
     if not state:
         print(f"[{user_id[:8]}] no squad synced — skipping.")
@@ -1247,6 +1341,8 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
     solve_time = min(300.0, 45.0 + 7.0 * len(gws))
     global HIT_COST
     HIT_COST = risk.HIT_COST[profile]  # the hit charged in the plan; FPL's real -4 is what's reported
+    if LAB.get("hit_cost"):
+        HIT_COST = min(12.0, max(4.0, LAB["hit_cost"]))  # Lab decision: how reluctant to take a hit
     joint = JOINT_CHIPS and ft is not None
     try:
         if joint:
@@ -1323,6 +1419,30 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
     print(f"\nThis week's XI (captain {captain['web_name'] if captain else '?'}):")
     _print_squad(squad, captain)
 
+    if not has_access(sb, user_id):
+        # Free tier: only this week's no-hit moves are stored (the full plan never leaves the worker, so it can't
+        # be read from optimizer_runs); `locked` carries the full plan's headline for the paywall.
+        free, free_gain = _free_week(universe, budget, current_ids, ft0, ft, gws, xp_true, hold_pts)
+        step = free["path"][0]
+        fsquad = free["gw0_squad"]
+        transfers = {
+            "out": step["out"], "in": step["in"], "num": step["num"],
+            "free_transfers": None if ft is None else ft0, "hits": 0, "hit_cost": 0,
+            "path": [step], "chips": [], "chip_reco": None, "chip_now": None,
+            "risk": {"profile": "balanced"},
+            # Valued like the full plan (over all `gws`, squad then held), so it compares with holding and Pro.
+            "planned_pts": round(hold_pts + free_gain, 1), "hold_pts": round(hold_pts, 1),
+            "based_on": sorted(current_ids),
+            "forced": {"lock": [], "ban": [], "ignored": False},
+            "sell": {str(k): v for k, v in sell.items()},
+            "locked": {"horizon": len(gws), "plan_gain": gain, "free_gain": free_gain,
+                       "chips": sum(1 for c in chips["all"] if c.get("plan_gw") or c.get("play_now"))},
+        }
+        print(f"\nFree tier: this week's moves {free_gain:+.1f} over {len(gws)} GWs (full plan {gain:+.1f}); stored only these.")
+        _write_run(sb, gws[0], fsquad, next((p for p in fsquad if p["is_captain"]), None), transfers=transfers,
+                   gain=free_gain, objective="best_this_week", horizon=len(gws), chip_reco=None, user_id=user_id)
+        return
+
     immediate = path[0]
     transfers = {
         "out": immediate["out"],
@@ -1336,6 +1456,7 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
         "chip_reco": chips["reco"],
         "chip_now": chips["now"]["chip"] if chips["now"] else None,  # the chip to play this GW (one verdict)
         "risk": risk_info,  # profile used, and its cost in expected points vs Balanced
+        "model": LAB.get("name"),  # the user's Lab model this plan was made on (None = Point Taken's)
         "planned_pts": path_res["planned_pts"],
         "hold_pts": round(hold_pts, 1),
         # The squad this plan was computed against, so the web can detect when the user's team has

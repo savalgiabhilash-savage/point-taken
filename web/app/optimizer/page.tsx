@@ -13,6 +13,8 @@ import { PlanWeeks } from "@/components/planner";
 import { loadPlanData } from "@/lib/planner-data";
 import { current, type Chip as PlanChip, type Plan } from "@/lib/planner";
 import { DecisionLines } from "@/components/decision-lines";
+import { Paywall, type Locked } from "@/components/paywall";
+import { proAccess } from "@/lib/billing";
 import { captainLines, chipLines, hitLines, loadMoveInfo, rollLines, transferLines } from "@/lib/move-risk";
 
 export const dynamic = "force-dynamic";
@@ -66,6 +68,7 @@ type Chip = {
 };
 
 type Transfers = {
+  locked?: Locked; // free tier ("best for this week"): the full plan's headline, for the paywall
   out: Move[];
   in: Move[];
   num: number;
@@ -195,7 +198,18 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
     .limit(1);
   const run = runs?.[0];
 
+  const { access, state: billing } = await proAccess(supabase);
+
   if (view === "planner") {
+    if (!access) {
+      return (
+        <main className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-8">
+          <PageHeader title="Transfer planner" />
+          <ViewToggle view="planner" />
+          <Paywall title="Plan your own moves, week by week" lines={["Try any transfer and see your best XI, captain and points for every week ahead", "Compare your plan with the optimizer's, side by side", "Saved to your account"]} />
+        </main>
+      );
+    }
     const tr = (run?.transfers ?? null) as Transfers | null;
     const [data, { data: saved }] = await Promise.all([
       loadPlanData(supabase, userId, tr?.sell ?? {}),
@@ -282,9 +296,13 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
     currentIds.length > 0 &&
     (currentIds.length !== basedOn.length || currentIds.some((id, i) => id !== basedOn[i]));
   const horizon = (run.horizon as number | null) ?? 5;
-  const chipReco = (run.chip_reco as string | null) ?? transfers?.chip_reco ?? null;
-  const path = transfers?.path ?? null;
-  const chips = transfers?.chips ?? null;
+  // Free tier (migration 0030): only this week's moves. A run made during a trial that just ended can still hold
+  // the full plan until the next refresh (≤2h): show only its first week then too.
+  const free = !access;
+  const locked = free ? (transfers?.locked ?? null) : null;
+  const chipReco = free ? null : ((run.chip_reco as string | null) ?? transfers?.chip_reco ?? null);
+  const path = free ? (transfers?.path ?? []).slice(0, 1) : (transfers?.path ?? null);
+  const chips = free ? [] : (transfers?.chips ?? null);
   const hasSpecialGw = (chips ?? []).some((c) => c.gw_type === "DGW" || c.gw_type === "BGW");
 
   const toSP = (p: OptPlayer): SquadPlayer => ({
@@ -377,7 +395,14 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-8">
-      <PageHeader title="Transfer optimizer">
+      <PageHeader title={free ? "Best for this week" : "Transfer optimizer"}>
+        {free ? (
+          <ul>
+            <li>• Your best moves this week using only your free transfers (never a hit), and your captain</li>
+            <li>• Valued over the next {horizon} gameweeks against keeping your squad as it is</li>
+            <li>• Pro plans every week ahead together: when to transfer, roll, take a hit and play each chip</li>
+          </ul>
+        ) : (
         <ul>
           <li>• A plan for your squad over the next {horizon} gameweeks</li>
           <li>• Which week to transfer, when to roll a free transfer, when a −4 hit pays off</li>
@@ -388,9 +413,24 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
           </li>
           <li>• Every move, captain and chip shows why it&apos;s recommended and its risks; tap the i for the full numbers</li>
         </ul>
+        )}
       </PageHeader>
       <ViewToggle view="plan" />
+      {billing?.trial && billing.trial_until ? (
+        <p className="mt-3 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs">
+          Pro trial: every feature is unlocked until{" "}
+          <b>{new Date(billing.trial_until).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}</b>.{" "}
+          <Link href="/pricing" className="text-brand hover:underline">Keep Pro</Link>
+        </p>
+      ) : null}
 
+      {free ? (
+        <Paywall
+          title="Unlock your full transfer plan"
+          locked={locked}
+          lines={["Every week ahead planned together: transfers, rolls, hits and chips", "Lock or ban players and choose your play style", "Planner, rivals deep-dive and plan-change alerts"]}
+        />
+      ) : (
       <OptimizeControls
         initialHorizon={horizon}
         maxHorizon={maxHorizon}
@@ -400,6 +440,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
         lock={pinned(lb?.plan_lock as number[] | null)}
         ban={pinned(lb?.plan_ban as number[] | null)}
       />
+      )}
       {transfers?.forced?.ignored ? (
         <p className="mt-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
           Your locks and bans left no legal squad (budget, 3 per club or positions), so this plan ignores them. Remove one and re-plan.
@@ -476,7 +517,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
         {/* Transfer path */}
         <section>
           <div className="mb-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            Transfer path
+            {free ? "This week" : "Transfer path"}
           </div>
           {path && path.length > 0 ? (
             <ol className="space-y-2">
@@ -581,6 +622,8 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
                 );
               })}
             </ul>
+          ) : free ? (
+            <p className="text-sm text-muted-foreground">Chip timing is part of Pro: when to play Wildcard, Free Hit, Bench Boost and Triple Captain{locked?.chips ? ` (${locked.chips} chip${locked.chips === 1 ? "" : "s"} planned for you)` : ""}.</p>
           ) : (
             <p className="text-sm text-muted-foreground">No chip analysis (run --plan).</p>
           )}

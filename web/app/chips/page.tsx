@@ -3,6 +3,8 @@ import { createServerSupabase } from "@/lib/supabase/server";
 import { ChipStrategy, type ChipEntry } from "@/components/chip-strategy";
 import { opponentLabels } from "@/lib/fixtures";
 import { PageHeader } from "@/components/shell";
+import { Paywall } from "@/components/paywall";
+import { proAccess } from "@/lib/billing";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +20,18 @@ export default async function ChipsPage() {
         <p className="mt-4 text-sm text-muted-foreground">
           <Link href="/login" className="text-brand hover:underline">Log in</Link> to see chip guidance for your own squad.
         </p>
+      </main>
+    );
+  }
+
+  if (!(await proAccess(supabase)).access) {
+    return (
+      <main className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-8">
+        <PageHeader title="Chips" />
+        <Paywall
+          title="Know exactly when to play each chip"
+          lines={["Wildcard, Free Hit, Bench Boost and Triple Captain planned together with your transfers", "The best week for each, looking ahead to doubles and blanks", "What each chip would change in your squad, for any week of your plan"]}
+        />
       </main>
     );
   }

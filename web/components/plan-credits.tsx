@@ -15,6 +15,7 @@ type State = {
   monthly_left: number; topup: number; left: number; pro_until: string | null; pro_status: string | null;
   own_key_until: string | null; can_manage: boolean; has_key: boolean; key_last4: string | null;
   pay_source?: "dodo" | "app_store" | "play_store" | null;
+  access?: boolean; trial?: boolean; trial_until?: string | null;
 };
 export type BillingInfo = { signedIn: boolean; canBuy: boolean; mode: "off" | "test" | "live"; state?: State | null };
 
@@ -112,7 +113,10 @@ export function PlanCredits() {
     else toast(j.error ?? "Couldn't open the subscription portal.");
   };
 
-  const planName = st.owner ? "Owner (no charge)" : st.pro ? "Pro" : st.own_key ? "Own key" : "Free";
+  const planName = st.owner ? "Owner (no charge)" : st.pro ? (st.pro_status === "season" ? "Pro season pass" : "Pro") : st.trial ? "Pro trial" : st.own_key ? "Own key" : "Free";
+  const planSub = st.pro
+    ? st.pro_status === "season" ? `until ${date(st.pro_until)}` : `${st.pro_status === "cancelled" ? "ends" : "renews"} ${date(st.pro_until)}`
+    : st.trial ? `ends ${date(st.trial_until ?? null)}` : st.own_key ? `until ${date(st.own_key_until)}` : undefined;
   return (
     <section className="mt-6 rounded-2xl border border-border bg-card p-5">
       <div className="flex items-baseline justify-between gap-2">
@@ -120,12 +124,12 @@ export function PlanCredits() {
         <Link href="/pricing" className="text-xs text-sky-300 hover:underline">See plans</Link>
       </div>
       <ul className="mt-1 space-y-0.5 text-sm text-muted-foreground">
+        <li>• Pro unlocks the full transfer plan, chips, Planner, lock / ban, rivals deep-dive and plan-change alerts</li>
         <li>• Credits pay for what costs us money: Ask AI (1), screenshot import (2), Optimize my squad (1)</li>
-        <li>• Everything else is free</li>
       </ul>
 
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-        <Tile label="Plan" value={planName} sub={st.pro ? `${st.pro_status === "cancelled" ? "ends" : "renews"} ${date(st.pro_until)}` : st.own_key ? `until ${date(st.own_key_until)}` : undefined} />
+        <Tile label="Plan" value={planName} sub={planSub} />
         <Tile label="Credits left" value={st.owner ? "∞" : String(st.left)} sub={st.owner ? undefined : `${st.monthly_left} of ${st.allowance} this month + ${st.topup} top-up`} />
         <Tile label="Resets" value="1st of the month" sub="top-ups never expire" />
       </div>
@@ -133,6 +137,7 @@ export function PlanCredits() {
       {!st.owner ? (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {!st.pro ? <BuyButton product="pro" info={info} label={`Go Pro · ${PRODUCTS.pro.price}/mo`} className={btn} /> : null}
+          {!st.pro ? <BuyButton product="pro_season" info={info} label={`Season pass · ${PRODUCTS.pro_season.price}`} className={btn} /> : null}
           <BuyButton product="topup" info={info} label={`Top up ${PRODUCTS.topup.price}`} className={btn} />
           {!st.own_key ? <BuyButton product="season" info={info} label={`Own-key pass ${PRODUCTS.season.price}`} className={btn} /> : null}
           {st.pro && (st.pay_source === "app_store" || st.pay_source === "play_store") ? (

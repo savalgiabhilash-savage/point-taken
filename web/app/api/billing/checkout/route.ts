@@ -25,7 +25,7 @@ export async function POST(req: Request) {
   } catch {
     return Response.json({ error: "Invalid request." }, { status: 400 });
   }
-  const productId = ["pro", "topup", "season"].includes(product) ? DODO.product(product) : "";
+  const productId = ["pro", "pro_season", "topup", "season"].includes(product) ? DODO.product(product) : "";
   if (!productId || !DODO.apiKey()) return Response.json({ error: "Checkout isn't configured on the server." }, { status: 503 });
 
   const origin = new URL(req.url).origin;

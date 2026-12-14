@@ -1,5 +1,6 @@
 import { createServerSupabase } from "@/lib/supabase/server";
 import { triggerReoptimize } from "@/lib/reoptimize";
+import { proAccess } from "@/lib/billing";
 
 export const runtime = "nodejs";
 
@@ -13,6 +14,7 @@ export async function POST(req: Request) {
   const sb = await createServerSupabase();
   const { data: auth } = await sb.auth.getUser();
   if (!auth.user) return Response.json({ error: "Sign in first." }, { status: 401 });
+  if (!(await proAccess(sb)).access) return Response.json({ error: "Lock / ban is part of Pro.", upgrade: true }, { status: 402 });
 
   const body = (await req.json().catch(() => ({}))) as { lock?: unknown; ban?: unknown };
   const ids = (v: unknown, max: number) =>

@@ -1,4 +1,5 @@
 import { chipStatus, type ChipVerdictInput } from "@/lib/chips";
+import { proAccess } from "@/lib/billing";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 // FPL's availability flag in words, so the assistant never reads a code (or a low projection) as an injury.
@@ -236,6 +237,20 @@ export async function runTool(name: string, input: unknown, userId = "me", clien
     if (!run) return { error: "No optimizer run available yet." };
     const t = (run.transfers ?? {}) as Record<string, unknown>;
     const squad = (run.suggested_squad ?? []) as { web_name: string; is_captain?: boolean }[];
+    // Free tier (migration 0030): the assistant sees only what the user's own screens show, i.e. this week's
+    // no-hit moves and captain. The multi-week path and chip timing are Pro.
+    if (!(await proAccess(sb)).access) {
+      return {
+        plan: "free (best for this week)",
+        note: "The user is on the free plan: only this week's best moves on free transfers and the captain are available. The multi-week transfer plan and chip timing are Pro features (Pricing page); don't guess them.",
+        gameweek: run.gw,
+        recommended_captain: squad.find((p) => p.is_captain)?.web_name ?? null,
+        this_week_transfers: (t.num as number) ?? 0,
+        transfers_out: ((t.out as { web_name: string }[]) ?? []).map((p) => p.web_name),
+        transfers_in: ((t.in as { web_name: string }[]) ?? []).map((p) => p.web_name),
+        pro_plan_gain_pts: (t.locked as { plan_gain?: number } | undefined)?.plan_gain ?? null,
+      };
+    }
     return {
       gameweek: run.gw,
       recommended_captain: squad.find((p) => p.is_captain)?.web_name ?? null,

@@ -18,14 +18,15 @@ export const DODO = {
   webhookSecret: () => clean(process.env.DODO_WEBHOOK_SECRET),
   base: () => (paymentsMode() === "live" ? "https://live.dodopayments.com" : "https://test.dodopayments.com"),
   product: (p: Product) =>
-    clean({ pro: process.env.DODO_PRODUCT_PRO, topup: process.env.DODO_PRODUCT_TOPUP, season: process.env.DODO_PRODUCT_SEASON }[p]),
+    clean({ pro: process.env.DODO_PRODUCT_PRO, pro_season: process.env.DODO_PRODUCT_PRO_SEASON, topup: process.env.DODO_PRODUCT_TOPUP,
+      season: process.env.DODO_PRODUCT_SEASON }[p]),
 };
 
 /** Which of our products a Dodo product id is. */
 export function productFor(id: unknown): Product | null {
   const v = String(id ?? "");
   if (!v) return null;
-  return (["pro", "topup", "season"] as Product[]).find((p) => DODO.product(p) === v) ?? null;
+  return (["pro", "pro_season", "topup", "season"] as Product[]).find((p) => DODO.product(p) === v) ?? null;
 }
 
 /** Call the Dodo API (JSON in and out). */

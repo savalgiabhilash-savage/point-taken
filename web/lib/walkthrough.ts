@@ -20,6 +20,16 @@ export const ONBOARDING: Step[] = [
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-14",
+    date: "14 Dec 2026",
+    title: "Pro, with a 7-day free trial",
+    steps: [
+      { icon: "Sparkles", title: "Free: best for this week", body: "Every research page stays free, plus your best free-transfer move and captain each week.", href: "/optimizer", cta: "See this week" },
+      { icon: "Brain", title: "Pro: Model Lab", body: "Build your own model: decide how much minutes, fixtures, form, odds, set pieces, ownership and value count, start from 15 ready-made models, compare with ours and plan your team with it.", href: "/lab", cta: "Open the Lab" },
+      { icon: "Target", title: "Pro: your full plan", body: "The multi-week transfer plan, chip timing, Planner, lock / ban, rivals deep-dive and plan alerts. Free for 7 days when you connect your team; then $3.99 a month or $19.99 for the season.", href: "/pricing", cta: "See Pro" },
+    ],
+  },
+  {
     id: "2026-12-13",
     date: "13 Dec 2026",
     title: "Invite friends, earn credits",
