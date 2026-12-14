@@ -92,8 +92,8 @@ export default async function ControlPage() {
               Accurate to about an hour (session refreshes and page visits).
             </p>
             <div className="max-h-[420px] overflow-auto rounded-xl border">
-              <table className="w-full text-sm">
-                <thead className="sticky top-0 bg-card text-left text-xs text-muted-foreground">
+              <table className="w-full min-w-[460px] text-sm">
+                <thead className="sticky top-0 bg-card text-left text-xs whitespace-nowrap text-muted-foreground">
                   <tr><th className="px-3 py-2">User</th><th className="px-3 py-2">FPL team</th><th className="px-3 py-2">Joined</th><th className="px-3 py-2">Last active</th></tr>
                 </thead>
                 <tbody>
@@ -101,7 +101,7 @@ export default async function ControlPage() {
                     const live = isLive(u.last_active);
                     return (
                       <tr key={i} className="border-t">
-                        <td className="px-3 py-2">
+                        <td className="max-w-[14rem] px-3 py-2">
                           <div className="flex items-center gap-2">
                             <span className={`size-2 shrink-0 rounded-full ${live ? "bg-emerald-400" : "bg-muted"}`} />
                             <div className="min-w-0">
@@ -110,11 +110,11 @@ export default async function ControlPage() {
                             </div>
                           </div>
                         </td>
-                        <td className="px-3 py-2">
+                        <td className="whitespace-nowrap px-3 py-2">
                           {u.team_id ? <a className="text-brand hover:underline" href={`https://fantasy.premierleague.com/entry/${u.team_id}/history`} target="_blank" rel="noreferrer">{u.team_id}</a> : <span className="text-muted-foreground">not connected</span>}
                         </td>
-                        <td className="px-3 py-2 text-muted-foreground">{new Date(u.joined).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</td>
-                        <td className={`px-3 py-2 ${live ? "text-emerald-400" : "text-muted-foreground"}`}>{ago(u.last_active)}</td>
+                        <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">{new Date(u.joined).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</td>
+                        <td className={`whitespace-nowrap px-3 py-2 ${live ? "text-emerald-400" : "text-muted-foreground"}`}>{ago(u.last_active)}</td>
                       </tr>
                     );
                   })}
@@ -241,7 +241,7 @@ export default async function ControlPage() {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="mt-6 min-w-0 rounded-2xl border border-border bg-card px-4 py-4 [overflow-wrap:anywhere]">
+    <section className="mt-6 min-w-0 rounded-2xl border border-border bg-card px-4 py-4 break-words">
       <h2 className="mb-3 font-display text-lg">{title}</h2>
       {children}
     </section>
@@ -264,7 +264,7 @@ function Table({ head, rows }: { head: string[]; rows: React.ReactNode[][] }) {
       <table className="w-full min-w-[520px] text-sm">
         <thead>
           <tr className="text-left text-[11px] uppercase tracking-wide text-muted-foreground">
-            {head.map((h) => <th key={h} className="px-2 py-1.5 font-medium">{h}</th>)}
+            {head.map((h) => <th key={h} className="whitespace-nowrap px-2 py-1.5 font-medium">{h}</th>)}
           </tr>
         </thead>
         <tbody>
