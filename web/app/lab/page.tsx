@@ -26,7 +26,7 @@ export default async function LabPage() {
   const { data: first } = await sb.from("projections").select("gw").eq("model_version", MODEL_VERSION).order("gw").limit(1);
   const gw = first?.[0]?.gw as number | undefined;
   const [projRes, plRes, teamRes, pastGwRes] = await Promise.all([
-    gw ? sb.from("projections").select(LAB_COLS).eq("model_version", MODEL_VERSION).eq("gw", gw).gte("x_pts", 0.2).limit(1000) : Promise.resolve({ data: [] }),
+    gw ? sb.from("projections").select(LAB_COLS).eq("model_version", MODEL_VERSION).eq("gw", gw).limit(1500) : Promise.resolve({ data: [] }),
     sb.from("players").select("fpl_id, web_name, position, team_id, now_cost, form, ict_index, status"),
     sb.from("teams").select("fpl_id, short_name"),
     sb.from("prediction_log").select("gw").eq("scored", true).not("lab", "is", null).order("gw", { ascending: false }).limit(1),

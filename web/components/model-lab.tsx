@@ -2,8 +2,9 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import { createPortal } from "react-dom";
 import Link from "next/link";
-import { Loader2, RotateCcw, Save, Wand2, Trash2, ChevronDown, ChevronRight } from "lucide-react";
+import { Loader2, RotateCcw, Save, Wand2, Trash2, ChevronDown, ChevronRight, X, Search } from "lucide-react";
 import { toast } from "@/components/toast";
 import { MODEL_EVENT } from "@/components/active-model";
 import {
@@ -75,7 +76,7 @@ export function ModelLab({ gw, rows, models: models0, past }: { gw: number | nul
   const preset = (pid: string) => {
     const p = PRESETS.find((x) => x.id === pid)!;
     setDials(cleanDials({ ...DEFAULT_DIALS, ...p.dials }));
-    if (!id) setName(p.id === "pt" ? "My model" : p.name);
+    setName(p.name); // the preset's exact name; edit it in the box before saving
   };
 
   const call = async (action: string, extra?: Record<string, unknown>) => {
@@ -121,7 +122,8 @@ export function ModelLab({ gw, rows, models: models0, past }: { gw: number | nul
     toast("Model deleted", "success", "lab");
   };
 
-  const view = scored.mine.filter((p) => pos === "ALL" || p.pos === pos).slice(0, 40);
+  const view = scored.mine.filter((p) => pos === "ALL" || p.pos === pos);
+  const [all, setAll] = React.useState(false);
   const movers = scored.mine.filter((p) => p.rank <= 60 || p.ptRank <= 60).map((p) => ({ ...p, move: p.ptRank - p.rank }));
   const up = [...movers].sort((a, b) => b.move - a.move).filter((p) => p.move > 0).slice(0, 6);
   const down = [...movers].sort((a, b) => a.move - b.move).filter((p) => p.move < 0).slice(0, 6);
@@ -235,31 +237,12 @@ export function ModelLab({ gw, rows, models: models0, past }: { gw: number | nul
                     <button key={p} type="button" onClick={() => setPos(p)} className={`rounded-full px-2.5 py-0.5 text-xs ${pos === p ? "bg-brand-soft text-foreground" : "text-muted-foreground"}`}>{p === "ALL" ? "All" : p}</button>
                   ))}
                 </div>
-                <table className="w-full text-sm">
-                  <thead className="text-[11px] uppercase text-muted-foreground">
-                    <tr><th className="px-3 py-1.5 text-left">#</th><th className="text-left">Player</th><th className="text-right">Point Taken</th><th className="text-right">Yours</th><th className="px-3 text-right">Change</th></tr>
-                  </thead>
-                  <tbody>
-                    {view.map((p) => {
-                      const d = p.xp - p.pt;
-                      return (
-                        <React.Fragment key={p.id}>
-                          <tr className="cursor-pointer border-t border-border/40 hover:bg-muted/40" onClick={() => setOpen(open === p.id ? null : p.id)}>
-                            <td className="px-3 py-1.5 tabular-nums text-muted-foreground">{p.rank}</td>
-                            <td><span className="font-medium">{p.name}</span> <span className="text-[11px] text-muted-foreground">{p.pos} · {p.club} · £{(p.cost / 10).toFixed(1)}m</span></td>
-                            <td className="text-right tabular-nums text-muted-foreground">{f1(p.pt)}</td>
-                            <td className="text-right font-semibold tabular-nums">{f1(p.xp)}</td>
-                            <td className={`px-3 text-right tabular-nums ${Math.abs(d) < 0.05 ? "text-muted-foreground" : d > 0 ? "text-emerald-300" : "text-rose-300"}`}>{d > 0 ? "+" : ""}{f1(d)}</td>
-                          </tr>
-                          {open === p.id ? (
-                            <tr className="bg-muted/20"><td colSpan={5} className="px-3 py-2"><PartsRow mine={p.parts} pt={ptParts(p)} /></td></tr>
-                          ) : null}
-                        </React.Fragment>
-                      );
-                    })}
-                  </tbody>
-                </table>
-                <p className="px-3 py-2 text-[11px] text-muted-foreground">Tap a player to see which parts your dials changed.</p>
+                <ProjTable rows={view.slice(0, 10)} open={open} setOpen={setOpen} ptParts={ptParts} />
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/40 px-3 py-2">
+                  <p className="text-[11px] text-muted-foreground">Top 10 of {view.length}. Tap a player to see which parts your dials changed.</p>
+                  <button type="button" onClick={() => setAll(true)} className="rounded-md border border-border px-3 py-1.5 text-xs font-semibold hover:border-brand">View all {view.length} players</button>
+                </div>
+                {all ? <AllProjections gw={gw} rows={scored.mine} pos0={pos} ptParts={ptParts} onClose={() => setAll(false)} /> : null}
               </div>
             </>
           )}
@@ -362,5 +345,90 @@ function PartsRow({ mine, pt }: { mine: LabParts; pt: LabParts }) {
         );
       })}
     </div>
+  );
+}
+
+type ProjRow = LabPlayer & { xp: number; parts: LabParts; pt: number; ptRank: number; rank: number };
+
+/** Projection rows (yours vs Point Taken's); tap a row for its parts. */
+function ProjTable({ rows, open, setOpen, ptParts }: { rows: ProjRow[]; open: number | null; setOpen: (id: number | null) => void; ptParts: (r: LabRow) => LabParts }) {
+  return (
+    <table className="w-full text-sm">
+      <thead className="text-[11px] uppercase text-muted-foreground">
+        <tr><th className="px-3 py-1.5 text-left">#</th><th className="text-left">Player</th><th className="text-right">Point Taken</th><th className="text-right">Yours</th><th className="px-3 text-right">Change</th></tr>
+      </thead>
+      <tbody>
+        {rows.map((p) => {
+          const d = p.xp - p.pt;
+          return (
+            <React.Fragment key={p.id}>
+              <tr className="cursor-pointer border-t border-border/40 hover:bg-muted/40" onClick={() => setOpen(open === p.id ? null : p.id)}>
+                <td className="px-3 py-1.5 tabular-nums text-muted-foreground">{p.rank}</td>
+                <td><span className="font-medium">{p.name}</span> <span className="text-[11px] text-muted-foreground">{p.pos} · {p.club} · £{(p.cost / 10).toFixed(1)}m</span></td>
+                <td className="text-right tabular-nums text-muted-foreground">{f1(p.pt)}</td>
+                <td className="text-right font-semibold tabular-nums">{f1(p.xp)}</td>
+                <td className={`px-3 text-right tabular-nums ${Math.abs(d) < 0.05 ? "text-muted-foreground" : d > 0 ? "text-emerald-300" : "text-rose-300"}`}>{d > 0 ? "+" : ""}{f1(d)}</td>
+              </tr>
+              {open === p.id ? (
+                <tr className="bg-muted/20"><td colSpan={5} className="px-3 py-2"><PartsRow mine={p.parts} pt={ptParts(p)} /></td></tr>
+              ) : null}
+            </React.Fragment>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
+/** Popup with every player's projection: search, position filter, sort by yours / ours / change. */
+function AllProjections({ gw, rows, pos0, ptParts, onClose }: { gw: number | null; rows: ProjRow[]; pos0: Position | "ALL"; ptParts: (r: LabRow) => LabParts; onClose: () => void }) {
+  const [pos, setPos] = React.useState(pos0);
+  const [q, setQ] = React.useState("");
+  const [sort, setSort] = React.useState<"xp" | "pt" | "change">("xp");
+  const [open, setOpen] = React.useState<number | null>(null);
+  React.useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", esc);
+    return () => { document.body.style.overflow = prev; window.removeEventListener("keydown", esc); };
+  }, [onClose]);
+  const needle = q.trim().toLowerCase();
+  const list = rows
+    .filter((p) => (pos === "ALL" || p.pos === pos) && (!needle || p.name.toLowerCase().includes(needle) || p.club.toLowerCase().includes(needle)))
+    .sort((a, b) => (sort === "xp" ? b.xp - a.xp : sort === "pt" ? b.pt - a.pt : Math.abs(b.xp - b.pt) - Math.abs(a.xp - a.pt)));
+  return createPortal(
+    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 sm:items-center sm:p-4" onClick={onClose} role="presentation">
+      <div role="dialog" aria-modal="true" aria-label={`GW${gw} projections, all players`} onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[90vh] w-full flex-col overflow-hidden rounded-t-2xl border border-border/60 bg-card shadow-2xl sm:max-w-3xl sm:rounded-2xl">
+        <div className="space-y-2 border-b border-border/60 p-4">
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-display text-lg">GW{gw} projections · all {rows.length} players</p>
+            <button type="button" onClick={onClose} aria-label="Close" className="grid size-9 place-items-center rounded-full hover:bg-accent"><X className="size-4" /></button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex h-9 min-w-0 flex-1 basis-44 items-center gap-2 rounded-md border border-border bg-background px-3">
+              <Search className="size-4 text-muted-foreground" aria-hidden />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search player or club" aria-label="Search player or club" className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
+            </label>
+            <div className="flex gap-1">
+              {POS.map((p) => (
+                <button key={p} type="button" onClick={() => setPos(p)} className={`rounded-full px-2.5 py-1 text-xs ${pos === p ? "bg-brand-soft text-foreground" : "text-muted-foreground"}`}>{p === "ALL" ? "All" : p}</button>
+              ))}
+            </div>
+            <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort by" className="h-9 rounded-md border border-border bg-background px-2 text-xs">
+              <option value="xp">Sort: yours</option>
+              <option value="pt">Sort: Point Taken</option>
+              <option value="change">Sort: biggest change</option>
+            </select>
+          </div>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {list.length ? <ProjTable rows={list} open={open} setOpen={setOpen} ptParts={ptParts} /> : <p className="p-4 text-sm text-muted-foreground">No players match.</p>}
+        </div>
+        <p className="border-t border-border/60 px-4 py-2 text-[11px] text-muted-foreground">{list.length} shown · # is the rank on your model · tap a player for its parts</p>
+      </div>
+    </div>,
+    document.body,
   );
 }
