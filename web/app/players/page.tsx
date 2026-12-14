@@ -7,6 +7,7 @@ import {
 } from "@/lib/supabase";
 import { PlayersTable } from "@/components/players-table";
 import { InstallCard } from "@/components/install-card";
+import { ModelTile } from "@/components/active-model";
 import { PageHeader } from "@/components/shell";
 
 
@@ -216,7 +217,6 @@ export default async function PlayersPage() {
       value: topPick ? topPick.web_name : "—",
       sub: topPick?.xp_next != null ? `${topPick.xp_next.toFixed(1)} pts` : undefined,
     },
-    { label: "Model", value: MODEL },
   ];
 
   return (
@@ -240,6 +240,8 @@ export default async function PlayersPage() {
             {s.sub ? <div className="text-xs text-muted-foreground">{s.sub}</div> : null}
           </div>
         ))}
+        {/* Which model: these numbers are Point Taken's (model_version stays in the blueprint, not the UI) */}
+        <ModelTile />
       </div>
 
       <div className="mt-6">

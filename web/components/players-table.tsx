@@ -437,10 +437,10 @@ export function PlayersTable({ players, nextGw }: { players: PlayerRow[]; nextGw
           placeholder="Search player or team…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="h-9 w-56"
+          className="h-9 w-full sm:w-56"
         />
         <Select value={pos} onValueChange={setPos}>
-          <SelectTrigger className="h-9 w-[140px]">
+          <SelectTrigger className="h-9 min-w-0 flex-1 sm:w-[140px] sm:flex-none">
             <SelectValue placeholder="Position">{pos === "ALL" ? "All positions" : pos}</SelectValue>
           </SelectTrigger>
           <SelectContent>
@@ -453,7 +453,7 @@ export function PlayersTable({ players, nextGw }: { players: PlayerRow[]; nextGw
           </SelectContent>
         </Select>
         <Select value={team} onValueChange={setTeam}>
-          <SelectTrigger className="h-9 w-[130px]">
+          <SelectTrigger className="h-9 min-w-0 flex-1 sm:w-[130px] sm:flex-none">
             <SelectValue placeholder="Team">{team === "ALL" ? "All teams" : team}</SelectValue>
           </SelectTrigger>
           <SelectContent>
@@ -472,9 +472,9 @@ export function PlayersTable({ players, nextGw }: { players: PlayerRow[]; nextGw
           placeholder="Max £"
           value={maxPrice}
           onChange={(e) => setMaxPrice(e.target.value)}
-          className="h-9 w-24"
+          className="h-9 w-20 sm:w-24"
         />
-        <span className="ml-auto text-sm text-muted-foreground">
+        <span className="w-full text-right text-sm text-muted-foreground sm:ml-auto sm:w-auto">
           {data.length} of {players.length}
         </span>
       </div>

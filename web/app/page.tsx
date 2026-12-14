@@ -7,10 +7,10 @@ import { FAQ } from "@/lib/landing-content";
 import { OG_IMAGE, SITE } from "@/lib/seo";
 import { PRODUCTS } from "@/lib/pricing";
 
-const TITLE = "Point Taken: Free FPL Transfer Planner, Captain Picks & Chip Strategy";
+const TITLE = "Point Taken: FPL Transfer Planner, Captain Picks & Chip Strategy";
 const DESCRIPTION =
-  "Plan your Fantasy Premier League (FPL) team with projected points (xPts) for every player and gameweek, a free multi-week " +
-  "transfer planner, captain picks, Wildcard, Free Hit, Bench Boost and Triple Captain timing, and live mini-league ranks.";
+  "Plan your Fantasy Premier League (FPL) team with free projected points (xPts) for every player and gameweek, a multi-week " +
+  "transfer planner, captain picks, Wildcard, Free Hit, Bench Boost and Triple Captain timing, your own prediction model and live mini-league ranks.";
 
 export const metadata: Metadata = {
   title: { absolute: TITLE },

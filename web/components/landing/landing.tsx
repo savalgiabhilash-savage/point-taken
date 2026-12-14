@@ -5,11 +5,11 @@ import Link from "next/link";
 import {
   ArrowRight, Brain, CalendarRange, ChevronDown, Crown, Gauge, Layers, LineChart, Radio, ScanLine, Search,
   ShieldCheck, Sparkles, Trophy, Wand2, Award, Users, Target, Shuffle, Timer,
-  Database, Coins, Newspaper, Sigma, Cpu, History, Activity, Scale, Lock, KeyRound, EyeOff,
+  Database, Coins, Newspaper, Sigma, Cpu, History, Activity, Scale, Lock, KeyRound, EyeOff, FlaskConical, Check,
 } from "lucide-react";
 import { LogoMark } from "@/components/nav";
 import { HeroCanvas, type HeroPlayer } from "@/components/landing/hero-canvas";
-import { CREDIT_COST, FREE_CREDITS, PRODUCTS, PRO_CREDITS } from "@/lib/pricing";
+import { FREE_FEATURES, PRODUCTS, PRO_FEATURES, REPLAY, TRIAL_DAYS } from "@/lib/pricing";
 import { FAQ } from "@/lib/landing-content";
 import { FutCard, ATTRS } from "@/components/fut-card";
 import { fdrClass } from "@/components/compare-detail";
@@ -100,20 +100,17 @@ function Header({ deadline }: { deadline: Showcase["deadline"] }) {
           <LogoMark className="size-8 drop-shadow-[0_4px_12px_rgba(34,211,238,.35)]" />
           <span className="text-grad hidden min-[420px]:inline">Point Taken</span>
         </Link>
-        <nav className="ml-4 hidden gap-4 whitespace-nowrap text-sm text-muted-foreground xl:flex">
+        {/* Five stops in page order; the try-it sections (rate, cards, compare, tour) sit under "Try it" */}
+        <nav aria-label="Page sections" className="ml-6 hidden gap-6 whitespace-nowrap text-sm text-muted-foreground lg:flex">
           <a href="#how" className="hover:text-foreground">How it works</a>
-          <a href="#engine" className="hover:text-foreground">The engine</a>
-          <a href="#rate" className="hover:text-foreground">Rate my team</a>
-          <a href="#cards" className="hover:text-foreground">Player cards</a>
-          <a href="#compare" className="hover:text-foreground">Compare</a>
-          <a href="#tour" className="hover:text-foreground">Tour</a>
+          <a href="#cards" className="hover:text-foreground">Try it</a>
           <a href="#features" className="hover:text-foreground">Features</a>
           <a href="#pricing" className="hover:text-foreground">Pricing</a>
           <a href="#faq" className="hover:text-foreground">FAQ</a>
         </nav>
         <div className="ml-auto flex items-center gap-2">
           {deadline ? <Countdown gw={deadline.gw} at={deadline.at} variant="bar" /> : null}
-          <Link href={START} className="hidden shrink-0 whitespace-nowrap rounded-md px-3 py-2 text-sm text-muted-foreground hover:text-foreground xl:block">Sign in</Link>
+          <Link href={START} className="hidden shrink-0 whitespace-nowrap rounded-md px-3 py-2 text-sm text-muted-foreground hover:text-foreground lg:block">Sign in</Link>
           <Link href={START} className="press bg-grad glow shrink-0 whitespace-nowrap rounded-md px-4 py-2 text-sm font-semibold">Start free</Link>
         </div>
       </div>
@@ -500,9 +497,10 @@ function Engine() {
 // ---- Features ----
 
 const FEATURES = [
-  { icon: CalendarRange, t: "Multi-week transfer plan", d: "When to move, roll or take a −4 over the weeks ahead (you pick how far), with your squad for every week.", big: true },
+  { icon: CalendarRange, t: "Multi-week transfer plan", d: "When to move, roll or take a −4 over the weeks ahead (you pick how far), with your squad for every week.", big: true, pro: true },
+  { icon: FlaskConical, t: "Model Lab", d: "Build your own model from ours: decide how much minutes, fixtures, form, odds and ownership count, set how you plan, see your plan next to ours and replay it on last season.", pro: true },
   { icon: Crown, t: "Captain pick", d: "Captain and vice from the best projected XI, with how safe each pick is." },
-  { icon: Layers, t: "Chip timing", d: "The best week for Wildcard, Free Hit, Bench Boost and Triple Captain, and the exact moves." },
+  { icon: Layers, t: "Chip timing", d: "The best week for Wildcard, Free Hit, Bench Boost and Triple Captain, and the exact moves.", pro: true },
   { icon: Radio, t: "Live points & mini-leagues", d: "Live points and your rank in every league during a gameweek." },
   { icon: Brain, t: "Ask AI", d: "Ask about captains, hits and chips. It only quotes real numbers from the app." },
   { icon: Gauge, t: "Fixture ticker", d: "How easy every club's next 1, 3, 5 or 8 games are, for attack or defence." },
@@ -527,7 +525,7 @@ function Features() {
             <Spot className="lp-glass flex h-full gap-3 p-3 sm:block sm:p-6">
               <f.icon className="mt-0.5 size-5 shrink-0 text-brand sm:size-6" />
               <div>
-                <h3 className="font-semibold sm:mt-4 sm:text-lg">{f.t}</h3>
+                <h3 className="flex items-center gap-2 font-semibold sm:mt-4 sm:text-lg">{f.t}{"pro" in f && f.pro ? <span className="rounded-full border border-brand/50 px-1.5 py-px text-[10px] font-bold uppercase tracking-wider text-brand">Pro</span> : null}</h3>
                 <p className="mt-0.5 text-sm text-muted-foreground sm:mt-2">{f.d}</p>
               </div>
             </Spot>
@@ -609,24 +607,25 @@ function Private() {
 
 function Pricing() {
   const tiers = [
-    { name: "Free", price: "$0", per: "forever", hl: false, items: ["Projections for every player", "Transfer plan, captain & chips, re-planned automatically", "Planner, fixtures, live rank", `${FREE_CREDITS} AI credits a month`] },
-    { name: PRODUCTS.pro.name, price: PRODUCTS.pro.price, per: PRODUCTS.pro.per, hl: true, items: ["Everything in Free", `${PRO_CREDITS} AI credits a month`, "Cancel any time"] },
-    { name: PRODUCTS.season.name, price: PRODUCTS.season.price, per: PRODUCTS.season.per, hl: false, items: ["Everything in Free", "Use your own Claude API key", "No credits needed, until 31 July"] },
+    { name: "Free", price: "$0", per: "forever", hl: false, items: FREE_FEATURES },
+    { name: PRODUCTS.pro.name, price: PRODUCTS.pro.price, per: PRODUCTS.pro.per, hl: true, items: PRO_FEATURES },
+    { name: PRODUCTS.pro_season.name, price: PRODUCTS.pro_season.price, per: PRODUCTS.pro_season.per, hl: false, items: ["Everything in Pro", "Pay once, nothing renews", "Best value for the rest of the season"] },
   ];
   return (
     <section id="pricing" className="relative mx-auto max-w-6xl scroll-mt-20 px-4 py-12 sm:px-6 sm:py-24">
       <Reveal className="mx-auto max-w-2xl text-center">
         <p className="text-sm font-semibold uppercase tracking-widest text-brand">Pricing</p>
-        <h2 className="font-display mt-3 text-[clamp(2rem,5vw,3.6rem)]">Free to plan. <span className="text-grad">Pay only for AI.</span></h2>
+        <h2 className="font-display mt-3 text-[clamp(2rem,5vw,3.6rem)]">Research free. <span className="text-grad">Plan with Pro.</span></h2>
         <p className="mt-4 text-muted-foreground">
-          Credits are only for things that cost money to run: Ask AI ({CREDIT_COST.assistant}), a screenshot import ({CREDIT_COST.team_upload}), an on-demand re-plan ({CREDIT_COST.optimize}).
+          Every projection and research page is free, plus your best move each week. Pro plans the weeks ahead: replayed over three
+          seasons, planning ahead scored {REPLAY.pro - REPLAY.free} more points a season than week by week. {TRIAL_DAYS} days of Pro free when you connect your team, no card.
         </p>
       </Reveal>
       <div className="mt-14 grid gap-5 md:grid-cols-3">
         {tiers.map((t, i) => (
           <Reveal key={t.name} delay={i * 90}>
             <div className={`lp-glass relative h-full p-7 ${t.hl ? "lp-border md:-translate-y-3" : ""}`}>
-              {t.hl ? <span className="bg-grad absolute -top-3 left-7 rounded-full px-3 py-0.5 text-xs font-semibold">Most credits</span> : null}
+              {t.hl ? <span className="bg-grad absolute -top-3 left-7 rounded-full px-3 py-0.5 text-xs font-semibold">{TRIAL_DAYS}-day free trial</span> : null}
               <div className="text-sm font-semibold text-muted-foreground">{t.name}</div>
               <div className="mt-3 flex items-baseline gap-2">
                 <span className="font-display text-5xl">{t.price}</span>
@@ -634,7 +633,7 @@ function Pricing() {
               </div>
               <ul className="mt-6 space-y-2.5 text-sm">
                 {t.items.map((it) => (
-                  <li key={it} className="flex gap-2"><Sparkles className="mt-0.5 size-4 shrink-0 text-brand" /> {it}</li>
+                  <li key={it} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-brand" /> {it}</li>
                 ))}
               </ul>
             </div>

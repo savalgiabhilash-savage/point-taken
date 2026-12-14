@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { isOwner } from "@/lib/current-user";
+import { DocsFrame } from "@/components/docs-frame";
 
 export const dynamic = "force-dynamic";
 
@@ -7,11 +8,5 @@ export const dynamic = "force-dynamic";
 // The HTML itself is served by ./content/route.ts (same gate) and framed here under the app header.
 export default async function DocsPage() {
   if (!(await isOwner())) notFound();
-  return (
-    <iframe
-      src="/docs/content"
-      title="Point Taken Blueprint"
-      className="block h-[calc(100vh-3.5rem)] w-full border-0"
-    />
-  );
+  return <DocsFrame />;
 }

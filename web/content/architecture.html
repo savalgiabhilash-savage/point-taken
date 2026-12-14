@@ -3,29 +3,34 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Geist+Mono:wght@400;500&display=swap">
 <style>
+@import url("https://fonts.googleapis.com/css2?family=Google+Sans+Code&family=Google+Sans+Flex:opsz,wdth,wght@6..144,25..151,400..900&display=swap");
 :root{
-  --bg:#F4F7F5; --surface:#FFFFFF; --sunk:#EAF0EC; --ink:#13201A; --muted:#56675F; --line:#D6E0DA;
-  --accent:#0B7A55; --accent-soft:#DDF2E8;
-  --crit:#B42318; --crit-soft:#FDE8E6; --high:#B54708; --high-soft:#FEF0E1; --med:#7A5E00; --med-soft:#FBF3D2;
-  --low:#56675F; --low-soft:#EAF0EC;
-  --sans:"DM Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
-  --mono:"Geist Mono",ui-monospace,"SFMono-Regular",Consolas,monospace;
-}
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){
-    color-scheme:dark;
-    --bg:#0B110E; --surface:#111915; --sunk:#0E1512; --ink:#E4ECE7; --muted:#8FA199; --line:#213029;
-    --accent:#3DD69B; --accent-soft:#12301F;
-    --crit:#F97066; --crit-soft:#3A1512; --high:#FDB022; --high-soft:#35240A; --med:#E9D16B; --med-soft:#2E2A10;
-    --low:#8FA199; --low-soft:#18221D;
-  }
-}
-:root[data-theme="dark"]{
+  /* Same tokens as the app (web/app/globals.css, Matchday skin): night-stadium navy, cyan brand. Dark by default,
+     like the app; data-theme="light" (set by /docs from the app's Appearance setting) switches to light. */
   color-scheme:dark;
-  --bg:#0B110E; --surface:#111915; --sunk:#0E1512; --ink:#E4ECE7; --muted:#8FA199; --line:#213029;
-  --accent:#3DD69B; --accent-soft:#12301F;
-  --crit:#F97066; --crit-soft:#3A1512; --high:#FDB022; --high-soft:#35240A; --med:#E9D16B; --med-soft:#2E2A10;
-  --low:#8FA199; --low-soft:#18221D;
+  --bg:#0A1024; --surface:#111A33; --sunk:#17213F; --ink:#EEF2FF; --muted:#94A3C7; --line:#223056;
+  --accent:#22D3EE; --accent-soft:#0E2C40; --grad:linear-gradient(90deg,#22D3EE,#3B82F6);
+  --crit:#F87171; --crit-soft:#3A1520; --high:#FBBF24; --high-soft:#33260C; --med:#FDE68A; --med-soft:#2E2A10;
+  --low:#94A3C7; --low-soft:#17213F;
+  --sans:"Google Sans Flex","Google Sans",Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"Google Sans Code","Geist Mono",ui-monospace,"SFMono-Regular",Consolas,monospace;
+  --r:6px;
+}
+:root[data-theme="light"]{
+  color-scheme:light;
+  --bg:#EEF2F9; --surface:#FFFFFF; --sunk:#E3E9F5; --ink:#0A1024; --muted:#4A5878; --line:#D3DCEC;
+  --accent:#0369A1; --accent-soft:#DBEEFB; --grad:linear-gradient(90deg,#0891B2,#2563EB);
+  --crit:#B42318; --crit-soft:#FDE8E6; --high:#B54708; --high-soft:#FEF0E1; --med:#7A5E00; --med-soft:#FBF3D2;
+  --low:#4A5878; --low-soft:#E3E9F5;
+}
+@media (prefers-color-scheme: light){
+  :root[data-theme="system"]{
+    color-scheme:light;
+    --bg:#EEF2F9; --surface:#FFFFFF; --sunk:#E3E9F5; --ink:#0A1024; --muted:#4A5878; --line:#D3DCEC;
+    --accent:#0369A1; --accent-soft:#DBEEFB; --grad:linear-gradient(90deg,#0891B2,#2563EB);
+    --crit:#B42318; --crit-soft:#FDE8E6; --high:#B54708; --high-soft:#FEF0E1; --med:#7A5E00; --med-soft:#FBF3D2;
+    --low:#4A5878; --low-soft:#E3E9F5;
+  }
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
@@ -33,38 +38,39 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 var(--sans);-w
 nav.toc{position:sticky;top:calc(env(safe-area-inset-top,0px) + 24px);align-self:start;max-height:calc(100vh - 48px);overflow:auto;font-size:13px}
 nav.toc .label{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
 nav.toc ol{list-style:none;margin:0;padding:0;display:grid;gap:2px;counter-reset:toc}
-nav.toc a{display:block;padding:4px 10px;border-radius:6px;color:var(--muted);text-decoration:none}
-nav.toc a:hover,nav.toc a:focus-visible{color:var(--ink);background:var(--sunk);outline:none}
+nav.toc a{display:block;padding:4px 10px;border-radius:var(--r);color:var(--muted);text-decoration:none}
+nav.toc a:hover,nav.toc a:focus-visible{color:var(--ink);background:var(--sunk);outline:none;box-shadow:inset 2px 0 0 var(--accent)}
 main{min-width:0;max-width:780px}
 header.top{padding-bottom:28px;border-bottom:1px solid var(--line);margin-bottom:8px}
-.eyebrow{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);font-weight:600}
-h1{font-size:34px;line-height:1.15;letter-spacing:-.02em;margin:8px 0 12px;font-weight:700;text-wrap:balance}
-h2{font-size:23px;line-height:1.25;letter-spacing:-.01em;margin:0 0 12px;font-weight:700;text-wrap:balance}
+.eyebrow{display:inline-block;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#0A1024;font-weight:800;background:var(--grad);padding:3px 10px;border-radius:3px}
+h1{font-size:40px;line-height:1.02;letter-spacing:.01em;margin:8px 0 12px;font-weight:800;text-transform:uppercase;font-stretch:72%;font-variation-settings:"wdth" 72;text-wrap:balance}
+h2{font-size:28px;line-height:1.05;letter-spacing:.01em;margin:0 0 12px;font-weight:800;text-transform:uppercase;font-stretch:72%;font-variation-settings:"wdth" 72;text-wrap:balance}
+h2::after{content:"";display:block;width:44px;height:3px;margin-top:8px;border-radius:2px;background:var(--grad)}
 h3{font-size:16px;margin:28px 0 8px;font-weight:600}
 p{margin:0 0 12px}
 .lede{font-size:16.5px;color:var(--muted);max-width:66ch}
 .meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
-.meta span{font:12px var(--mono);padding:3px 8px;border:1px solid var(--line);border-radius:5px;color:var(--muted);background:var(--surface)}
+.meta span{font:12px var(--mono);padding:3px 8px;border:1px solid var(--line);border-radius:var(--r);color:var(--muted);background:var(--surface)}
 section{padding-top:40px;scroll-margin-top:16px}
 .sec-num{font:500 12px var(--mono);color:var(--muted);display:block;margin-bottom:4px}
 code,.mono{font-family:var(--mono);font-size:.88em}
 code{background:var(--sunk);padding:1px 5px;border-radius:4px}
-pre{font:13px/1.55 var(--mono);background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow-x:auto;margin:0 0 14px}
+pre{font:13px/1.55 var(--mono);background:var(--sunk);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;overflow-x:auto;margin:0 0 14px}
 pre code{background:none;padding:0}
 ul,ol{margin:0 0 12px;padding-left:20px}
 li{margin:3px 0}
 a{color:var(--accent)}
-.tbl{overflow-x:auto;margin:0 0 16px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.tbl{overflow-x:auto;margin:0 0 16px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
 table{border-collapse:collapse;width:100%;font-size:13.5px}
 th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600;background:var(--sunk)}
 tr:last-child td{border-bottom:none}
 td.num{font-variant-numeric:tabular-nums;font-family:var(--mono);font-size:12.5px;white-space:nowrap}
-.note{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:12px 14px;margin:0 0 16px;font-size:14px}
+.note{border:1px solid var(--line);background:var(--surface);border-radius:var(--r);padding:12px 14px;margin:0 0 16px;font-size:14px}
 .note.warn{border-color:color-mix(in srgb,var(--crit) 40%,var(--line));background:var(--crit-soft)}
 .note strong{font-weight:600}
 figure{margin:8px 0 20px}
-figure .fig{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:12px}
+figure .fig{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);padding:12px}
 figcaption{font-size:12.5px;color:var(--muted);margin-top:8px}
 svg text{font-family:var(--sans)}
 .d-box{fill:var(--surface);stroke:var(--line);stroke-width:1.2}
@@ -88,19 +94,19 @@ svg text{font-family:var(--sans)}
 .issue ul{grid-column:2;margin:2px 0 0;padding-left:18px;font-size:14px;color:var(--muted)}
 .issue ul b{color:var(--ink);font-weight:600}
 ul.lede{font-size:16px;color:var(--muted);max-width:66ch;padding-left:20px}
-.issues{border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:0 16px;margin-bottom:18px}
+.issues{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);padding:0 16px;margin-bottom:18px}
 .timeline{list-style:none;padding:0;margin:0;border-left:2px solid var(--line)}
 .timeline li{padding:0 0 12px 16px;position:relative}
 .timeline li::before{content:"";position:absolute;left:-6px;top:8px;width:10px;height:10px;border-radius:50%;background:var(--surface);border:2px solid var(--accent)}
 .timeline .d{font:12px var(--mono);color:var(--muted)}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:16px}
-.card{border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:12px 14px;font-size:14px}
+.card{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);padding:12px 14px;font-size:14px}
 .card b{display:block;font-size:13px;margin-bottom:2px}
 .card span{color:var(--muted)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (max-width:880px){
   .wrap{grid-template-columns:minmax(0,1fr);gap:0;padding-inline:16px;padding-block:24px 64px}
-  nav.toc{position:static;max-height:none;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--surface);margin-bottom:8px}
+  nav.toc{position:static;max-height:none;border:1px solid var(--line);border-radius:var(--r);padding:12px;background:var(--surface);margin-bottom:8px}
   nav.toc ol{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
   h1{font-size:28px}
 }
@@ -144,7 +150,7 @@ ul.lede{font-size:16px;color:var(--muted);max-width:66ch;padding-left:20px}
     <li>It describes what the code does today, including where that differs from what it was meant to do</li>
   </ul>
   <div class="meta">
-    <span>doc rev 105</span>
+    <span>doc rev 106</span>
     <span>updated 2026-12-15</span>
     <span>code @ all fixed except H7</span>
     <span>model rules-v9</span>
@@ -1378,6 +1384,7 @@ blend:   xG = 0.75·odds + 0.25·fitted where odds are published, else fitted</c
     <li><span class="d">2026-10-18</span><br>rules-v7: crowd signal (ownership + net transfers) added to every projection, shown as its own breakdown line; better RMSE, ranking and top-20 points in all three out-of-sample seasons. Player-level xG cap tested and left off.</li>
     <li><span class="d">2026-10-18</span><br>Optimizer: Wildcard valued with the free transfers you'd keep making after the rebuild (+94 pts over three replayed seasons); solver pinned to one thread so plans are reproducible; bench weight split GK / outfield (both kept at 0.1 after testing).</li>
     <li><span class="d">2026-10-18</span><br>Team form re-tested (faster half-life, goals blended with xG) on next-GW and 1–3-GW-ahead projections over four seasons: no gain, current setting kept. Match scores now flow into the team model data (switch <code>GOALS_WEIGHT</code>, off).</li>
+    <li><span class="d">2026-12-15</span><br><b>Docs in the app&apos;s style, landing refresh, phone fixes</b>: this blueprint now uses the app&apos;s Matchday tokens (navy, cyan gradient, condensed caps headings, 6px corners), dark by default; <code>/docs</code> (<code>components/docs-frame.tsx</code>) passes the app&apos;s Appearance setting into it (<code>data-theme</code> dark / light / system). Landing: top menu cut from nine links to five (How it works, Try it, Features, Pricing, FAQ; shown from 1024 px), pricing rewritten for Free vs Pro vs season pass with the 7-day trial and the season-replay gain (it still said "Pay only for AI"), Model Lab added to features with Pro tags, FAQ and SEO title no longer call the multi-week planner free. Players: the "Model rules-v9" tile is now "Projections: Point Taken", naming the Lab model your plans use; filters fit a 375 px phone. Phone audit of 27 pages at 375 px: no sideways overflow.</li>
     <li><span class="d">2026-12-15</span><br><b>Model Lab: all players and preset names</b>: the projections table shows the top 10 plus a View all popup with every available player (577 of 683 on GW16; the 106 FPL marks unavailable are left out), with search, position filter and sort; the 0.2-point cut on the projections read is gone. Choosing a starting model always fills the name with its exact name (before, it only did for a new model).</li>
     <li><span class="d">2026-12-15</span><br><b>Settings and account redo, model shown on every screen</b>: Settings is now two columns on desktop (a sticky section menu: FPL team, Plan &amp; credits, Play style, Notifications, Appearance, Invite friends, AI usage for the owner, Account) and a scrolling section chip row on phones; the team card shows Connected · ID, Save and Sync now in one row, and the screenshot upload folds away. AI usage is owner-only. The sidebar foot is one account card (avatar, name, plan: Free / Pro / Pro trial / Owner, a Settings gear, menu with Settings, Plan &amp; credits, Docs, Sign out), with a <b>Planning with</b> chip above it naming the active Lab model or Point Taken (<code>components/active-model.tsx</code>, refreshed by the Lab after "Plan with this"); on phones the chip sits in the top bar and Settings moves into the avatar menu.</li>
     <li><span class="d">2026-12-15</span><br><b>The Lab tab: decisions, side by side, replay, model shown everywhere</b> (migration 0032): Model Lab moved out of Predict to its own <b>Lab</b> tab (purple, flask) with four steps: My model, Decisions, Side by side, Replay. New decisions: captain rule (most points / safest / biggest haul / differential), most transfers a week, money kept in the bank, and per-chip rules (when it pays / not before GW / save it), plus 13 planning-style presets. Every re-plan on a user model also solves Point Taken&apos;s plan for the same squad (<code>transfers.compare</code>, each plan valued on both models). Replays run a user&apos;s decisions through <code>optimizer_backtest.simulate</code> over 2025/26 on GitHub Actions (<code>lab-replay.yml</code>, <code>lab_replay.py</code>, table <code>lab_replays</code>), against a cached usual-settings baseline. Transfers, Chips, This week and Ask AI show which model made the plan. Owner-only Free / Pro view switch in Settings (<code>view_as</code>, <code>has_access()</code> and <code>credits_state()</code> updated). x_pts and the default plan unchanged.</li>

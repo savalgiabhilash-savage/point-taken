@@ -56,3 +56,18 @@ export function ActiveModelChip({ compact = false }: { compact?: boolean }) {
     </Link>
   );
 }
+
+/** Players page stat tile: these projections are Point Taken's; names the Lab model your plans use, if any. */
+export function ModelTile() {
+  const m = useActiveModel();
+  return (
+    <Link href="/lab" className="block rounded-2xl border border-border bg-card px-4 py-3 hover:border-[#c084fc]/60">
+      <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Projections</div>
+      <div className="mt-1 font-display text-2xl leading-tight sm:text-3xl">Point Taken</div>
+      <div className="flex items-center gap-1 text-xs text-muted-foreground">
+        <FlaskConical className="size-3 shrink-0" style={{ color: "#c084fc" }} aria-hidden />
+        {m?.name ? <>Your plans use <b className="truncate text-foreground">{m.name}</b></> : m?.signedIn ? "Your plans use them too" : "Make your own in the Lab"}
+      </div>
+    </Link>
+  );
+}
