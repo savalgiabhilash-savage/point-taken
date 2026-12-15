@@ -238,6 +238,7 @@ export default function GuidePage() {
               <B>Every Pro feature is free for 7 days when you first connect your team, no card needed</B>
               <B>AI credits: Ask AI 1, screenshot import 2, Optimize my squad 1. Free gets 20 a month, Pro 200; top-ups never expire</B>
               <B>Invite friends (Settings): you both get 20 credits when they connect a team</B>
+              <B>Got an access code? Enter it in Settings → Plan &amp; credits to unlock Pro</B>
             </More>
             <More title="Your own model (the Lab)">
               <B><b>My model</b>: set how much each part of a projection counts, or start from a ready-made model</B>

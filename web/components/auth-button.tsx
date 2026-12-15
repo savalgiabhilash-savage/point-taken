@@ -110,7 +110,7 @@ export function AccountMenu({ placement }: { placement: "top" | "side" }) {
 function PlanLabel() {
   const st = useBilling().info?.state;
   if (!st) return <span className="block h-3.5" />;
-  const label = st.owner ? (st.view_as === "free" ? "Owner · viewing Free" : "Owner") : st.pro ? (st.pro_status === "season" ? "Pro season pass" : "Pro") : st.trial ? "Pro trial" : "Free plan";
+  const label = st.owner ? (st.view_as === "free" ? "Owner · viewing Free" : "Owner") : st.pro ? (st.pro_status === "season" ? "Pro season pass" : st.pro_status === "code" ? "Pro (access code)" : "Pro") : st.trial ? "Pro trial" : "Free plan";
   const pro = st.owner || st.pro || st.trial;
   return <span className={`block truncate text-[11px] font-medium ${pro ? "text-brand" : "text-muted-foreground"}`}>{label}</span>;
 }

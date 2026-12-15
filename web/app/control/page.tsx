@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isOwner } from "@/lib/current-user";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { adminClient } from "@/lib/billing";
 import { PageHeader } from "@/components/shell";
 import { PRO_NET_USD } from "@/lib/pricing";
 import { AI_PER_USER_USD, FIXED, FIXED_USD, LEVERS, LIMITS, LINKS, PER_USER, REVIEWED, SCENARIOS, STACK, usersFor } from "@/lib/costs";
@@ -37,6 +38,37 @@ const ago = (iso: string | null) => {
   return m < 60 ? `${m} min ago` : m < 48 * 60 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
 };
 
+type CodeRow = {
+  code: string; max_uses: number; pro_until: string; note: string | null; active: boolean;
+  uses: { user_id: string; used_at: string; email: string | null; name: string | null }[];
+};
+
+/** Access codes (migration 0033) and who redeemed them. Service role: this page is owner-only (checked first). */
+async function loadCodes(): Promise<CodeRow[] | null> {
+  try {
+    const ad = adminClient();
+    const [c, u] = await Promise.all([
+      ad.from("access_codes").select("code, max_uses, pro_until, note, active").order("created_at"),
+      ad.from("access_code_uses").select("code, user_id, used_at").order("used_at"),
+    ]);
+    if (c.error || u.error) return null;
+    const ids = [...new Set(u.data.map((x) => x.user_id as string))];
+    const people = new Map(await Promise.all(ids.map(async (id) => {
+      const { data } = await ad.auth.admin.getUserById(id);
+      const m = (data.user?.user_metadata ?? {}) as { full_name?: string; name?: string };
+      return [id, { email: data.user?.email ?? null, name: m.full_name ?? m.name ?? null }] as const;
+    })));
+    return c.data.map((k) => ({
+      ...(k as Omit<CodeRow, "uses">),
+      uses: u.data.filter((x) => x.code === k.code).map((x) => ({
+        user_id: x.user_id as string, used_at: x.used_at as string, ...(people.get(x.user_id as string) ?? { email: null, name: null }),
+      })),
+    }));
+  } catch {
+    return null;
+  }
+}
+
 export default async function ControlPage() {
   if (!(await isOwner())) notFound();
   const sb = await createServerSupabase();
@@ -46,6 +78,7 @@ export default async function ControlPage() {
   const fn = (fun.error ? null : fun.data) as Funnel | null;
   const ur = await sb.rpc("admin_users");
   const users = (ur.error ? null : ur.data) as UserRow[] | null;
+  const codes = await loadCodes();
   const online = (users ?? []).filter((u) => isLive(u.last_active)).length;
   const dbMb = st ? st.db_bytes / 1e6 : null;
   // Database capacity uses the live size: room left / per-user growth.
@@ -124,6 +157,42 @@ export default async function ControlPage() {
           </>
         ) : (
           <p className="text-sm text-amber-300">The user list needs database migration 0027 (admin_users). Run it in the Supabase SQL editor.</p>
+        )}
+      </Section>
+
+      {/* access codes (migration 0033) */}
+      <Section title="Access codes">
+        {codes ? (
+          codes.length ? (
+            <div className="space-y-4">
+              {codes.map((k) => (
+                <div key={k.code}>
+                  <p className="mb-1 text-sm">
+                    <span className="font-mono font-semibold">{k.code}</span>
+                    <span className="text-muted-foreground"> · {k.uses.length} of {k.max_uses} used · Pro until {new Date(k.pro_until).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}{k.note ? ` · ${k.note}` : ""}{k.active ? "" : " · switched off"}</span>
+                  </p>
+                  {k.uses.length ? (
+                    <Table
+                      head={["User", "Redeemed"]}
+                      rows={k.uses.map((u) => [
+                        <div key="u" className="min-w-0">
+                          <div className="font-medium">{u.name ?? u.email ?? u.user_id}</div>
+                          {u.name && u.email ? <div className="text-xs text-muted-foreground">{u.email}</div> : null}
+                        </div>,
+                        <span key="d" className="whitespace-nowrap text-muted-foreground">{ago(u.used_at)}</span>,
+                      ])}
+                    />
+                  ) : (
+                    <p className="text-sm text-muted-foreground">Nobody has used it yet.</p>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">No access codes yet.</p>
+          )
+        ) : (
+          <p className="text-sm text-amber-300">Access codes need database migration 0033.</p>
         )}
       </Section>
 

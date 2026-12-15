@@ -114,9 +114,9 @@ export function PlanCredits() {
     else toast(j.error ?? "Couldn't open the subscription portal.");
   };
 
-  const planName = st.owner ? "Owner (no charge)" : st.pro ? (st.pro_status === "season" ? "Pro season pass" : "Pro") : st.trial ? "Pro trial" : st.own_key ? "Own key" : "Free";
+  const planName = st.owner ? "Owner (no charge)" : st.pro ? (st.pro_status === "season" ? "Pro season pass" : st.pro_status === "code" ? "Pro (access code)" : "Pro") : st.trial ? "Pro trial" : st.own_key ? "Own key" : "Free";
   const planSub = st.pro
-    ? st.pro_status === "season" ? `until ${date(st.pro_until)}` : `${st.pro_status === "cancelled" ? "ends" : "renews"} ${date(st.pro_until)}`
+    ? st.pro_status === "season" || st.pro_status === "code" ? `until ${date(st.pro_until)}` : `${st.pro_status === "cancelled" ? "ends" : "renews"} ${date(st.pro_until)}`
     : st.trial ? `ends ${date(st.trial_until ?? null)}` : st.own_key ? `until ${date(st.own_key_until)}` : undefined;
   return (
     <section className="mt-6 rounded-2xl border border-border bg-card p-5">
@@ -159,6 +159,8 @@ export function PlanCredits() {
         </div>
       ) : null}
 
+      {!st.owner && !st.pro ? <RedeemCode onDone={reload} /> : null}
+
       <div className="mt-4 border-t border-border/60 pt-3">
         <h3 className="text-sm font-semibold">Your own Claude API key</h3>
         <p className="mt-0.5 text-xs text-muted-foreground">
@@ -190,6 +192,45 @@ export function PlanCredits() {
         )}
       </div>
     </section>
+  );
+}
+
+/** Access code (migration 0033): gives this account Pro until the code's date, for a limited number of accounts. */
+function RedeemCode({ onDone }: { onDone: () => void }) {
+  const [code, setCode] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const redeem = async () => {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/billing/redeem", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code }) });
+      const j = await res.json();
+      if (!j.ok) { toast(j.error ?? "Couldn't use that code."); return; }
+      toast(`Pro is on until ${date(j.pro_until ?? null)} · your plan is re-made in ~2 min`);
+      setCode("");
+      onDone();
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="mt-4 border-t border-border/60 pt-3">
+      <h3 className="text-sm font-semibold">Have an access code?</h3>
+      <form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); redeem(); }}>
+        <input
+          value={code}
+          onChange={(e) => setCode(e.target.value.toUpperCase())}
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          placeholder="XXXX-XXXX"
+          aria-label="Access code"
+          className="h-10 min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-base uppercase outline-none sm:text-sm focus:border-brand/60"
+        />
+        <button type="submit" disabled={busy || !code.trim()} className={btn}>
+          {busy ? <Loader2 className="size-4 animate-spin" /> : "Redeem"}
+        </button>
+      </form>
+    </div>
   );
 }
 
