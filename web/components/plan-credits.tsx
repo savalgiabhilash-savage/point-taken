@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { toast } from "@/components/toast";
+import { confetti } from "@/components/confetti";
 import { PRODUCTS, type Product } from "@/lib/pricing";
 import { NATIVE_EVENT, isNativeApp, toNative, type FromNative } from "@/lib/native";
 
@@ -80,6 +81,15 @@ export function PlanCredits() {
   const [key, setKey] = React.useState("");
   const [saving, setSaving] = React.useState(false);
   const st = info?.state;
+  // Back from a Pro checkout (return_url ?paid=1) with Pro now on: celebrate once, then drop the flag from the URL.
+  const paidPro = !!st?.pro;
+  React.useEffect(() => {
+    const u = new URL(window.location.href);
+    if (!paidPro || u.searchParams.get("paid") !== "1") return;
+    confetti();
+    u.searchParams.delete("paid");
+    window.history.replaceState(null, "", u.toString());
+  }, [paidPro]);
 
   if (!info) return null;
   if (!st) {
@@ -205,7 +215,8 @@ function RedeemCode({ onDone }: { onDone: () => void }) {
       const res = await fetch("/api/billing/redeem", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code }) });
       const j = await res.json();
       if (!j.ok) { toast(j.error ?? "Couldn't use that code."); return; }
-      toast(`Pro is on until ${date(j.pro_until ?? null)} · your plan is re-made in ~2 min`);
+      if (!j.already) confetti();
+      toast(j.already ? "This code is already on your account" : `Pro is on until ${date(j.pro_until ?? null)} · your plan is re-made in ~2 min`);
       setCode("");
       onDone();
     } finally {
