@@ -7,7 +7,7 @@ import { toast } from "@/components/toast";
 import { Loader2 } from "lucide-react";
 import { RECOMMENDED_HORIZON, furthestSkill, replayFor } from "@/lib/horizon";
 import { RiskSwitch } from "@/components/play-style";
-import { RISK, type Risk } from "@/lib/play-style";
+import { RISK, type Style } from "@/lib/play-style";
 import { LockBan, type Pinned } from "@/components/lock-ban";
 
 // Horizon slider (1..gameweeks left) + "Optimize my squad" button. The optimizer is a Python MILP
@@ -18,7 +18,7 @@ export function OptimizeControls({
   maxHorizon,
   userId,
   lastComputedAt,
-  risk = "balanced",
+  style = "balanced",
   lock = [],
   ban = [],
 }: {
@@ -26,7 +26,7 @@ export function OptimizeControls({
   maxHorizon: number;
   userId: string;
   lastComputedAt: string | null;
-  risk?: Risk;
+  style?: Style;
   lock?: Pinned[];
   ban?: Pinned[];
 }) {
@@ -95,7 +95,7 @@ export function OptimizeControls({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Style</span>
         <RiskSwitch
-          value={risk}
+          value={style}
           disabled={busy}
           onChanged={(r) => {
             setBusy(true);

@@ -50,7 +50,7 @@ export const FEATURES: Feature[] = [
   { href: "/settings#delete-account", label: "Delete account", where: "Settings", desc: "Delete your account and all its data, for good", words: "delete remove close account erase data gdpr privacy" },
   { href: "/settings#invite", label: "Invite friends", where: "Settings", desc: "Your invite link: you both get 20 AI credits and you get 7 more Pro trial days when they connect their team", words: "invite friends referral refer share link free credits earn bonus code trial days" },
   { href: "/settings#team", label: "FPL team ID & sync", where: "Settings", desc: "Connect your FPL team and sync it", words: "sync fpl id entry connect account team id refresh" },
-  { href: "/settings#play-style", label: "Play style", where: "Settings", desc: "Safe, Balanced or Bold; take the quiz or switch", words: "play style risk safe balanced bold quiz goal appetite" },
+  { href: "/settings#play-style", label: "Play style", where: "Settings", desc: "Safe, Balanced or Bold; take the quiz, switch, or fine-tune four dials", words: "play style risk safe balanced bold custom quiz goal appetite dials captain hits differentials template" },
   { href: "/settings#appearance", label: "Appearance", where: "Settings", desc: "Dark, Light or Match device", words: "theme dark light mode appearance colour" },
   { href: "/settings#notifications", label: "Notifications", where: "Settings", desc: "Deadline reminders, plan-change and injury alerts", words: "notifications push alerts reminders deadline injury plan change" },
   { href: "/settings#ai-usage", label: "AI usage", where: "Settings", desc: "Your Ask AI use and its estimated cost (owner only)", words: "ai usage cost tokens spend", owner: true },

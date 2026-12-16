@@ -13,7 +13,7 @@ Tickets: PT-n. Priority P1 (do next) · P2 (soon) · P3 (when convenient). "You"
 | PT-5 | ML correction on residuals (Phase 7) | Model | P2 | 1–2 sessions |
 | PT-6 | Minutes from late team news | Model | P2 | 1 session |
 | PT-7 | Show decision accuracy to users | Web | P3 | ½ session |
-| PT-8 | Turn off auto-confirm for emails (H7) | Security · you | P1 | 5 min |
+| PT-8 | Turn off auto-confirm for emails (H7) — parked | Security · you | P3 | 5 min |
 | PT-9 | Owner gate by user id, not email | Security | P2 | ½ session |
 | PT-10 | Order Dodo subscription events by time | Payments | P2 | ½ session |
 | PT-11 | Atomic projection writes | Pipeline | P3 | ½ session |
@@ -24,6 +24,12 @@ Tickets: PT-n. Priority P1 (do next) · P2 (soon) · P3 (when convenient). "You"
 | PT-16 | Phone audit of signed-in screens | Web | P2 | ½ session |
 | PT-17 | iOS / Android store submission (on hold) | Mobile · you | P3 | — |
 | PT-18 | Unused planned sources (PhysioRoom injury look-ahead) | Data | P3 | 1 session |
+| PS-1 | Quiz answers become dials | Play style | P1 | 1 session |
+| PS-2 | Goal changes the maths (rival-relative value) | Play style | P1 | 1–2 sessions |
+| PS-3 | Captain by ceiling and rivals | Play style | P2 | 1 session |
+| PS-4 | App-recommended style + "Let the app decide" | Play style | P2 | 1 session |
+| PS-5 | Show the why and the cost | Web | P2 | 1 session |
+| PS-6 | Rival-beating-rate test (simulated leagues) | Play style | P1 | 1 session |
 
 
 ## Model accuracy plan (LLM council, 2026-12-15)
@@ -60,9 +66,38 @@ stop model work for the season and keep rules-v9. Reject any change that raises 
 Order: 1–2 together first; 4 and 5 in parallel after that; 6 before the January deadlines. About 6–7 sessions in all,
 with no new running costs.
 
+## Play style & upside plan (LLM council, 2026-12-16)
+
+Found: the quiz keeps only the sum of Q2–Q5 (≤ −2 Safe, ≥ +2 Bold, else Balanced = plain xPts); the goal only changes
+shortcut links on My Team, never the plan. Owner's profile: Balanced + "Beat my mini-league".
+Verdict: go with changes — make the goal change the objective (points gained on rivals), each answer a dial, captaincy
+first. Decisions (owner, 2026-12-16): all my leagues; risk changes are suggested only; follow the goal and show its
+points cost; quiz + dials. Kill: mini-league goal doesn't raise the rival-beating rate in simulated leagues, or Balanced
+users lose points beyond the PT-1 noise band. Order: PS-1 → PS-6 → PS-2/PS-3 → PS-4/PS-5 (PS-3 needs PT-4).
+
+- [x] **PS-1 · Quiz answers become dials** (built 2026-12-16, migration 0034) — store Q2–Q5 individually (migration); each sets one dial in risk.py: captain
+      upside (Q2), hit cost (Q3), rotation tolerance / ceiling weight (Q4), ownership tilt (Q5). Dials editable in
+      Settings → Play style; Safe/Balanced/Bold becomes a summary label.
+- [ ] **PS-2 · Goal changes the maths** — mini-league: value = xP − w × rival ownership × xP, rival ownership from current
+      squads across all the user's private classic leagues (weighted by size, capped; skip system leagues; top 50 + managers
+      around the user in big leagues). Rank: global ownership. Best this GW: 1-week focus. Long-term: longer horizon.
+      Chips: upside weighted for Bench Boost / Triple Captain. Plain-xPts cost shown as today.
+- [ ] **PS-3 · Captain by ceiling and rivals** — captain on P(haul) (PT-4) and rivals' captaincy share: points gained on
+      rivals, not raw points.
+- [ ] **PS-4 · App-recommended style + "Let the app decide"** — one control: Style = Let the app decide · Choose my own
+      (quiz + dials). The app's recommendation is always shown next to the user's own, with one reason. Recommendation =
+      formula: gap to close vs. how much scores swing over the GWs left (about 15 × √GWs left), per league (all the user's
+      private leagues, weighted), plus chips held; output = dials. Logged weekly in shadow mode; stays Balanced ("too early
+      to change") until PS-6 shows it beats a fixed Balanced on the rival-beating rate. A visible log of past calls.
+      (LLM council, 2026-12-16.)
+- [ ] **PS-5 · Show the why and the cost** — floor / typical / ceiling on picks, "because you said…" lines, the plain-xPts
+      cost line on the Optimizer; Guide, search index, blueprint.
+- [ ] **PS-6 · Rival-beating-rate test** — replay on simulated leagues built from real FPL league data: chance of finishing
+      above each rival. Gate for PS-2/PS-3/PS-4.
+
 ## Other open tickets
 
-- [ ] **PT-8 · Turn off auto-confirm for emails (H7)** — P1, you. `mailer_autoconfirm` is on, so anyone can register any
+- [ ] **PT-8 · Turn off auto-confirm for emails (H7)** — parked 2026-12-16 (was P1), you. `mailer_autoconfirm` is on, so anyone can register any
       address. Supabase dashboard → Authentication → Email: turn on "Confirm email". Blueprint Known issues H7.
 - [ ] **PT-9 · Owner gate by user id** — the owner check matches the email address; switch to the owner's user id
       (web `lib/current-user.ts`, SQL `has_access`, `billing_is_owner`, `admin_*`).

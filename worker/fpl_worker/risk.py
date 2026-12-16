@@ -13,6 +13,15 @@ outcomes.py), his ownership (share of managers, 0-1) and his chance of starting:
 
 Hits are charged at HIT_COST[profile] in the plan (Bold takes them more readily, Safe less). Captain and
 chips follow the same values, so a Bold Triple Captain goes on the highest ceiling.
+
+Dials (PS-1, migration 0034): a user's style is four dials, each -1 / 0 / +1, one per quiz answer (Q2-Q5), and the
+profiles above are presets (Safe = all -1, Balanced = all 0, Bold = all +1, giving exactly the formulas above):
+  captain   (Q2) the armband: + ceiling and differential captains, - floor and template captains
+  hits      (Q3) hit charged in the plan: 5 - dial (Bold 4, Safe 6)
+  rotation  (Q4) + ceiling (UPSIDE x dial), - floor (DOWNSIDE x |dial|) and the rotation cut scaled by |dial|
+  template  (Q5) ownership tilt: - OWN_W x dial x xp x ownership (+ = differentials, - = template)
+The captain's extra (the armband's second count) is the same value with the captain dial in place of the rotation
+and template dials, so it only differs when the captain dial differs from them.
 Each profile's cost in expected points is measured on every run (the Balanced plan valued the same way)
 and over three past seasons in optimizer_backtest --risk.
 """
@@ -39,15 +48,49 @@ def fitted_range(xp: float, pos: str) -> tuple[float, float]:
     return max(0.0, c * xp + d), max(xp, a * xp + b)
 
 
-def value(xp: float, p10: float | None, p90: float | None, own: float, p_start: float | None, profile: str) -> float:
-    """Profile-adjusted value of one player-gameweek (equals xp for Balanced or missing inputs)."""
-    if profile == "bold":
-        up = UPSIDE * (p90 - xp) if p90 is not None else 0.0
-        return max(0.0, xp + up - OWN_W * xp * own)
-    if profile == "safe":
-        down = DOWNSIDE * (xp - p10) if p10 is not None else 0.0
-        v = xp - down + OWN_W * xp * own
-        if p_start is not None and p_start < 0.7:
-            v *= ROTATION
-        return max(0.0, v)
-    return xp
+DIALS = ("captain", "hits", "rotation", "template")
+PRESETS = {p: dict.fromkeys(DIALS, s) for p, s in (("safe", -1), ("balanced", 0), ("bold", 1))}
+
+
+def dials_of(style) -> dict:
+    """A preset name or a dials dict (any missing / bad dial = 0) -> {dial: -1 | 0 | 1}."""
+    if isinstance(style, str):
+        return dict(PRESETS.get(style, PRESETS["balanced"]))
+    d = style if isinstance(style, dict) else {}
+    return {k: (d[k] if d.get(k) in (-1, 0, 1) and not isinstance(d.get(k), bool) else 0) for k in DIALS}
+
+
+def label(dials: dict) -> str:
+    """safe / balanced / bold when the dials match a preset, else custom."""
+    return next((p for p, d in PRESETS.items() if d == dials), "custom")
+
+
+def is_plain(dials: dict) -> bool:
+    """Plain expected points (Balanced's values and hit cost)."""
+    return dials == PRESETS["balanced"]
+
+
+def hit_cost(dials: dict) -> float:
+    return HIT_COST["balanced"] - dials["hits"]
+
+
+def captain_dials(dials: dict) -> dict | None:
+    """Dials for the armband's extra, or None when it's the same as every other player's value."""
+    cd = {**dials, "rotation": dials["captain"], "template": dials["captain"]}
+    return None if cd == dials else cd
+
+
+def value(xp: float, p10: float | None, p90: float | None, own: float, p_start: float | None, profile) -> float:
+    """Style-adjusted value of one player-gameweek (equals xp for Balanced or missing inputs). `profile` is a
+    preset name or a dials dict."""
+    d = dials_of(profile)
+    r, t = d["rotation"], d["template"]
+    v = xp
+    if r > 0 and p90 is not None:
+        v += UPSIDE * r * (p90 - xp)
+    if r < 0 and p10 is not None:
+        v -= DOWNSIDE * -r * (xp - p10)
+    v -= OWN_W * t * xp * own
+    if r < 0 and p_start is not None and p_start < 0.7:
+        v *= 1 - (1 - ROTATION) * -r
+    return max(0.0, v)

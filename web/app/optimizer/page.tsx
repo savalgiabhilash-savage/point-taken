@@ -9,7 +9,7 @@ import { PageHeader } from "@/components/shell";
 import { ModelUsed } from "@/components/model-used";
 import { chipStatus, chipStatusLabel } from "@/lib/chips";
 import { RECOMMENDED_HORIZON } from "@/lib/horizon";
-import { RISK, asRisk } from "@/lib/play-style";
+import { asDials, asRisk, styleBlurb, styleLabel, styleOf, type Style } from "@/lib/play-style";
 import { PlanWeeks } from "@/components/planner";
 import { loadPlanData } from "@/lib/planner-data";
 import { current, type Chip as PlanChip, type Plan } from "@/lib/planner";
@@ -176,6 +176,8 @@ function ViewToggle({ view }: { view: "plan" | "planner" }) {
   );
 }
 
+const planStyle = (p: string): Style => (p === "custom" ? "custom" : asRisk(p));
+
 export default async function OptimizerPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   const view = (await searchParams).view === "planner" ? "planner" : "plan";
   const supabase = await createServerSupabase();
@@ -270,8 +272,8 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
   }
 
   const squad = (run.suggested_squad ?? []) as OptPlayer[];
-  const { data: prof } = await supabase.from("profiles").select("risk").eq("id", userId).maybeSingle();
-  const risk = asRisk(prof?.risk);
+  const { data: prof } = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
+  const style = styleOf(asDials(prof?.style_dials, asRisk(prof?.risk)));
   const transfers = (run.transfers ?? null) as Transfers | null;
   // Lock / ban (migration 0026; separate query so a missing column doesn't lose the risk profile above).
   const { data: lb } = await supabase.from("profiles").select("plan_lock, plan_ban").eq("id", userId).maybeSingle();
@@ -438,7 +440,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
         maxHorizon={maxHorizon}
         userId={userId}
         lastComputedAt={(run.created_at as string | null) ?? null}
-        risk={risk}
+        style={style}
         lock={pinned(lb?.plan_lock as number[] | null)}
         ban={pinned(lb?.plan_ban as number[] | null)}
       />
@@ -471,7 +473,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
           </span>
           {transfers?.risk && transfers.risk.profile !== "balanced" && transfers.risk.cost_plan != null ? (
             <div className="mt-1 text-xs text-muted-foreground">
-              • {RISK[asRisk(transfers.risk.profile)].label} plan: {RISK[asRisk(transfers.risk.profile)].blurb.toLowerCase()}; costs{" "}
+              • {styleLabel(planStyle(transfers.risk.profile))} plan: {styleBlurb(planStyle(transfers.risk.profile)).toLowerCase()}; costs{" "}
               {Math.max(0, transfers.risk.cost_gw ?? 0).toFixed(1)} expected pts this GW and {Math.max(0, transfers.risk.cost_plan).toFixed(1)} over the plan vs Balanced
               {transfers.risk.balanced_captain ? ` (Balanced would captain ${transfers.risk.balanced_captain})` : ""}
             </div>

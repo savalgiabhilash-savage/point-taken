@@ -1,5 +1,6 @@
-// Play style: a user's risk profile and goal (profiles.risk / profiles.goal, migration 0018). The optimizer
-// plans with the risk profile (worker/fpl_worker/risk.py); the goal routes the user to the right feature.
+// Play style: a user's style dials and goal (profiles.style_dials, migration 0034; profiles.goal, 0018). The optimizer
+// plans with the dials (worker/fpl_worker/risk.py); profiles.risk keeps the nearest Safe / Balanced / Bold as a
+// summary. The goal routes the user to the right feature.
 
 export type Risk = "safe" | "balanced" | "bold";
 export type Goal = "this_gw" | "long_term" | "mini_league" | "rank" | "chips";
@@ -67,10 +68,52 @@ export const QUIZ: Question[] = [
   },
 ];
 
-export function scoreQuiz(answers: number[]): { risk: Risk; goal: Goal | null } {
+// Style dials (PS-1): one per quiz answer Q2–Q5, each −1 / 0 / +1 (the answer's score). Safe = all −1, Balanced =
+// all 0, Bold = all +1; any other mix is "custom". risk.py turns them into the plan's values.
+export type Dial = "captain" | "hits" | "rotation" | "template";
+export type DialValue = -1 | 0 | 1;
+export type Dials = Record<Dial, DialValue>;
+export type Style = Risk | "custom";
+
+export const DIALS: { key: Dial; label: string; what: string; options: [string, string, string] }[] = [
+  { key: "captain", label: "Captain", what: "who gets the armband", options: ["Popular, high floor", "Most expected points", "Punt: high ceiling"] },
+  { key: "hits", label: "−4 hits", what: "how readily the plan takes a hit", options: ["Rarely", "When the numbers say so", "Readily"] },
+  { key: "rotation", label: "Upside vs minutes", what: "players with a big ceiling who might not start", options: ["Nailed starters", "Neutral", "Take the upside"] },
+  { key: "template", label: "Template vs differentials", what: "how much ownership matters", options: ["Template", "Mix", "Differentials"] },
+];
+
+export const presetDials = (r: Risk): Dials => {
+  const v: DialValue = r === "safe" ? -1 : r === "bold" ? 1 : 0;
+  return { captain: v, hits: v, rotation: v, template: v };
+};
+
+/** Saved dials, or the preset for the saved risk when there are none (before the quiz / migration 0034). */
+export function asDials(v: unknown, risk: Risk): Dials {
+  if (!v || typeof v !== "object") return presetDials(risk);
+  const o = v as Record<string, unknown>;
+  const one = (k: Dial): DialValue => (o[k] === -1 || o[k] === 1 ? (o[k] as DialValue) : 0);
+  return { captain: one("captain"), hits: one("hits"), rotation: one("rotation"), template: one("template") };
+}
+
+/** Safe / Balanced / Bold when the dials match a preset, else custom. */
+export function styleOf(d: Dials): Style {
+  return (["safe", "balanced", "bold"] as const).find((r) => DIALS.every(({ key }) => d[key] === presetDials(r)[key])) ?? "custom";
+}
+
+/** Nearest preset (profiles.risk summary): total ≤ −2 Safe, ≥ +2 Bold, else Balanced. */
+export function riskOf(d: Dials): Risk {
+  const total = DIALS.reduce((s, { key }) => s + d[key], 0);
+  return total <= -2 ? "safe" : total >= 2 ? "bold" : "balanced";
+}
+
+export const styleLabel = (s: Style) => (s === "custom" ? "Custom" : RISK[s].label);
+export const styleBlurb = (s: Style) => (s === "custom" ? "Your own mix of the four dials" : RISK[s].blurb);
+
+export function scoreQuiz(answers: number[]): { risk: Risk; goal: Goal | null; dials: Dials } {
   const goal = QUIZ[0].options[answers[0]]?.goal ?? null;
-  const total = answers.slice(1).reduce((s, a, i) => s + (QUIZ[i + 1].options[a]?.score ?? 0), 0);
-  return { risk: total <= -2 ? "safe" : total >= 2 ? "bold" : "balanced", goal };
+  const score = (i: number) => (QUIZ[i + 1].options[answers[i + 1]]?.score ?? 0) as DialValue;
+  const dials: Dials = { captain: score(0), hits: score(1), rotation: score(2), template: score(3) };
+  return { risk: riskOf(dials), goal, dials };
 }
 
 export const asRisk = (v: unknown): Risk => (v === "safe" || v === "bold" ? v : "balanced");

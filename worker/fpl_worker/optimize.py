@@ -1042,19 +1042,23 @@ def run_transfers(sb) -> None:
                objective="max_xpts_5gw_transfers", horizon=len(gws), chip_reco=None)
 
 
-def _profile_of(sb, user_id) -> str:
-    """The user's risk profile (profiles.risk, set by the quiz or the Optimizer switch); Balanced if unset."""
+def _profile_of(sb, user_id) -> dict:
+    """The user's style dials (profiles.style_dials, migration 0034: set by the quiz, the dials or the Optimizer
+    switch), else the preset in profiles.risk; Balanced if unset."""
     if user_id == "me":
-        return "balanced"
+        return risk.dials_of("balanced")
     try:
-        rows = sb.table("profiles").select("risk").eq("id", user_id).limit(1).execute().data
-        p = (rows[0].get("risk") if rows else None) or "balanced"
-        return p if p in risk.PROFILES else "balanced"
+        rows = sb.table("profiles").select("*").eq("id", user_id).limit(1).execute().data
+        r = rows[0] if rows else {}
+        if isinstance(r.get("style_dials"), dict):
+            return risk.dials_of(r["style_dials"])
+        p = r.get("risk") or "balanced"
+        return risk.dials_of(p if p in risk.PROFILES else "balanced")
     except Exception:  # noqa: BLE001 — column missing until migration 0018 is applied
-        return "balanced"
+        return risk.dials_of("balanced")
 
 
-def _profile_values(sb, xp_by_gw: dict, gws: list[int], profile: str) -> dict:
+def _profile_values(sb, xp_by_gw: dict, gws: list[int], profile) -> dict:
     """xp_by_gw with every player-GW in `gws` replaced by the profile's value (risk.py): his stored range
     (p10, p90), start chance and ownership."""
     own = {p["fpl_id"]: float(p["selected_by_percent"] or 0) / 100.0
@@ -1373,6 +1377,7 @@ def run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
     finally:
         FORCE.pop("ignored", None)
         FORCE["lock"], FORCE["ban"] = set(), set()
+        RULES.pop("capv", None)  # a style's captain values belong to this user only
         LAB.clear()
         CAPTURE.clear()
 
@@ -1433,10 +1438,15 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
 
     # Risk profile: plan on the profile's values (risk.py); xp_true keeps plain expected points for display,
     # the "holding" comparison and the profile's cost.
-    profile = profile or _profile_of(sb, user_id)
+    dials = risk.dials_of(profile) if profile else _profile_of(sb, user_id)
+    plain = risk.is_plain(dials)
     xp_true = xp_by_gw
-    if profile != "balanced":
-        xp_by_gw = _profile_values(sb, xp_true, list(gws) + list(scan or []), profile)
+    RULES.pop("capv", None)
+    if not plain:
+        xp_by_gw = _profile_values(sb, xp_true, list(gws) + list(scan or []), dials)
+        cap_dials = risk.captain_dials(dials)
+        if cap_dials:  # the captain dial differs from the rest: the armband's extra uses it (risk.py)
+            RULES["capv"] = _profile_values(sb, xp_true, list(gws) + list(scan or []), cap_dials)
     if RULES.get("captain"):
         RULES["capv"] = _captain_values(sb, xp_by_gw, set(gws) | set(scan or []), RULES["captain"])
 
@@ -1478,7 +1488,7 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
     # Give the MILP more time as the horizon grows (a 30-GW plan is a far bigger problem than 5).
     solve_time = min(300.0, 45.0 + 7.0 * len(gws))
     global HIT_COST
-    HIT_COST = risk.HIT_COST[profile]  # the hit charged in the plan; FPL's real -4 is what's reported
+    HIT_COST = risk.hit_cost(dials)  # the hit charged in the plan; FPL's real -4 is what's reported
     if RULES.get("hit_cost"):
         HIT_COST = RULES["hit_cost"]  # Lab decision: how reluctant to take a hit
     joint = JOINT_CHIPS and ft is not None
@@ -1495,8 +1505,9 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
                                    ft_unlimited=(ft is None), time_limit=solve_time, ft_value=FT_VALUE)
     finally:
         HIT_COST = 4
-    risk_info = {"profile": profile}
-    if profile != "balanced":
+    profile = risk.label(dials)
+    risk_info = {"profile": profile, "dials": dials}
+    if not plain:
         # The profile's cost: the Balanced plan for the same squad, in plain expected points.
         bal = _solve_path(universe, budget, current_ids, ft0, gws, xp_true, ft_unlimited=(ft is None),
                           time_limit=solve_time)
@@ -1538,7 +1549,7 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
         print(f"  Fixture flags: {', '.join(dgw_bgw)}")
     chips = _chip_plan(path_res["plan_squads"], path_res["hits_by_gw"], universe, budget, xp_by_gw, gws, chips_avail, gw_flags,
                        frees_by_gw=[step["free"] for step in path_res["path"]], scan_gws=scan, xp_show=xp_true)
-    if profile != "balanced":
+    if not plain:
         _restate_chips(chips, path_res["plan_squads"], path_res["hits_by_gw"], list(gws) + list(scan or []), len(gws),
                        xp_true)
     if joint:

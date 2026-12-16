@@ -262,7 +262,7 @@ export default function GuidePage() {
             <More title="Settings, alerts and your account">
               <B>Settings: the gear on your account card (your avatar on a phone)</B>
               <B>Alerts: deadline reminders, injury flags on your players, and plan changes in the last 48 hours</B>
-              <B>Play style: Safe, Balanced or Bold changes how much risk your plan takes</B>
+              <B>Play style: Safe, Balanced or Bold changes how much risk your plan takes; fine-tune its four dials (captain, hits, upside, template) in Settings</B>
               <B>Dark, Light or Match device; Delete account at the bottom removes everything</B>
             </More>
             <More title="How fresh is the data?">
