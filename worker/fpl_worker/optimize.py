@@ -551,12 +551,14 @@ def _fh_squad(fh_pool: list[dict], budget: int, xp_by_gw: dict, g: int) -> tuple
 
 
 def _plan_chips(universe, fh_pool, budget, current_ids, ft0, gws, xp_by_gw, held: set[str], tail: int,
-                time_limit=60.0, ft_value=0.0, log=None) -> dict:
+                time_limit=60.0, ft_value=0.0, log=None, played: str | None = None) -> dict:
     """Plan transfers and chips together. Free Hit and Wildcard change the transfers around them, so each
     candidate week is re-planned in full (_solve_path with sched); Triple Captain and Bench Boost are then
     placed on that plan's best remaining weeks (captain / bench points) and the final plan is solved with all of
     them. A chip is used only if it beats its hold cost: the value of keeping it for weeks not in view.
-    held: chips still held in gws[0]'s half; the other half (if in view) has a full set."""
+    held: chips still held in gws[0]'s half; the other half (if in view) has a full set.
+    played: a chip the user has already activated for gws[0] in FPL (profiles.active_chip, migration 0039). It is
+    fixed in week 0 and never searched or dropped; the other chips are planned around it."""
     H = len(gws)
     cur_end = CHIP_HALF_END if gws[0] <= CHIP_HALF_END else LAST_GW
 
@@ -588,28 +590,36 @@ def _plan_chips(universe, fh_pool, budget, current_ids, ft0, gws, xp_by_gw, held
         r = cache[key]
         return r, (float("-inf") if r is None else r["objective"] - sum(allowed[c][1] for c in sched))
 
-    base, best_v = run({})
-    best_s, best_r, fh_pick = {}, base, None
+    base_s, fh_pick = ({played: 0} if played else {}), None
+    if played == "Free Hit":
+        v0, sq0 = _fh_squad(fh_pool, budget, xp_by_gw, gws[0])
+        fh_pick = (v0, sq0, 0.0)
+    base, best_v = run(base_s, fh_pick)
+    if base is None:
+        raise RuntimeError(f"no legal plan with {played} in GW{gws[0]}")
+    best_s, best_r = dict(base_s), base
     # Free Hit: candidate weeks = where a one-week squad beats the planned team most.
     fh_opts = {}
-    for gi in allowed["Free Hit"][0]:
+    for gi in ([] if played == "Free Hit" else [k for k in allowed["Free Hit"][0] if not (played and k == 0)]):
         try:
             v, sq = _fh_squad(fh_pool, budget, xp_by_gw, gws[gi])
         except RuntimeError:  # no legal 15 from the players who play that week: no Free Hit there
             continue
         fh_opts[gi] = (v, sq, v - _plan_val_at(base["all_squads"][gi], xp_by_gw, gws[gi])["xi_cap"])
     for gi in sorted(fh_opts, key=lambda k: -fh_opts[k][2])[:3]:
-        r, v = run({"Free Hit": gi}, fh_opts[gi])
+        r, v = run({**base_s, "Free Hit": gi}, fh_opts[gi])
         if v > best_v:
-            best_s, best_r, best_v, fh_pick = {"Free Hit": gi}, r, v, fh_opts[gi]
+            best_s, best_r, best_v, fh_pick = {**base_s, "Free Hit": gi}, r, v, fh_opts[gi]
     # Wildcard: the next few transfer weeks (a later one is re-checked when it comes into range).
-    for gi in [k for k in allowed["Wildcard"][0] if k <= 3 and k not in best_s.values()]:
+    for gi in [k for k in allowed["Wildcard"][0] if k <= 3 and k not in best_s.values() and played != "Wildcard"]:
         r, v = run({**best_s, "Wildcard": gi}, fh_pick)
         if v > best_v:
             best_s, best_r, best_v = {**best_s, "Wildcard": gi}, r, v
     # Triple Captain / Bench Boost on the best remaining week of that plan.
     sq = best_r["all_squads"]
     for c in ("Triple Captain", "Bench Boost"):
+        if c == played:
+            continue
         gis, hold = allowed[c]
         gains = {}
         for gi in gis:
@@ -627,7 +637,7 @@ def _plan_chips(universe, fh_pool, budget, current_ids, ft0, gws, xp_by_gw, held
         if r is not None:
             best_r, best_v = r, v
         else:
-            best_s = {c: gi for c, gi in best_s.items() if c not in ("Triple Captain", "Bench Boost")}
+            best_s = {c: gi for c, gi in best_s.items() if c not in ("Triple Captain", "Bench Boost") or c == played}
     if log is not None:
         log.append({c: gws[gi] for c, gi in best_s.items()})
     best_r["sched"] = {c: gws[gi] for c, gi in best_s.items()}
@@ -876,7 +886,7 @@ def _chip_plan(plan_squads, hits_by_gw, universe, budget, xp_by_gw, gws, chips_a
     return {"all": chips, "best": best, "now": now, "reco": reco}
 
 
-def _apply_sched(chips: dict, path_res: dict, gws: list[int], xp: dict) -> None:
+def _apply_sched(chips: dict, path_res: dict, gws: list[int], xp: dict, played: str | None = None) -> None:
     """Joint planning: the chip schedule comes from _plan_chips (chips decided with the transfers), not from
     the one-chip-at-a-time pick. Every chip it plays in this half is planned (several can be); a held chip says
     why. The what-if options per GW stay as _chip_plan computed them, except the planned Free Hit week, which
@@ -920,7 +930,11 @@ def _apply_sched(chips: dict, path_res: dict, gws: list[int], xp: dict) -> None:
     planned = sorted((c for c in chips["all"] if c["plan_gw"]), key=lambda c: c["plan_gw"])
     now = next((c for c in planned if c["play_now"]), None)
     later = ", ".join(f"{c['chip']} in GW{c['plan_gw']} (+{c['gain']:.1f})" for c in planned if c is not now)
-    if now:
+    if now and now["chip"] == played:
+        now["detail"] = f"you've activated it in FPL for GW{gws[0]}; the plan is built around it"
+        chips["reco"] = f"{played} is active this GW (GW{gws[0]}, +{now['gain']:.1f} xPts over playing normally)."
+        chips["reco"] += f" Planned after: {later}." if later else ""
+    elif now:
         chips["reco"] = f"Play {now['chip']} this GW (GW{now['gw']}, +{now['gain']:.1f} xPts) — {now['detail']}."
         chips["reco"] += f" Planned after: {later}." if later else ""
     elif planned:
@@ -928,6 +942,7 @@ def _apply_sched(chips: dict, path_res: dict, gws: list[int], xp: dict) -> None:
     else:
         chips["reco"] = f"Hold your chips — none adds enough in the weeks in view (GW{gws[0]} onwards)."
     chips["now"], chips["best"] = now, now or (planned[0] if planned else None)
+    chips["played"] = played
 
 
 def _slim(p: dict) -> dict:
@@ -1056,6 +1071,21 @@ def _profile_of(sb, user_id) -> dict:
         return risk.dials_of(p if p in risk.PROFILES else "balanced")
     except Exception:  # noqa: BLE001 — column missing until migration 0018 is applied
         return risk.dials_of("balanced")
+
+
+def _played_chip(sb, user_id, gw: int) -> str | None:
+    """The chip the user says they've already activated in FPL for this deadline (profiles.active_chip /
+    active_chip_gw, migration 0039). FPL's public API only shows a chip after the deadline, so the user tells us.
+    A choice for an earlier GW is stale and ignored."""
+    if user_id == "me":
+        return None
+    try:
+        r = (sb.table("profiles").select("active_chip, active_chip_gw").eq("id", user_id).limit(1).execute().data or [{}])[0]
+    except Exception:  # noqa: BLE001 — columns missing until migration 0039 is applied
+        return None
+    code, g = r.get("active_chip"), r.get("active_chip_gw")
+    name = next((n for n, c in CHIP_CODES.items() if c == code), None)
+    return name if name and g == gw and chip_allowed(name, gw) else None
 
 
 def _profile_values(sb, xp_by_gw: dict, gws: list[int], profile) -> dict:
@@ -1488,6 +1518,9 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
     # Give the MILP more time as the horizon grows (a 30-GW plan is a far bigger problem than 5).
     solve_time = min(300.0, 45.0 + 7.0 * len(gws))
     joint = JOINT_CHIPS and ft is not None
+    played = _played_chip(sb, user_id, gws[0]) if joint else None
+    if played:
+        print(f"  {played} already activated for GW{gws[0]}: planned around it")
 
     def solve(values: dict, style_dials: dict) -> dict:
         """The plan for these player values, charged this style's hit cost (FPL's real -4 is what's reported)."""
@@ -1502,7 +1535,7 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
                 avail = state["chips_available"]
                 held = {n for n, code in CHIP_CODES.items() if avail is None or code in avail}
                 return _plan_chips(universe, current + pool, budget, current_ids, ft0, list(gws) + tail, values,
-                                   held, len(tail), time_limit=solve_time, ft_value=FT_VALUE)
+                                   held, len(tail), time_limit=solve_time, ft_value=FT_VALUE, played=played)
             return _solve_path(universe, budget, current_ids, ft0, gws, values,
                                ft_unlimited=(ft is None), time_limit=solve_time, ft_value=FT_VALUE)
         finally:
@@ -1566,7 +1599,7 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
         _restate_chips(chips, path_res["plan_squads"], path_res["hits_by_gw"], list(gws) + list(scan or []), len(gws),
                        xp_true)
     if joint:
-        _apply_sched(chips, path_res, gws, xp_true)
+        _apply_sched(chips, path_res, gws, xp_true, played)
         if chips["now"] and chips["now"]["chip"] == "Free Hit" and path_res.get("fh_squad"):
             # This week's pitch, captain and bench are the Free Hit team (your own squad comes back next GW).
             squad = _with_roles(path_res["fh_squad"], {pid: v.get(gws[0], 0.0) for pid, v in xp_true.items()})
@@ -1636,6 +1669,7 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
         "chips": chips["all"],
         "chip_reco": chips["reco"],
         "chip_now": chips["now"]["chip"] if chips["now"] else None,  # the chip to play this GW (one verdict)
+        "chip_played": chips.get("played"),  # the chip the user already activated for this GW (planned around)
         "risk": risk_info,  # profile used, and its cost in expected points vs Balanced
         "model": LAB.get("name"),  # the user's Lab model this plan was made on (None = Point Taken's)
         "rules": {k: v for k, v in RULES.items() if k != "capv"} or None,  # the Lab decisions applied

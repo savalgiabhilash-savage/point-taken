@@ -303,7 +303,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
   // plan predates the change and we warn rather than show stale transfers.
   const { data: teamRows } = await supabase
     .from("user_team_state")
-    .select("picks")
+    .select("picks, chips_available")
     .eq("user_id", userId)
     .order("gw", { ascending: false })
     .limit(1);
@@ -316,6 +316,8 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
     currentIds.length > 0 &&
     (currentIds.length !== basedOn.length || currentIds.some((id, i) => id !== basedOn[i]));
   const horizon = (run.horizon as number | null) ?? 5;
+  const { data: nextDl } = await supabase.from("gw_deadlines").select("gw").gt("deadline", new Date().toISOString()).order("deadline").limit(1);
+  const nextGw = (nextDl?.[0]?.gw as number | undefined) ?? null;
   // Free tier (migration 0030): only this week's moves. A run made during a trial that just ended can still hold
   // the full plan until the next refresh (≤2h): show only its first week then too.
   const free = !access;
@@ -459,6 +461,9 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
         style={style}
         lock={pinned(lb?.plan_lock as number[] | null)}
         ban={pinned(lb?.plan_ban as number[] | null)}
+        chips={(teamRows?.[0]?.chips_available as string[] | null) ?? []}
+        activeChip={prof?.active_chip_gw === nextGw ? ((prof?.active_chip as string | null) ?? null) : null}
+        nextGw={nextGw}
       />
       )}
       {transfers?.forced?.ignored ? (

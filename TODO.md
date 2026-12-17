@@ -138,5 +138,7 @@ users lose points beyond the PT-1 noise band. Order: PS-1 → PS-6 → PS-2/PS-3
       Done 2026-12-17: 16 signed-in pages at 375 px, no sideways overflow (overflow check, not a visual review).
 - [ ] **PT-17 · App store submission** (on hold) — `mobile/` native shell is built (2026-12-13); submit to the App Store
       and Google Play when you restart it.
-- [ ] **PT-18 · PhysioRoom injury look-ahead** — planned in the original spec, not yet used. Note: availability by GW
+- [x] **PT-18 · PhysioRoom injury look-ahead** — planned in the original spec, not yet used. Note: availability by GW
       can't be backtested (no past flags in the datasets), so it would run in shadow mode first.
+      Closed 2026-12-17: PhysioRoom's Premier League injury table was last updated March 2026 (2025/26 season) and
+      only lists injury type, no return dates, so there is nothing to add over FPL's own flags.

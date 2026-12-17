@@ -20,6 +20,14 @@ export const ONBOARDING: Step[] = [
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-17",
+    date: "17 Dec 2026",
+    title: "Tell us the chip you've played",
+    steps: [
+      { icon: "Layers", title: "Chip played this GW", body: "Activated a Free Hit, Wildcard, Bench Boost or Triple Captain in FPL? Pick it on Transfers and the plan, pitch and captain are rebuilt around it.", href: "/optimizer", cta: "Open Transfers" },
+    ],
+  },
+  {
     id: "2026-12-15b",
     date: "15 Dec 2026",
     title: "Prices, stats and a clearer accuracy page",

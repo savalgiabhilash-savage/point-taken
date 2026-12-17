@@ -21,6 +21,9 @@ export function OptimizeControls({
   style = "balanced",
   lock = [],
   ban = [],
+  chips = [],
+  activeChip = null,
+  nextGw = null,
 }: {
   initialHorizon: number;
   maxHorizon: number;
@@ -29,6 +32,9 @@ export function OptimizeControls({
   style?: Style;
   lock?: Pinned[];
   ban?: Pinned[];
+  chips?: string[]; // chips still available (user_team_state.chips_available)
+  activeChip?: string | null; // chip already activated in FPL for nextGw (profiles.active_chip, migration 0039)
+  nextGw?: number | null;
 }) {
   const router = useRouter();
   const cap = Math.max(1, Math.min(maxHorizon || 5, 38));
@@ -111,6 +117,20 @@ export function OptimizeControls({
           }}
         />
       </div>
+      {nextGw != null ? (
+        <ChipPlayed
+          gw={nextGw}
+          chips={chips}
+          value={activeChip}
+          disabled={busy}
+          onChanged={(label) => {
+            setBusy(true);
+            setMsg(`Re-planning ${label ? `with ${label} active in GW${nextGw}` : "without a chip this GW"} — runs in the cloud, ~1–2 min.`);
+            toast("Re-planning · ~1–2 min", "loading", "optimize");
+            follow();
+          }}
+        />
+      ) : null}
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-3">
         <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Plan horizon</span>
         <div className="flex flex-1 items-center gap-3">
@@ -178,6 +198,77 @@ export function OptimizeControls({
           <li>• Each week counts 10% less than the one before, and only this week&apos;s moves are made; the plan is redone every week</li>
         </ul>
       </div>
+    </div>
+  );
+}
+
+const CHIP_NAMES: [string, string][] = [
+  ["freehit", "Free Hit"],
+  ["wildcard", "Wildcard"],
+  ["bboost", "Bench Boost"],
+  ["3xc", "Triple Captain"],
+];
+
+// "Chip played this GW": FPL's public data only shows a chip after the deadline, so the user tells us which one
+// they've already activated; the plan is then built around it (pitch, captain, bench, transfers from next GW).
+function ChipPlayed({
+  gw,
+  chips,
+  value,
+  disabled,
+  onChanged,
+}: {
+  gw: number;
+  chips: string[];
+  value: string | null;
+  disabled: boolean;
+  onChanged: (label: string | null) => void;
+}) {
+  const [cur, setCur] = React.useState<string | null>(value);
+  const [err, setErr] = React.useState<string | null>(null);
+  const options = CHIP_NAMES.filter(([k]) => chips.includes(k) || k === cur);
+  const save = async (chip: string | null) => {
+    if (chip === cur) return;
+    setErr(null);
+    const res = await fetch("/api/active-chip", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ chip }),
+    }).catch(() => null);
+    const data = res ? await res.json().catch(() => ({})) : {};
+    if (!res?.ok) {
+      setErr(data.error ?? "Couldn't save — please retry.");
+      return;
+    }
+    setCur(chip);
+    onChanged(CHIP_NAMES.find(([k]) => k === chip)?.[1] ?? null);
+  };
+  if (!options.length) return null;
+  return (
+    <div className="mt-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Chip played GW{gw}</span>
+        <div className="flex flex-wrap gap-1.5">
+          {[[null, "None"] as [string | null, string], ...options].map(([k, label]) => (
+            <button
+              key={label}
+              type="button"
+              disabled={disabled}
+              aria-pressed={cur === k}
+              onClick={() => save(k)}
+              className={`rounded-full border px-3 py-1 text-xs disabled:opacity-40 ${
+                cur === k ? "border-emerald-500 bg-emerald-500/15 text-emerald-300" : "border-border hover:bg-muted"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p className="mt-1 text-xs text-muted-foreground">
+        Already activated a chip in the FPL app for GW{gw}? Pick it and the plan, pitch and captain are built around it.
+      </p>
+      {err ? <p className="mt-1 text-xs text-amber-500">{err}</p> : null}
     </div>
   );
 }

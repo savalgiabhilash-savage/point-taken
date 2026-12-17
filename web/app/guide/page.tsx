@@ -259,6 +259,10 @@ export default function GuidePage() {
               <B><b>Android</b>: tap <b>Install</b> when offered, or ⋮ → <b>Add to Home screen</b></B>
               <B><b>Computer</b>: the install icon in the address bar (Chrome or Edge); Safari on a Mac: File → Add to Dock</B>
             </More>
+            <More title="Already played a chip in FPL?">
+              <B>My Team → Transfers → Chip played: pick the chip you&apos;ve activated for this deadline and the plan, pitch and captain are built around it (Pro)</B>
+              <B>FPL only shows a chip after the deadline, so until then the app needs you to tell it</B>
+            </More>
             <More title="Settings, alerts and your account">
               <B>Settings: the gear on your account card (your avatar on a phone)</B>
               <B>Alerts: deadline reminders, injury flags on your players, and plan changes in the last 48 hours</B>
