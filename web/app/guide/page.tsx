@@ -236,7 +236,7 @@ export default function GuidePage() {
               <B>Free: every research page, plus your best free transfer and captain each week</B>
               <B>Pro ($3.99 a month or $19.99 for the season): the multi-week plan, chip timing, the Planner, lock / ban, the rivals deep-dive, plan-change alerts and the Lab</B>
               <B>Every Pro feature is free for 7 days when you first connect your team, no card needed</B>
-              <B>AI credits: Ask AI 1, screenshot import 2, Optimize my squad 1. Free gets 20 a month, Pro 200; top-ups never expire</B>
+              <B>AI credits: Ask AI 1, screenshot import 2, Optimize my squad 1. Free gets 20 a month, Pro 80; top-ups never expire</B>
               <B>Invite friends (Settings): you both get 20 credits when they connect a team</B>
               <B>Got an access code? Enter it in Settings → Plan &amp; credits to unlock Pro</B>
             </More>

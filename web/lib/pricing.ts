@@ -1,11 +1,11 @@
 // Plans, prices and what a credit buys. Shared by the Pricing page, Settings and the server routes; the
-// credit amounts must match supabase/migrations/0021_billing.sql (allowances 20 / 200, top-up 300).
+// credit amounts must match supabase/migrations/0021_billing.sql (allowances 20 / 80 since 0040, top-up 300).
 // Prices are in US dollars (set on each Dodo Payments product; Indian buyers can pay by UPI or card).
 
 export const CREDIT_COST = { assistant: 1, team_upload: 2, optimize: 1 } as const;
 
 export const FREE_CREDITS = 20; // a month
-export const PRO_CREDITS = 200; // a month
+export const PRO_CREDITS = 80; // a month (200 until 2026-12-17, migration 0040)
 export const TOPUP_CREDITS = 300; // never expire
 
 export type Product = "pro" | "pro_season" | "topup" | "season";
@@ -21,7 +21,7 @@ export const PRO_FEATURES = [
   "Model Lab: build your own model, compare it with ours and plan with it",
   "Rivals deep-dive: threats, your edges and your chance to win the league",
   "Alerts when your plan changes after team news",
-  `${200} AI credits every month`,
+  `${PRO_CREDITS} AI credits every month`,
 ];
 export const FREE_FEATURES = [
   "Every projection, fixture, form and comparison page",
