@@ -23,6 +23,8 @@ jobs:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+      VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
     steps:
       - uses: actions/checkout@v4
 
@@ -38,6 +40,12 @@ jobs:
       - name: News & sentiment
         if: ${{ env.ANTHROPIC_API_KEY != '' }}
         run: uv run python -m fpl_worker.news_job --run
+
+      # Push new articles about players a subscriber owns, plays in a Free Hit or plans to buy.
+      - name: Notify (news alerts)
+        if: ${{ env.ANTHROPIC_API_KEY != '' }}
+        continue-on-error: true
+        run: uv run python -m fpl_worker.notify --news
 
       # Predicted line-ups run once per GW, in the pre-deadline run (deadline.yml), to save Claude credits.
 

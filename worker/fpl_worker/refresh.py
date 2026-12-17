@@ -68,6 +68,10 @@ def main() -> None:
         print(f"  deadlines: {db.upsert(supabase, 'gw_deadlines', deadlines, on_conflict='gw')}")
     except Exception as exc:  # noqa: BLE001 — needs migration 0011
         print(f"  deadlines skipped ({exc.__class__.__name__}); run supabase/migrations/0011 to enable")
+    # When FPL data last landed, for the app's "checked N min ago" label.
+    from .flags import stamp
+
+    stamp(supabase, "flags_checked")
     print("Done.")
 
 

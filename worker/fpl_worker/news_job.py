@@ -38,13 +38,18 @@ def load_targets(sb, limit: int) -> tuple[list[dict], int]:
         .execute()
         .data
     )
+    # Players someone owns, plays in a Free Hit team or plans to buy are read whatever their ownership, so their
+    # news can reach that user (notify --news).
+    from .notify import watched_ids
+
+    watched = watched_ids(sb)
     scored = []
     for r in rows:
         own = r.get("selected_by_percent") or 0.0
         flagged = (r.get("status") in FLAG_STATUSES) or (
             r.get("chance_of_playing_next_round") is not None
         )
-        if not flagged and own < OWN_THRESHOLD:
+        if not flagged and own < OWN_THRESHOLD and r["fpl_id"] not in watched:
             continue
         team = r.get("team") or {}
         scored.append(
@@ -56,8 +61,8 @@ def load_targets(sb, limit: int) -> tuple[list[dict], int]:
                 "own": own,
             }
         )
-    # Flagged players first, then by ownership — the players a manager is most likely to hold.
-    scored.sort(key=lambda p: (not p["flagged"], -p["own"]))
+    # Watched and flagged players first, then by ownership — the players a manager is most likely to hold.
+    scored.sort(key=lambda p: (p["fpl_id"] not in watched, not p["flagged"], -p["own"]))
     return scored[:limit], len(scored)
 
 

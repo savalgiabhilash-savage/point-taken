@@ -12,6 +12,7 @@ import { ThisWeekCard } from "@/components/this-week";
 import { PageHeader } from "@/components/shell";
 import { GoalStrip } from "@/components/play-style";
 import { asGoal } from "@/lib/play-style";
+import { DataFreshness } from "@/components/data-freshness";
 
 export const dynamic = "force-dynamic";
 
@@ -198,6 +199,7 @@ export default async function TeamPage() {
           <li>• Pull down to refresh on a phone</li>
         </ul>
       </PageHeader>
+      <DataFreshness />
 
       <GoalStrip goal={asGoal(prof?.goal)} quizDone={!!prof?.quiz_done_at} />
       {thisWeek && <ThisWeekCard w={thisWeek} />}

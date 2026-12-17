@@ -3,9 +3,13 @@
   --deadline  Run by the pre-deadline workflow (~100 min before each deadline, after the plan is refreshed):
               "GW12 deadline in 1h 40m: Mbeumo → Le Fée, captain N.Jackson". Sent only when the next deadline is
               under DEADLINE_WINDOW_H hours away, once per user per GW.
-  --injuries  Run by the 2-hourly refresh: a player in the user's current squad is newly flagged (FPL status
-              not "available", or a different chance of playing). Each status change is sent once. The first
-              run for a user only records the current flags, so turning alerts on doesn't send old news.
+  --injuries  Run by the flag check (flags.py, every ~20 min) and the 2-hourly refresh: any FPL status change
+              (newly flagged, a different chance of playing, suspended, or available again) for a player the
+              user is watching: their saved squad, their Free Hit team when one is played this GW, and every
+              player the plan buys (any GW of the path). Each change is sent once; a player flagged again later
+              with the same chance alerts again. The first run for a user only records the current flags.
+  --news      Run after the news job (news.yml): new FPL-relevant articles (news_sentiment) about the same
+              watched players, one push per batch. The first run for a user only records what's there.
 
   --plan-changes  Run by the 2-hourly refresh after re-optimizing: within PLAN_WINDOW_H of the deadline, if a
               user's plan for the coming GW changed (transfers, captain or chip, e.g. after team news), push
@@ -110,9 +114,41 @@ def _logged(sb, uid: str, kind: str) -> set[str]:
 
 
 def _log(sb, uid: str, kind: str, refs: list[str], sent: bool) -> None:
+    # `at` is written too, so re-logging a ref seen before (a player flagged again at the same chance) makes it
+    # the latest one again.
+    now = datetime.now(timezone.utc).isoformat()
     if refs:
-        db.upsert(sb, "push_log", [{"user_id": uid, "kind": kind, "ref": r, "sent": sent} for r in refs],
+        db.upsert(sb, "push_log", [{"user_id": uid, "kind": kind, "ref": r, "sent": sent, "at": now} for r in refs],
                   on_conflict="user_id,kind,ref")
+
+
+def watch_list(sb, uid: str) -> dict[int, str]:
+    """{fpl_id: why the user cares} for everyone whose news should reach them: the saved squad, the Free Hit team
+    when a Free Hit is played this GW, and every player the plan buys in any GW of its path."""
+    out: dict[int, str] = {}
+    st = sb.table("user_team_state").select("picks").eq("user_id", uid).order("gw", desc=True).limit(1).execute().data
+    for p in (st[0].get("picks") if st else None) or []:
+        out[p["element"]] = "your squad"
+    run = sb.table("optimizer_runs").select("suggested_squad, transfers").eq("user_id", uid).limit(1).execute().data
+    if run:
+        t = run[0].get("transfers") or {}
+        if t.get("chip_played") == "Free Hit":
+            for p in run[0].get("suggested_squad") or []:
+                out.setdefault(p["fpl_id"], "your Free Hit team")
+        for step in t.get("path") or []:
+            for p in step.get("in") or []:
+                if p.get("fpl_id"):
+                    out.setdefault(p["fpl_id"], f"plan buys GW{step['gw']}")
+    return out
+
+
+def watched_ids(sb) -> set[int]:
+    """Every player on any user's watch list (the news job reads news for these whatever their ownership)."""
+    users = {r["user_id"] for r in sb.table("user_team_state").select("user_id").execute().data}
+    ids: set[int] = set()
+    for uid in users:
+        ids |= set(watch_list(sb, uid))
+    return ids
 
 
 def _next_deadline(sb) -> tuple[int, datetime] | None:
@@ -276,41 +312,94 @@ def _esc(t: str) -> str:
     return t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
+def _flag_ref(p: dict) -> str:
+    return f"{p['fpl_id']}:{p.get('status') or 'a'}:{p.get('chance_of_playing_next_round')}"
+
+
 def injuries(sb, key: str) -> None:
+    """FPL status changes for watched players (see the module docstring)."""
     for uid, subs in _subs(sb, "injuries").items():
-        st = sb.table("user_team_state").select("picks").eq("user_id", uid).order("gw", desc=True).limit(1).execute().data
-        ids = [p["element"] for p in ((st[0].get("picks") if st else None) or [])]
-        if not ids:
+        watch = watch_list(sb, uid)
+        if not watch:
             continue
         players = sb.table("players").select(
-            "fpl_id, web_name, status, chance_of_playing_next_round, news, team:teams(short_name)").in_("fpl_id", ids).execute().data
-        flagged = [p for p in players if (p.get("status") or "a") != "a"]
-        refs = {f"{p['fpl_id']}:{p['status']}:{p.get('chance_of_playing_next_round')}": p for p in flagged}
-        seen = _logged(sb, uid, "flag")
-        if not seen:
+            "fpl_id, web_name, status, chance_of_playing_next_round, news, team:teams(short_name)").in_("fpl_id", list(watch)).execute().data
+        logs = sb.table("push_log").select("ref, at").eq("user_id", uid).eq("kind", "flag").order("at").execute().data
+        if not logs:
             # First run for this user: record today's flags as the starting point, send nothing.
-            _log(sb, uid, "flag", list(refs) or ["start"], sent=False)
+            refs = [_flag_ref(p) for p in players if (p.get("status") or "a") != "a"]
+            _log(sb, uid, "flag", refs or ["start"], sent=False)
             continue
-        new = [p for r, p in refs.items() if r not in seen]
-        if not new:
+        last: dict[int, str] = {}  # each player's latest logged status (logs are oldest first)
+        for r in logs:
+            pid = r["ref"].split(":")[0]
+            if pid.isdigit():
+                last[int(pid)] = r["ref"]
+        changed = []
+        for p in players:
+            ref, prev = _flag_ref(p), last.get(p["fpl_id"])
+            flagged = (p.get("status") or "a") != "a"
+            # Newly flagged / a new chance, or available again after a logged flag.
+            if ref != prev and (flagged or (prev is not None and prev.split(":")[1] != "a")):
+                changed.append(p)
+        if not changed:
             continue
         lines = []
-        for p in new:
+        for p in changed:
             chance = p.get("chance_of_playing_next_round")
-            what = f"{chance}% chance" if chance is not None else STATUS.get(p["status"], "flagged")
+            if (p.get("status") or "a") == "a":
+                what = "available again"
+            else:
+                what = f"{chance}% chance" if chance is not None else STATUS.get(p["status"], "flagged")
             news = (p.get("news") or "").strip()
-            lines.append(f"{p['web_name']} ({(p.get('team') or {}).get('short_name', '')}): {what}" + (f", {news}" if news else ""))
-        title = f"{new[0]['web_name']} flagged" if len(new) == 1 else f"{len(new)} of your players flagged"
+            team = (p.get("team") or {}).get("short_name", "")
+            lines.append(f"{p['web_name']} ({team}, {watch[p['fpl_id']]}): {what}" + (f". {news}" if news and what != "available again" else ""))
+        one = changed[0]
+        if len(changed) > 1:
+            title = f"{len(changed)} player updates"
+        elif (one.get("status") or "a") == "a":
+            title = f"{one['web_name']} available again"
+        else:
+            title = f"{one['web_name']} flagged"
         n = _send(sb, subs, {"title": title, "body": "\n".join(lines)[:300], "url": "/team", "tag": "injuries"}, key)
-        _log(sb, uid, "flag", [r for r, p in refs.items() if p in new], sent=n > 0)
-        print(f"  notify: {len(new)} flag(s) → {uid[:8]} ({n} device(s))")
+        _log(sb, uid, "flag", [_flag_ref(p) for p in changed], sent=n > 0)
+        print(f"  notify: {len(changed)} status change(s) → {uid[:8]} ({n} device(s))")
+
+
+NEWS_DAYS = 3
+
+
+def news(sb, key: str) -> None:
+    """New FPL-relevant articles (the news job's Claude read of Google News) about watched players."""
+    since = (datetime.now(timezone.utc) - timedelta(days=NEWS_DAYS)).isoformat()
+    for uid, subs in _subs(sb, "injuries").items():
+        watch = watch_list(sb, uid)
+        if not watch:
+            continue
+        rows = sb.table("news_sentiment").select("player_id, url, summary, sentiment, players(web_name)") \
+            .in_("player_id", list(watch)).gte("published_at", since).execute().data
+        refs = {f"news:{r['url']}": r for r in rows if r.get("url")}
+        seen = _logged(sb, uid, "news")
+        if not seen:
+            _log(sb, uid, "news", list(refs) or ["start"], sent=False)
+            continue
+        new = [r for ref, r in refs.items() if ref not in seen]
+        if not new:
+            continue
+        lines = [f"{(r.get('players') or {}).get('web_name', '')} ({watch[r['player_id']]}): {r.get('summary') or ''}" for r in new]
+        name = (new[0].get("players") or {}).get("web_name", "")
+        title = f"News: {name}" if len(new) == 1 else f"News on {len(new)} of your players"
+        n = _send(sb, subs, {"title": title, "body": "\n".join(lines)[:300], "url": "/team", "tag": "news"}, key)
+        _log(sb, uid, "news", [f"news:{r['url']}" for r in new], sent=n > 0)
+        print(f"  notify: {len(new)} news item(s) → {uid[:8]} ({n} device(s))")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Push notifications: deadline reminders and injury alerts.")
+    parser = argparse.ArgumentParser(description="Push notifications: deadline reminders, player status and news alerts.")
     parser.add_argument("--deadline", action="store_true")
     parser.add_argument("--injuries", action="store_true")
     parser.add_argument("--plan-changes", action="store_true")
+    parser.add_argument("--news", action="store_true")
     args = parser.parse_args()
     load_dotenv()
     sb = db.get_client()
@@ -324,6 +413,8 @@ def main() -> None:
         deadline(sb, key)
     if args.injuries:
         injuries(sb, key)
+    if args.news:
+        news(sb, key)
     if args.plan_changes:
         plan_changes(sb, key)
         trial_ending(sb, key)

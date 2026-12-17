@@ -53,7 +53,7 @@ export const FEATURES: Feature[] = [
   { href: "/settings#team", label: "FPL team ID & sync", where: "Settings", desc: "Connect your FPL team and sync it", words: "sync fpl id entry connect account team id refresh" },
   { href: "/settings#play-style", label: "Play style", where: "Settings", desc: "Safe, Balanced or Bold; take the quiz, switch, or fine-tune four dials", words: "play style risk safe balanced bold custom quiz goal appetite dials captain hits differentials template" },
   { href: "/settings#appearance", label: "Appearance", where: "Settings", desc: "Dark, Light or Match device", words: "theme dark light mode appearance colour" },
-  { href: "/settings#notifications", label: "Notifications", where: "Settings", desc: "Deadline reminders, plan-change and injury alerts", words: "notifications push alerts reminders deadline injury plan change" },
+  { href: "/settings#notifications", label: "Notifications", where: "Settings", desc: "Deadline reminders, plan-change alerts, and injury & news alerts for your squad, Free Hit team and planned buys", words: "notifications push alerts reminders deadline injury news flag doubtful planned buys free hit plan change" },
   { href: "/settings#ai-usage", label: "AI usage", where: "Settings", desc: "Your Ask AI use and its estimated cost (owner only)", words: "ai usage cost tokens spend", owner: true },
   { href: "/control", label: "Control room", where: "Help › Control room", desc: "Users, costs, capacity and admin links", words: "control room admin costs capacity users dashboard links stack", owner: true },
   { href: "/docs", label: "Docs (blueprint)", where: "Help › Docs", desc: "How the whole app is built", words: "docs blueprint architecture model documentation", owner: true },

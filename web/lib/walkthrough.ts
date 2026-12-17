@@ -20,6 +20,14 @@ export const ONBOARDING: Step[] = [
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-17b",
+    date: "17 Dec 2026",
+    title: "Injury news in 20 minutes",
+    steps: [
+      { icon: "Bell", title: "Injury & news alerts", body: "FPL flags, downgrades and returns now reach you within about 20 minutes, for your squad, your Free Hit team and every player your plan buys, plus new articles about them.", href: "/settings#notifications", cta: "Notification settings" },
+    ],
+  },
+  {
     id: "2026-12-17",
     date: "17 Dec 2026",
     title: "Tell us the chip you've played",

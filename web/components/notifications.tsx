@@ -133,7 +133,7 @@ export function Notifications() {
       <ul className="mt-0.5 space-y-0.5 text-sm text-muted-foreground">
         <li>• Deadline reminder about 1½ hours before each deadline, with your plan</li>
         <li>• Plan-change alert in the last 48 hours if team news changes your transfers, captain or chip</li>
-        <li>• Injury alert when a player in your squad is newly flagged</li>
+        <li>• Injury and news alerts within ~20 minutes when FPL flags, downgrades or clears a player in your squad, your Free Hit team or your plan&apos;s buys, plus new articles about them</li>
       </ul>
 
       {support == null ? null : support === "app" ? (
@@ -143,7 +143,7 @@ export function Notifications() {
               <button type="button" onClick={test} disabled={busy} className="press inline-flex h-10 items-center gap-2 rounded-md bg-grad px-4 text-sm font-bold uppercase tracking-wide glow disabled:opacity-50">
                 {busy ? <Loader2 className="size-4 animate-spin" /> : <Bell className="size-4" aria-hidden />} Send a test
               </button>
-              {([["deadline", "Deadline reminders"], ["injuries", "Injury alerts"]] as const).map(([k, label]) => (
+              {([["deadline", "Deadline reminders"], ["injuries", "Injury & news alerts"]] as const).map(([k, label]) => (
                 <label key={k} className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg border border-border px-3 text-sm">
                   {label}
                   <input type="checkbox" checked={prefs[k]} onChange={(e) => setPref(k, e.target.checked)} className="size-5 accent-cyan-400" />
@@ -182,7 +182,7 @@ export function Notifications() {
           </div>
           {sub && (
             <div className="mt-3 space-y-2">
-              {([["deadline", "Deadline reminders"], ["injuries", "Injury alerts"]] as const).map(([k, label]) => (
+              {([["deadline", "Deadline reminders"], ["injuries", "Injury & news alerts"]] as const).map(([k, label]) => (
                 <label key={k} className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg border border-border px-3 text-sm">
                   {label}
                   <input type="checkbox" checked={prefs[k]} onChange={(e) => setPref(k, e.target.checked)} className="size-5 accent-cyan-400" />

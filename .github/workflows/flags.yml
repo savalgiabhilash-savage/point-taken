@@ -1,0 +1,52 @@
+# Fast FPL flag check (worker/fpl_worker/flags.py): injury / suspension / availability news into the app and out as
+# alerts within ~20 minutes. Started every 20 minutes by Supabase (migration 0041: pg_cron asks GitHub to start it),
+# because GitHub's own scheduler skips many runs. The hourly schedule below is only a fallback if that timer stops.
+# When any player's status changed, it starts the full refresh (refresh.yml) so projections and plans follow.
+# Requires repo secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY
+name: fpl-flags
+
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: "47 * * * *"
+
+concurrency:
+  group: fpl-flags
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write # to start refresh.yml
+
+jobs:
+  flags:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: worker
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+      VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Sync dependencies
+        run: uv sync
+
+      - name: Check FPL flags (write changes, alert watchers)
+        id: flags
+        run: uv run python -m fpl_worker.flags
+
+      - name: Start the full refresh (projections + plans)
+        if: steps.flags.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run refresh.yml --repo "${{ github.repository }}" --ref master

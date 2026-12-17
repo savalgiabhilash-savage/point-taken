@@ -265,13 +265,14 @@ export default function GuidePage() {
             </More>
             <More title="Settings, alerts and your account">
               <B>Settings: the gear on your account card (your avatar on a phone)</B>
-              <B>Alerts: deadline reminders, injury flags on your players, and plan changes in the last 48 hours</B>
+              <B>Alerts: deadline reminders; injury and news alerts within ~20 minutes for your squad, your Free Hit team and the players your plan buys; plan changes in the last 48 hours</B>
               <B>Play style: Safe, Balanced or Bold changes how much risk your plan takes; fine-tune its four dials (captain, hits, upside, template) in Settings</B>
               <B>Any style but Balanced shows what it costs in expected points and which of your answers caused it; tap a transfer&apos;s ⓘ for each player&apos;s likely range (floor to ceiling)</B>
               <B>Dark, Light or Match device; Delete account at the bottom removes everything</B>
             </More>
             <More title="How fresh is the data?">
-              <B>Prices, injuries, projections, your team and your plan: every 2 hours</B>
+              <B>Injury and availability news: checked every 20 minutes; any change re-makes projections and plans straight away</B>
+              <B>Prices, projections, your team and your plan: every 2 hours (My Team and Scout show when news was last checked)</B>
               <B>News: twice a day. Line-ups and your plan again about 100 minutes before each deadline</B>
             </More>
           </div>

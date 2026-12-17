@@ -1616,6 +1616,11 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
         if chips["now"] and chips["now"]["chip"] == "Free Hit" and path_res.get("fh_squad"):
             # This week's pitch, captain and bench are the Free Hit team (your own squad comes back next GW).
             squad = _with_roles(path_res["fh_squad"], {pid: v.get(gws[0], 0.0) for pid, v in xp_true.items()})
+            # Shown numbers in plain expected points, as _restate does for the plan's own squads (the Free Hit team
+            # was picked on the play style's values, which the pitch must never show as xPts).
+            for p in squad:
+                by = xp_true.get(p["fpl_id"], {})
+                p["xpn"], p["xp5"] = round(by.get(gws[0], 0.0), 3), round(by.get(gws[0], 0.0), 3)
             captain = next((p for p in squad if p["is_captain"]), None)
     print("\nChip timing:")
     for c in chips["all"]:

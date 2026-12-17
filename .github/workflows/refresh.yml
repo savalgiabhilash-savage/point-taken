@@ -1,18 +1,13 @@
 # FPL Selector — data pipeline (fast, no LLM cost).
 # FPL API -> Supabase, then advanced stats, projections, optimizer, team sync.
-# Runs every 2 hours so ownership / price / status / projections stay fresh without a local machine.
+# Started every 2 hours by Supabase (migration 0041, pg_cron), and by flags.yml whenever FPL posts a status change.
 # The news/sentiment step (which spends Anthropic credits) runs separately in news.yml, twice daily.
 # Requires repo secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, FPL_ENTRY_ID
 name: fpl-data
 
 on:
-  schedule:
-    # 20 past every 3rd hour (UTC). Deliberately off the top of the hour — GitHub's scheduler
-    # is heavily delayed/skipped at :00 (peak load), so an off-peak minute fires more reliably.
-    # Every 2 h: GitHub drops or delays many scheduled runs, so a 3 h cron often ran only ~4x/day.
-    # Hourly would exceed the private repo's 2,000 free Actions minutes/month (~3 min per run).
-    - cron: "20 */2 * * *"
-  workflow_dispatch: {} # allow manual runs from the Actions tab / gh CLI
+  # No GitHub schedule: it ran only ~4 of the 12 daily runs. Supabase pg_cron starts this every 2 h (migration 0041).
+  workflow_dispatch: {} # Supabase, flags.yml, or manual runs from the Actions tab / gh CLI
 
 concurrency:
   group: fpl-data
@@ -73,7 +68,8 @@ jobs:
       - name: Optimize (multi-week + chips)
         run: uv run python -m fpl_worker.optimize --plan
 
-      # 7) Push alerts: a player in a subscriber's squad newly flagged, and (within 48 h of the deadline) a
+      # 7) Push alerts: a status change for a player a subscriber owns, plays in a Free Hit or plans to buy, and
+      #    (within 48 h of the deadline) a
       #    changed plan for the coming GW (needs VAPID secrets; skips without).
       - name: Notify (injury + plan-change alerts)
         continue-on-error: true

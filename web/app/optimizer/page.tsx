@@ -147,6 +147,27 @@ function moveWhy(o: Move, inp: Move | null | undefined, gw: number, horizon: num
     : [`Transfer out for ${inp.web_name} in GW${gw}`, ...common, ...ranges];
 }
 
+// Bench players who'd start on plain xPts: each outfield bench player paired with the lowest-projected starter he
+// could legally replace (formation 1 GK, 3-5 DEF, 2-5 MID, 1-3 FWD), when he projects higher.
+const MIN_POS: Record<string, number> = { DEF: 3, MID: 2, FWD: 1 };
+const MAX_POS: Record<string, number> = { DEF: 5, MID: 5, FWD: 3 };
+function lineupSwaps<P extends { fpl_id: number; position: string; xpn: number; web_name: string }>(starters: P[], bench: P[]): [P, P][] {
+  const xi = [...starters];
+  const out: [P, P][] = [];
+  for (const b of [...bench].filter((p) => p.position !== "GK").sort((x, y) => y.xpn - x.xpn)) {
+    const count = (pos: string) => xi.filter((p) => p.position === pos).length;
+    const s = xi
+      .filter((p) => p.position !== "GK")
+      .filter((p) => p.position === b.position || (count(p.position) > MIN_POS[p.position] && count(b.position) < MAX_POS[b.position]))
+      .sort((x, y) => x.xpn - y.xpn)[0];
+    if (s && b.xpn > s.xpn + 0.05) {
+      out.push([b, s]);
+      xi.splice(xi.indexOf(s), 1, b);
+    }
+  }
+  return out;
+}
+
 const CHIP_KEY: Record<string, PlanChip> = { Wildcard: "wildcard", "Free Hit": "freehit", "Bench Boost": "bboost", "Triple Captain": "3xc" };
 
 /** The optimizer's transfer path as a Planner plan: each week's moves (paired by position) and its planned chip. */
@@ -352,6 +373,9 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
 
   const starters = squad.filter((p) => p.is_start);
   const bench = squad.filter((p) => !p.is_start).sort((a, b) => (a.bench_order ?? 9) - (b.bench_order ?? 9));
+  // A play style picks the XI on its own values (floor, ceiling, ownership), so a benched player can out-project a
+  // starter. Name each such swap and its cost, so the pitch never looks like it ignores xPts.
+  const styleSwaps = transfers?.risk && transfers.risk.profile !== "balanced" ? lineupSwaps(starters, bench) : [];
   const byPos = (pos: Position) => starters.filter((p) => p.position === pos).map(toSP);
   const cost = squad.reduce((s, p) => s + p.now_cost, 0) / 10;
   const captain = squad.find((p) => p.is_captain);
@@ -679,6 +703,16 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
           <SquadPitch gk={byPos("GK")} def={byPos("DEF")} mid={byPos("MID")} fwd={byPos("FWD")} bench={bench.map(toSP)} opponents={opponents} />
         )}
       </div>
+      {styleSwaps.length > 0 && transfers?.risk ? (
+        <ul className="mt-3 space-y-0.5 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-700 dark:text-amber-300">
+          {styleSwaps.map(([b, s]) => (
+            <li key={b.fpl_id}>
+              • {b.web_name} ({b.xpn.toFixed(1)} xPts) is benched for {s.web_name} ({s.xpn.toFixed(1)}) by your {styleLabel(planStyle(transfers.risk!.profile))} play style
+              (safer floor or lower ownership): −{(b.xpn - s.xpn).toFixed(1)} xPts this GW. Start {b.web_name} in FPL to go by xPts alone.
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
       <ul className="mt-4 space-y-0.5 text-xs text-muted-foreground">
         <li>• Projections span the next {horizon} GWs</li>

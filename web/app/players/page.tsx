@@ -9,6 +9,7 @@ import { PlayersTable } from "@/components/players-table";
 import { InstallCard } from "@/components/install-card";
 import { ModelTile } from "@/components/active-model";
 import { PageHeader } from "@/components/shell";
+import { DataFreshness } from "@/components/data-freshness";
 
 
 import { pageMeta } from "@/lib/seo";
@@ -227,6 +228,7 @@ export default async function PlayersPage() {
           <li>• Click a row for the breakdown; tap the i for the full reasoning</li>
         </ul>
       </PageHeader>
+      <DataFreshness />
 
       <InstallCard />
 
