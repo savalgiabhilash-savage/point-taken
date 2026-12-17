@@ -1,7 +1,7 @@
 import { createServerSupabase } from "@/lib/supabase/server";
 import { triggerLabReplay } from "@/lib/reoptimize";
 import { proAccess } from "@/lib/billing";
-import { isOwnerEmail } from "@/lib/owner";
+import { isOwnerUser } from "@/lib/owner";
 import { cleanDecisions } from "@/lib/model-lab";
 
 export const runtime = "nodejs";
@@ -25,7 +25,7 @@ export async function POST(req: Request) {
   if (rErr) return Response.json({ error: /relation|schema cache/i.test(rErr.message) ? "Replays need database migration 0032 first." : "Couldn't start." }, { status: 500 });
   if ((recent ?? []).some((r) => r.status === "queued" || r.status === "running"))
     return Response.json({ error: "A replay is already running. It takes 15–30 minutes." }, { status: 429 });
-  if (!isOwnerEmail(auth.user.email) && (recent ?? []).length >= PER_DAY)
+  if (!isOwnerUser(auth.user) && (recent ?? []).length >= PER_DAY)
     return Response.json({ error: `You can run ${PER_DAY} replays a day. Try again tomorrow.` }, { status: 429 });
 
   const { data: row, error } = await sb.from("lab_replays").insert({

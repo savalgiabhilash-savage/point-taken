@@ -9,7 +9,10 @@ export type Level = "High" | "Med" | "Low";
 export type Risk = { level: Level; text: string };
 export type Lines = { why: string; risks: Risk[] };
 
-type Gw = { x: number; pStart: number | null; pBlank: number | null; pHaul: number | null; opp: string[] };
+type Gw = {
+  x: number; pStart: number | null; pBlank: number | null; pHaul: number | null; opp: string[];
+  range: { p10: number; p50: number; p90: number } | null; // the simulated floor / typical / ceiling
+};
 export type Info = {
   name: string;
   status: string | null;
@@ -37,16 +40,26 @@ export async function loadMoveInfo(sb: SupabaseClient, ids: number[], gws: numbe
     });
   }
   for (const r of (proj.data ?? []) as { player_id: number; gw: number; x_pts: number; p_start: number | null;
-    range: { p_blank?: number; p_haul?: number } | null; opponents: string[] | null }[]) {
+    range: { p_blank?: number; p_haul?: number; p10?: number; p50?: number; p90?: number } | null; opponents: string[] | null }[]) {
     out.get(r.player_id)?.byGw.set(r.gw, {
       x: Number(r.x_pts ?? 0), pStart: r.p_start ?? null, pBlank: r.range?.p_blank ?? null,
       pHaul: r.range?.p_haul ?? null, opp: r.opponents ?? [],
+      range: r.range?.p10 != null && r.range.p50 != null && r.range.p90 != null
+        ? { p10: r.range.p10, p50: r.range.p50, p90: r.range.p90 } : null,
     });
   }
   return out;
 }
 
 const xAt = (i: Info | undefined, g: number) => i?.byGw.get(g)?.x ?? 0;
+
+/** "Saka GW16: likely 1–9 pts, typical 4 (10+ in 12%)": the simulated floor, typical score and ceiling (PS-5). */
+export function rangeLine(i: Info | undefined, g: number): string | null {
+  const r = i?.byGw.get(g);
+  if (!i || !r?.range) return null;
+  const haul = r.pHaul != null && r.pHaul >= 0.05 ? ` (10+ in ${pct(r.pHaul)})` : "";
+  return `${i.name} GW${g}: likely ${Math.round(r.range.p10)}–${Math.round(r.range.p90)} pts, typical ${Math.round(r.range.p50)}${haul}`;
+}
 const oppAt = (i: Info | undefined, g: number) => (i?.byGw.get(g)?.opp ?? []).join(" + ") || "no game";
 
 /** Availability and minutes risks for a player in GW g (shared by every decision). */

@@ -911,13 +911,17 @@ def run(sb, horizon: int = 5, dry_run: bool = False) -> None:
         return
 
     payload = [{k: v for k, v in r.items() if not k.startswith("_")} for r in rows]
-    # Replace this model's rows wholesale: rewrite the window AND drop gameweeks that have started, so
-    # every reader's "lowest GW in projections" is always the real next gameweek.
-    sb.table("projections").delete().eq("model_version", MODEL_VERSION).in_("gw", gws).execute()
-    sb.table("projections").delete().eq("model_version", MODEL_VERSION).lt("gw", next_gw).execute()
-    # Only one model version is ever served; drop rows from older versions so nothing reads stale ones.
-    sb.table("projections").delete().neq("model_version", MODEL_VERSION).execute()
+    # Write first, then remove leftovers (PT-11): the upsert overwrites each (player, GW) row in place, so a reader
+    # (e.g. an on-demand optimize) always sees a complete set - old or new per row, never a half-deleted window.
+    # Then drop rows the new run doesn't have: players no longer projected in the window, gameweeks that have
+    # started (every reader's "lowest GW in projections" is the real next gameweek), and older model versions.
     db.upsert(sb, "projections", payload, on_conflict="player_id,gw,model_version")
+    for g in gws:  # per GW: a player can have a row in one GW and none in another (a blank)
+        kept = sorted({r["player_id"] for r in payload if r["gw"] == g})
+        q = sb.table("projections").delete().eq("model_version", MODEL_VERSION).eq("gw", g)
+        (q.not_.in_("player_id", kept) if kept else q).execute()
+    sb.table("projections").delete().eq("model_version", MODEL_VERSION).lt("gw", next_gw).execute()
+    sb.table("projections").delete().neq("model_version", MODEL_VERSION).execute()
     print(f"Wrote {len(payload)} projections for GW{next_gw}-{gws[-1]} (model {MODEL_VERSION}).")
 
 

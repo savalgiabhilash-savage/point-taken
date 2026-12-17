@@ -9,14 +9,14 @@ import { PageHeader } from "@/components/shell";
 import { ModelUsed } from "@/components/model-used";
 import { chipStatus, chipStatusLabel } from "@/lib/chips";
 import { RECOMMENDED_HORIZON } from "@/lib/horizon";
-import { asDials, asRisk, styleBlurb, styleLabel, styleOf, type Style } from "@/lib/play-style";
+import { asDials, asRisk, DIALS, styleBlurb, styleLabel, styleOf, type Dials, type Style } from "@/lib/play-style";
 import { PlanWeeks } from "@/components/planner";
 import { loadPlanData } from "@/lib/planner-data";
 import { current, type Chip as PlanChip, type Plan } from "@/lib/planner";
 import { DecisionLines } from "@/components/decision-lines";
 import { Paywall, type Locked } from "@/components/paywall";
 import { proAccess } from "@/lib/billing";
-import { captainLines, chipLines, hitLines, loadMoveInfo, rollLines, transferLines } from "@/lib/move-risk";
+import { captainLines, chipLines, hitLines, loadMoveInfo, rangeLine, rollLines, transferLines, type Info } from "@/lib/move-risk";
 
 export const dynamic = "force-dynamic";
 
@@ -84,7 +84,7 @@ type Transfers = {
   hold_pts?: number;
   based_on?: number[]; // the squad (element ids) this plan was computed against
   sell?: Record<string, number>; // selling price of each owned player (tenths of £m)
-  risk?: { profile: string; cost_gw?: number; cost_plan?: number; balanced_captain?: string | null };
+  risk?: { profile: string; dials?: unknown; cost_gw?: number; cost_plan?: number; balanced_captain?: string | null };
   forced?: { lock: number[]; ban: number[]; ignored: boolean };
 };
 
@@ -131,8 +131,11 @@ function MovePill({ p, dir, why }: { p: Move; dir: "out" | "in"; why?: string[] 
 }
 
 // "Why this move" bullets for a transfer pair, from the plan's own numbers.
-function moveWhy(o: Move, inp: Move | null | undefined, gw: number, horizon: number, dir: "out" | "in"): string[] {
+function moveWhy(o: Move, inp: Move | null | undefined, gw: number, horizon: number, dir: "out" | "in",
+                 info: Map<number, Info>): string[] {
   if (!inp) return [`Sold in GW${gw}`];
+  // PS-5: floor / typical / ceiling for both players that week, from the simulated ranges.
+  const ranges = [rangeLine(info.get(inp.fpl_id), gw), rangeLine(info.get(o.fpl_id), gw)].filter((x): x is string => !!x);
   const delta = inp.xp5 - o.xp5;
   const priceDiff = (inp.now_cost - o.now_cost) / 10;
   const common = [
@@ -140,8 +143,8 @@ function moveWhy(o: Move, inp: Move | null | undefined, gw: number, horizon: num
     `Price difference ${priceDiff >= 0 ? "+" : "−"}£${Math.abs(priceDiff).toFixed(1)}m`,
   ];
   return dir === "in"
-    ? [`Transfer in for ${o.web_name} in GW${gw}`, ...common]
-    : [`Transfer out for ${inp.web_name} in GW${gw}`, ...common];
+    ? [`Transfer in for ${o.web_name} in GW${gw}`, ...common, ...ranges]
+    : [`Transfer out for ${inp.web_name} in GW${gw}`, ...common, ...ranges];
 }
 
 const CHIP_KEY: Record<string, PlanChip> = { Wildcard: "wildcard", "Free Hit": "freehit", "Bench Boost": "bboost", "Triple Captain": "3xc" };
@@ -177,6 +180,19 @@ function ViewToggle({ view }: { view: "plan" | "planner" }) {
 }
 
 const planStyle = (p: string): Style => (p === "custom" ? "custom" : asRisk(p));
+
+/** PS-5: which of your answers moved the plan away from Balanced, and what the season replays found. */
+function BecauseLine({ dials }: { dials: Dials }) {
+  const chosen = DIALS.filter(({ key }) => dials[key] !== 0).map(({ key, label, options }) => `${options[dials[key] + 1]} (${label.toLowerCase()})`);
+  if (!chosen.length) return null;
+  return (
+    <div className="mt-0.5">
+      • Because you chose {chosen.join(", ")}. In season replays no style beat Balanced every season, so the cost above is
+      what the style trades for its swings.{" "}
+      <Link href="/settings#play-style" className="underline underline-offset-2">Change</Link>
+    </div>
+  );
+}
 
 export default async function OptimizerPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   const view = (await searchParams).view === "planner" ? "planner" : "plan";
@@ -476,6 +492,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
               • {styleLabel(planStyle(transfers.risk.profile))} plan: {styleBlurb(planStyle(transfers.risk.profile)).toLowerCase()}; costs{" "}
               {Math.max(0, transfers.risk.cost_gw ?? 0).toFixed(1)} expected pts this GW and {Math.max(0, transfers.risk.cost_plan).toFixed(1)} over the plan vs Balanced
               {transfers.risk.balanced_captain ? ` (Balanced would captain ${transfers.risk.balanced_captain})` : ""}
+              <BecauseLine dials={asDials(transfers.risk.dials, "balanced")} />
             </div>
           ) : null}
         </div>
@@ -545,9 +562,9 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
                       {pairByPosition(step.out, step.in).map(([o, inp]) => (
                         <div key={o.fpl_id} className="flex flex-col gap-1">
                           <span className="flex flex-wrap items-center gap-1.5">
-                            <MovePill p={o} dir="out" why={moveWhy(o, inp, step.gw, horizon, "out")} />
+                            <MovePill p={o} dir="out" why={moveWhy(o, inp, step.gw, horizon, "out", info)} />
                             <span className="text-muted-foreground">→</span>
-                            {inp ? <MovePill p={inp} dir="in" why={moveWhy(o, inp, step.gw, horizon, "in")} /> : null}
+                            {inp ? <MovePill p={inp} dir="in" why={moveWhy(o, inp, step.gw, horizon, "in", info)} /> : null}
                           </span>
                           {inp ? <DecisionLines lines={transferLines(o.fpl_id, inp.fpl_id, step.gw, restFrom(step.gw), info)} /> : null}
                         </div>

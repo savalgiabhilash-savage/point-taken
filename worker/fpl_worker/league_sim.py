@@ -281,15 +281,26 @@ def synthetic_managers(season: str, n: int = N_SYNTH, seed: int = 0) -> pd.DataF
 # ------------------------------------------------------------------------------------------------------- strategies
 def strategy_points(season: str, style: str, horizon: int = HORIZON) -> dict[int, float]:
     """{round: points} following the optimizer with chips at `style` (a risk preset), cached per season."""
-    path = CACHE / f"strat_{season}_{style}_h{horizon}.json"
+    path = CACHE / f"strat_{season}_{style.replace(':', '-')}_h{horizon}.json"
     if path.exists():
         return {int(k): v for k, v in json.loads(path.read_text()).items()}
     from . import optimize
-    optimize.HIT_COST = risk.hit_cost(risk.dials_of(style))
+    profile: str | dict = style
+    own_w = risk.OWN_W
+    if style.startswith("cap:"):  # PS-3 test: Balanced with a Lab captain rule ("cap:ceiling", "cap:differential")
+        profile = "balanced"
+        optimize.RULES["captain"] = style.split(":")[1]
+    if style.startswith("rival"):  # PS-2 test: value = xP - w x rival ownership x xP ("rival:0.3" sets w; default 0.15)
+        profile = {"template": 1}
+        risk.OWN_W = float(style.split(":")[1]) if ":" in style else own_w
+    optimize.HIT_COST = risk.hit_cost(risk.dials_of(profile))
     try:
-        res = optimizer_backtest.simulate(season, horizon=horizon, chips=True, profile=style)
+        res = optimizer_backtest.simulate(season, horizon=horizon, chips=True, profile=profile)
     finally:
         optimize.HIT_COST = 4
+        risk.OWN_W = own_w
+        optimize.RULES.pop("captain", None)
+        optimize.RULES.pop("capv", None)
     pts = {int(g): float(p) for g, p in res["by_gw"]}
     CACHE.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(pts))

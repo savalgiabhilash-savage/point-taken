@@ -51,6 +51,14 @@ def load_season(season: str) -> pd.DataFrame:
     df = gw.merge(raw, on="element", how="left")
     df["pos"] = df["position"].map(POSITIONS)
     df = df[df["pos"].notna()].copy()
+    if "expected_goals" not in df:
+        # FPL only publishes xG from 2022/23. Older seasons are used only as the prior ("last season") for the
+        # season after, so actual goals / assists / goals conceded stand in for xG / xA / xGC and 60+ minutes for a
+        # start (PT-3). The prior is blended with this season's data, so the stand-in fades as the season runs.
+        df["expected_goals"] = pd.to_numeric(df["goals_scored"], errors="coerce")
+        df["expected_assists"] = pd.to_numeric(df["assists"], errors="coerce")
+        df["expected_goals_conceded"] = pd.to_numeric(df["goals_conceded"], errors="coerce")
+        df["starts"] = (pd.to_numeric(df["minutes"], errors="coerce") >= 60).astype(float)
     for col in NUMERIC:
         if col not in df:
             df[col] = 0.0

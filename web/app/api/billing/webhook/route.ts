@@ -11,7 +11,8 @@ export const runtime = "nodejs";
 // "<webhook-id>.<webhook-timestamp>.<raw body>" with the base64 secret after "whsec_", sent as "v1,<base64>"
 // entries in webhook-signature. Retries are de-duplicated by webhook-id (pay_events). Then `billing` is updated
 // with the service role: Pro until the next billing date, Pro season pass and Own-key pass until 31 July, top-ups
-// +300, refunds undo.
+// +300, refunds undo. Subscription events older than the last one applied are ignored (PT-10, migration 0036): a
+// retry keeps the event's own body "timestamp", so an old "active" can't undo a later "cancelled".
 
 type Data = {
   payload_type?: string;
@@ -47,7 +48,7 @@ export async function POST(req: Request) {
   if (!DODO.webhookSecret()) return new Response("not configured", { status: 503 });
   if (!verified(req, raw)) return new Response("bad signature", { status: 401 });
 
-  const body = JSON.parse(raw) as { type?: string; data?: Data };
+  const body = JSON.parse(raw) as { type?: string; timestamp?: string; data?: Data };
   const type = body.type ?? "";
   const d = body.data ?? {};
   const db = adminClient();
@@ -70,6 +71,12 @@ export async function POST(req: Request) {
 
   if (type.startsWith("subscription.")) {
     if (productFor(d.product_id) !== "pro" || !userId) return new Response("ignored", { status: 200 });
+    // When the event happened (the body's timestamp; the header's is the delivery attempt, newer on each retry).
+    const sent = Number(req.headers.get("webhook-timestamp")) * 1000;
+    const at = new Date(body.timestamp && !Number.isNaN(Date.parse(body.timestamp)) ? body.timestamp : sent);
+    const { data: last } = await db.from("billing").select("sub_event_at").eq("user_id", userId).maybeSingle();
+    if (last?.sub_event_at && new Date(last.sub_event_at) > at) return new Response("stale", { status: 200 });
+    row.sub_event_at = at.toISOString();
     // Active / renewed / past_due (card being retried) keep Pro to the next billing date; on_hold, paused,
     // cancelled, failed and expired end it now. (A cancel "at next billing date" stays active until then.)
     const keep = ["active", "past_due"].includes(d.status ?? "");

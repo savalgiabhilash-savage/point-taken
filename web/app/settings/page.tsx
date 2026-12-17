@@ -6,7 +6,7 @@ import { createBrowserSupabase } from "@/lib/supabase/client";
 import { TeamUpload } from "@/components/team-upload";
 import { toast } from "@/components/toast";
 import { Loader2, Lock, RefreshCw, Users, CreditCard, SlidersHorizontal, Bell, Palette, Gift, Cpu, ShieldAlert, ChevronDown, type LucideIcon } from "lucide-react";
-import { isOwnerEmail } from "@/lib/owner";
+import { isOwnerUser } from "@/lib/owner";
 import { PageHeader, ThemePicker } from "@/components/shell";
 import { AiUsage } from "@/components/ai-usage";
 import { Notifications } from "@/components/notifications";
@@ -64,7 +64,7 @@ export default function SettingsPage() {
     sb.auth.getUser().then(async ({ data }) => {
       const uid = data.user?.id ?? null;
       setUserId(uid);
-      setOwner(isOwnerEmail(data.user?.email));
+      setOwner(isOwnerUser(data.user));
       if (uid) {
         const { data: p } = await sb.from("profiles").select("fpl_entry_id").eq("id", uid).maybeSingle();
         if (p?.fpl_entry_id) {

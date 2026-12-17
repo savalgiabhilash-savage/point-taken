@@ -1487,30 +1487,43 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
 
     # Give the MILP more time as the horizon grows (a 30-GW plan is a far bigger problem than 5).
     solve_time = min(300.0, 45.0 + 7.0 * len(gws))
-    global HIT_COST
-    HIT_COST = risk.hit_cost(dials)  # the hit charged in the plan; FPL's real -4 is what's reported
-    if RULES.get("hit_cost"):
-        HIT_COST = RULES["hit_cost"]  # Lab decision: how reluctant to take a hit
     joint = JOINT_CHIPS and ft is not None
-    try:
-        if joint:
-            # Chips planned with the transfers, looking ahead to the end of the chips' half (CHIP_TAIL).
-            tail = list(scan or []) if CHIP_TAIL else []
-            avail = state["chips_available"]
-            held = {n for n, code in CHIP_CODES.items() if avail is None or code in avail}
-            path_res = _plan_chips(universe, current + pool, budget, current_ids, ft0, list(gws) + tail, xp_by_gw,
+
+    def solve(values: dict, style_dials: dict) -> dict:
+        """The plan for these player values, charged this style's hit cost (FPL's real -4 is what's reported)."""
+        global HIT_COST
+        HIT_COST = risk.hit_cost(style_dials)
+        if RULES.get("hit_cost"):
+            HIT_COST = RULES["hit_cost"]  # Lab decision: how reluctant to take a hit
+        try:
+            if joint:
+                # Chips planned with the transfers, looking ahead to the end of the chips' half (CHIP_TAIL).
+                tail = list(scan or []) if CHIP_TAIL else []
+                avail = state["chips_available"]
+                held = {n for n, code in CHIP_CODES.items() if avail is None or code in avail}
+                return _plan_chips(universe, current + pool, budget, current_ids, ft0, list(gws) + tail, values,
                                    held, len(tail), time_limit=solve_time, ft_value=FT_VALUE)
-        else:
-            path_res = _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw,
-                                   ft_unlimited=(ft is None), time_limit=solve_time, ft_value=FT_VALUE)
-    finally:
-        HIT_COST = 4
+            return _solve_path(universe, budget, current_ids, ft0, gws, values,
+                               ft_unlimited=(ft is None), time_limit=solve_time, ft_value=FT_VALUE)
+        finally:
+            HIT_COST = 4
+
+    path_res = solve(xp_by_gw, dials)
     profile = risk.label(dials)
     risk_info = {"profile": profile, "dials": dials}
     if not plain:
-        # The profile's cost: the Balanced plan for the same squad, in plain expected points.
-        bal = _solve_path(universe, budget, current_ids, ft0, gws, xp_true, ft_unlimited=(ft is None),
-                          time_limit=solve_time)
+        # The profile's cost: the Balanced plan for the same squad, solved the same way (chips, look-ahead, FT
+        # value, Lab rules; PT-13), in plain expected points. Only the style's values and captain dial are removed.
+        style_capv = RULES.pop("capv", None)
+        if RULES.get("captain"):  # a Lab captain rule is not part of the style: keep it for Balanced too
+            RULES["capv"] = style_capv
+        try:
+            bal = solve(xp_true, risk.dials_of("balanced"))
+        finally:
+            RULES["capv"] = style_capv
+            if style_capv is None:
+                RULES.pop("capv", None)
+        _restate(bal, xp_true, gws)  # both counted the same way, over the plan's GWs
         _restate(path_res, xp_true, gws)
         risk_info.update(cost_gw=round(bal["path"][0]["xi"] - 4 * bal["path"][0]["hits"]
                                        - (path_res["path"][0]["xi"] - 4 * path_res["path"][0]["hits"]), 1),

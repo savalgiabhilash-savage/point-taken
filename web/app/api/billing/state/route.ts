@@ -1,5 +1,5 @@
 import { createServerSupabase } from "@/lib/supabase/server";
-import { isOwnerEmail } from "@/lib/owner";
+import { isOwnerUser } from "@/lib/owner";
 import { creditsState } from "@/lib/billing";
 import { paymentsMode } from "@/lib/payments";
 
@@ -12,6 +12,6 @@ export async function GET() {
   const mode = paymentsMode();
   if (!auth.user) return Response.json({ signedIn: false, canBuy: false, mode });
   const state = await creditsState(sb);
-  const canBuy = mode === "live" || (mode === "test" && isOwnerEmail(auth.user.email));
+  const canBuy = mode === "live" || (mode === "test" && isOwnerUser(auth.user));
   return Response.json({ signedIn: true, canBuy, mode, state }, { headers: { "cache-control": "no-store" } });
 }

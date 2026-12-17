@@ -359,6 +359,7 @@ def main() -> None:
                         help=f"also simulate every player-GW ({SIM_N} draws) and check the ranges' coverage and P(k+)")
     parser.add_argument("--refresh-current", action="store_true",
                         help="rebuild the last season's files from the FPL API first (the vaastav repo lags)")
+    parser.add_argument("--tag", help="add to the report name, so a test run doesn't overwrite the day's baseline")
     args = parser.parse_args()
     if args.refresh_current:
         fpl_history.build_current_season(args.seasons[-1])
@@ -384,10 +385,11 @@ def main() -> None:
         report += "\n" + _ranges_report(rr)
     print("\n" + report)
     REPORTS.mkdir(exist_ok=True)
-    stem = REPORTS / f"backtest_{model.MODEL_VERSION}{'_ranges' if args.ranges else ''}_{date.today().isoformat()}"
+    stem = REPORTS / f"backtest_{model.MODEL_VERSION}{'_ranges' if args.ranges else ''}{'_' + args.tag if args.tag else ''}_{date.today().isoformat()}"
     stem.with_suffix(".md").write_text(report, encoding="utf-8")
     stem.with_suffix(".json").write_text(json.dumps(results, indent=2), encoding="utf-8")
-    print(f"\nSaved {stem}.md / .json")
+    everything.to_pickle(stem.with_suffix(".pkl"))  # per-player rows, for paired comparisons (compare.py)
+    print(f"\nSaved {stem}.md / .json / .pkl  (compare two runs: python -m fpl_worker.compare OLD.pkl NEW.pkl)")
 
 
 if __name__ == "__main__":

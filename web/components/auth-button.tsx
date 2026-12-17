@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Settings, FileText, LogOut, LogIn, CreditCard, ChevronUp } from "lucide-react";
 import { createBrowserSupabase } from "@/lib/supabase/client";
-import { isOwnerEmail } from "@/lib/owner";
+import { isOwnerUser } from "@/lib/owner";
 import { useBilling } from "@/components/plan-credits";
 
 // Account menu: avatar button that opens Settings, Plan, Docs (owner only; /docs is gated server-side) and Sign out.
@@ -15,6 +15,7 @@ export function AccountMenu({ placement }: { placement: "top" | "side" }) {
   const router = useRouter();
   const path = usePathname();
   const [email, setEmail] = React.useState<string | null>(null);
+  const [uid, setUid] = React.useState<string | null>(null);
   const [fullName, setFullName] = React.useState<string | null>(null);
   const [open, setOpen] = React.useState(false);
   const [prev, setPrev] = React.useState(path);
@@ -23,8 +24,8 @@ export function AccountMenu({ placement }: { placement: "top" | "side" }) {
   React.useEffect(() => {
     const sb = createBrowserSupabase();
     const meta = (u: { user_metadata?: Record<string, unknown> } | null | undefined) => (u?.user_metadata?.full_name as string | undefined) ?? (u?.user_metadata?.name as string | undefined) ?? null;
-    sb.auth.getUser().then(({ data }) => { setEmail(data.user?.email ?? null); setFullName(meta(data.user)); });
-    const { data: sub } = sb.auth.onAuthStateChange((_e, session) => { setEmail(session?.user?.email ?? null); setFullName(meta(session?.user)); });
+    sb.auth.getUser().then(({ data }) => { setEmail(data.user?.email ?? null); setUid(data.user?.id ?? null); setFullName(meta(data.user)); });
+    const { data: sub } = sb.auth.onAuthStateChange((_e, session) => { setEmail(session?.user?.email ?? null); setUid(session?.user?.id ?? null); setFullName(meta(session?.user)); });
     return () => sub.subscription.unsubscribe();
   }, []);
 
@@ -64,7 +65,7 @@ export function AccountMenu({ placement }: { placement: "top" | "side" }) {
         <p className="truncate px-3 py-2 text-xs text-muted-foreground">{email}</p>
         <Link href="/settings" className={row}><Settings className="size-4" aria-hidden />Settings</Link>
         <Link href="/settings#plan" className={row}><CreditCard className="size-4" aria-hidden />Plan &amp; credits</Link>
-        {isOwnerEmail(email) && <Link href="/docs" className={row}><FileText className="size-4" aria-hidden />Docs</Link>}
+        {isOwnerUser({ id: uid }) && <Link href="/docs" className={row}><FileText className="size-4" aria-hidden />Docs</Link>}
         <button type="button" onClick={signOut} className={row}><LogOut className="size-4" aria-hidden />Sign out</button>
       </div>
     </>

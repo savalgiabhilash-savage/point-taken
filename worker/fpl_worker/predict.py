@@ -203,7 +203,8 @@ def log_best_squads(sb, pool, xp_by_gw, gw) -> None:
         print(f"  best XI {variant:8} GW{gw}: {predicted} predicted pts, £{cost:.1f}m")
 
 
-def snapshot_predictions(sb, pool, xp_by_gw, gw, fpl_ep: dict[int, float] | None = None) -> None:
+def snapshot_predictions(sb, pool, xp_by_gw, gw, fpl_ep: dict[int, float] | None = None,
+                         flags: dict[int, tuple] | None = None) -> None:
     """fpl_ep: FPL's own expected points for this GW (bootstrap ep_next), stored alongside only as a possible
     future model input. Accuracy is always measured against actual points, never against FPL's numbers."""
     # Also keep each player's expected minutes and appearance points for the GW (migration 0014): the model
@@ -223,16 +224,20 @@ def snapshot_predictions(sb, pool, xp_by_gw, gw, fpl_ep: dict[int, float] | None
              "level_mult": _round(extra.get(p["fpl_id"], {}).get("level_mult") or 1.0, 3),
              "pos_mult": _round(extra.get(p["fpl_id"], {}).get("pos_mult") or 1.0, 3),
              "lab": lab.get(p["fpl_id"]),
-             **({"fpl_ep": fpl_ep.get(p["fpl_id"])} if fpl_ep is not None else {})}
+             **({"fpl_ep": fpl_ep.get(p["fpl_id"])} if fpl_ep is not None else {}),
+             # PT-6 (migration 0038): FPL's availability flag at the deadline, to learn flagged players' start chance.
+             **({"status": flags.get(p["fpl_id"], (None, None))[0], "chance": flags.get(p["fpl_id"], (None, None))[1]}
+                if flags is not None else {})}
             for p in pool if gw in xp_by_gw.get(p["fpl_id"], {})]
     # Replace the unscored snapshot for this GW rather than upserting over it, so players who have
     # since dropped out of the pool (injured, left the league) don't keep a stale prediction.
     # The GW only changes at the deadline (model uses FPL's is_next), so the last pre-deadline run is
     # the snapshot that gets scored.
     sb.table("prediction_log").delete().eq("gw", gw).eq("scored", False).execute()
-    # Optional columns by migration: lab 0031, pos_mult 0023, fpl_ep 0010, exp_minutes/x_app_pts 0014, level_mult 0016.
+    # Optional columns by migration: status/chance 0038, lab 0031, pos_mult 0023, fpl_ep 0010, exp_minutes/x_app_pts 0014, level_mult 0016.
     # Drop the newest first, then all of them, so the prediction itself is always stored.
-    for optional in (set(), {"lab"}, {"lab", "pos_mult"}, {"lab", "pos_mult", "fpl_ep", "exp_minutes", "x_app_pts", "level_mult"}):
+    for optional in (set(), {"status", "chance"}, {"status", "chance", "lab"}, {"status", "chance", "lab", "pos_mult"},
+                     {"status", "chance", "lab", "pos_mult", "fpl_ep", "exp_minutes", "x_app_pts", "level_mult"}):
         try:
             db.upsert(sb, "prediction_log", [{k: v for k, v in r.items() if k not in optional} for r in rows],
                       on_conflict="gw,player_id")
@@ -466,12 +471,13 @@ def run(sb, dry_run: bool = False) -> None:
         finished = {e["id"] for e in boot.get("events", []) if e.get("finished")}
         # ep_next is FPL's expectation for the next GW, the same GW as next_gw (both follow FPL's is_next)
         fpl_ep = {e["id"]: float(e["ep_next"]) for e in boot.get("elements", []) if e.get("ep_next") is not None}
+        flags = {e["id"]: (e.get("status"), e.get("chance_of_playing_next_round")) for e in boot.get("elements", [])}
         learn_news_weight(sb, client, finished)
         learn_factor_weights(sb, client, finished)
     update_calibration(sb)
     update_level_calibration(sb)
     log_best_squads(sb, pool, xp_by_gw, next_gw)
-    snapshot_predictions(sb, pool, xp_by_gw, next_gw, fpl_ep)
+    snapshot_predictions(sb, pool, xp_by_gw, next_gw, fpl_ep, flags)
     log_news_effects(sb, next_gw)
     log_factor_effects(sb, next_gw)
 

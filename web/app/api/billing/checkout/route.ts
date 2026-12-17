@@ -1,5 +1,5 @@
 import { createServerSupabase } from "@/lib/supabase/server";
-import { isOwnerEmail } from "@/lib/owner";
+import { isOwnerUser } from "@/lib/owner";
 import { DODO, dodo, paymentsMode } from "@/lib/payments";
 import type { Product } from "@/lib/pricing";
 
@@ -15,7 +15,7 @@ export async function POST(req: Request) {
   if (!user) return Response.json({ error: "Log in first." }, { status: 401 });
 
   const mode = paymentsMode();
-  if (mode === "off" || (mode === "test" && !isOwnerEmail(user.email))) {
+  if (mode === "off" || (mode === "test" && !isOwnerUser(user))) {
     return Response.json({ error: "Payments aren't open yet." }, { status: 403 });
   }
 

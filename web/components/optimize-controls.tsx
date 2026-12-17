@@ -76,6 +76,12 @@ export function OptimizeControls({
         body: JSON.stringify({ horizon }),
       });
       const data = await res.json();
+      if (res.status === 409) {
+        // A paid run is already under way (PT-12): keep following it instead of charging again.
+        setMsg(data.error);
+        follow();
+        return;
+      }
       if (!res.ok) {
         setMsg(data.error ?? "Couldn't start the optimization.");
         toast(data.error ?? "Couldn't start the optimization", "error", "optimize");

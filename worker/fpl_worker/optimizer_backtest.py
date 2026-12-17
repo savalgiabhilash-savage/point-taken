@@ -156,6 +156,7 @@ def simulate(season: str, horizon: int = 5, verbose: bool = False, chips: bool =
     bank, ft, total, hits_total, log = 1000, 15, 0.0, 0, []
     held: set[str] = set()
     played_chips: list[tuple[int, str, float]] = []
+    moves: list[tuple[int, list[int], list[int]]] = []  # (GW, sold, bought) for normal transfers (PT-2)
     for g in rounds:
         if g in (rounds[0], optimize.CHIP_HALF_END + 1):
             held = {"Triple Captain", "Bench Boost", "Wildcard", "Free Hit"}  # a fresh set each half
@@ -264,6 +265,8 @@ def simulate(season: str, horizon: int = 5, verbose: bool = False, chips: bool =
         for i in step["in"]:
             bank -= int(price[i["fpl_id"]])
             buy_price[i["fpl_id"]] = int(price[i["fpl_id"]])
+        if g != rounds[0] and chip not in ("Wildcard", "Free Hit") and step["in"]:
+            moves.append((g, [o["fpl_id"] for o in step["out"]], [i["fpl_id"] for i in step["in"]]))
         squad = new
         if chip in ("Wildcard", "Free Hit"):
             hits = 0                                  # free rebuild; banked FTs are kept
@@ -282,7 +285,14 @@ def simulate(season: str, horizon: int = 5, verbose: bool = False, chips: bool =
             print(f"    GW{g}: {step['num']} transfers, {hits} hits, {gw_pts:.0f} pts (bank {bank})"
                   + (f" [{chip}]" if chip else ""), flush=True)
     gw_pts = [x[3] for x in log]
-    return {"season": season, "points": total, "hits": hits_total, "transfers": sum(x[1] for x in log[1:]),
+    # What each transfer actually gained: points of the players bought minus those sold, over that GW and the next 2.
+    pts_at = g_rows.set_index(["element", "round"])["pts"].to_dict()
+    gains = [sum(pts_at.get((e, r), 0.0) for r in range(g, g + 3) for e in bought)
+             - sum(pts_at.get((e, r), 0.0) for r in range(g, g + 3) for e in sold) for g, sold, bought in moves]
+    n_moved = sum(len(b) for _, _, b in moves)
+    return {"gain3_per_transfer": round(sum(gains) / n_moved, 2) if n_moved else 0.0,
+            "transfers_kept": n_moved,
+            "season": season, "points": total, "hits": hits_total, "transfers": sum(x[1] for x in log[1:]),
             "chips": played_chips, "by_gw": [(x[0], round(x[3], 1)) for x in log], "big": sum(p >= 80 for p in gw_pts), "poor": sum(p <= 40 for p in gw_pts)}
 
 
