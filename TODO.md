@@ -92,8 +92,10 @@ users lose points beyond the PT-1 noise band. Order: PS-1 → PS-6 → PS-2/PS-3
       (LLM council, 2026-12-16.)
 - [ ] **PS-5 · Show the why and the cost** — floor / typical / ceiling on picks, "because you said…" lines, the plain-xPts
       cost line on the Optimizer; Guide, search index, blueprint.
-- [ ] **PS-6 · Rival-beating-rate test** — replay on simulated leagues built from real FPL league data: chance of finishing
-      above each rival. Gate for PS-2/PS-3/PS-4.
+- [x] **PS-6 · Rival-beating-rate test** — built 2026-12-17 (`worker/fpl_worker/league_sim.py`, blueprint §Play style).
+      Finding: beat rate follows season points; no fixed style wins every season (Safe 23/24, Bold 24/25 + 26/27 so far,
+      Balanced 25/26), so Balanced stays the default. Still needed for PS-4: a replay that switches style mid-season, and
+      the PT-1 noise band before any difference counts.
 
 ## Other open tickets
 
