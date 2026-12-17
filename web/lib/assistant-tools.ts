@@ -38,6 +38,30 @@ async function projForGw(sb: SB, gw: number): Promise<Map<number, number>> {
   return m;
 }
 
+// What the model already knows about a player's minutes and news for one GW (projections.components): start
+// chance, expected minutes, the predicted line-up, how FPL's flag and news articles moved it, and the likely range.
+type Comp = {
+  p_start?: number; exp_minutes?: number; p_60?: number; opponents?: string[]; n_fixtures?: number;
+  lineup?: [boolean, number] | null; range?: { p10: number; p50: number; p90: number; p_haul?: number; p_blank?: number };
+  why?: { recent_starts?: number; recent_games?: number; fpl_avail?: number; news_adj?: number; return?: unknown };
+};
+const pct = (x: number | undefined) => (x == null ? null : `${Math.round(x * 100)}%`);
+function playing(c: Comp | undefined) {
+  if (!c) return null;
+  const w = c.why ?? {};
+  return {
+    start_chance: pct(c.p_start),
+    expected_minutes: c.exp_minutes != null ? Math.round(c.exp_minutes) : null,
+    plays_60_chance: pct(c.p_60),
+    recent_starts: w.recent_games != null ? `${w.recent_starts ?? 0} of last ${w.recent_games} games` : null,
+    predicted_lineup: c.lineup ? (c.lineup[0] ? "named in the predicted XI" : "left out of the predicted XI") : "not published yet for this GW",
+    fpl_flag_effect: w.fpl_avail != null && w.fpl_avail < 1 ? `FPL's flag cuts his availability to ${pct(w.fpl_avail)}` : "none",
+    news_articles_effect: w.news_adj ? `recent news moved his start chance (${w.news_adj > 0 ? "up" : "down"})` : "none",
+    opponents: c.opponents ?? [],
+    likely_range_pts: c.range ? { floor_p10: c.range.p10, typical: c.range.p50, ceiling_p90: c.range.p90, haul_10plus: pct(c.range.p_haul), blank_chance: pct(c.range.p_blank) } : null,
+  };
+}
+
 export const TOOLS = [
   {
     name: "list_top_players",
@@ -56,7 +80,7 @@ export const TOOLS = [
   {
     name: "get_player",
     description:
-      "Look up one player by name: their projected xPts (next GW and next 5 GWs), price, ownership, availability status, and any recent news/sentiment. Use for questions about a specific player.",
+      "Look up one player by name: projected xPts (next GW and next 5 GWs), price, ownership, FPL's availability flag and news text, recent news articles (source, date, summary), and how the model sees his minutes: start chance, expected minutes, recent starts, predicted line-up, and his likely points range. Use for any question about a specific player, including 'will he start / play 90'.",
     input_schema: {
       type: "object",
       properties: { name: { type: "string", description: "Player name or partial name" } },
@@ -66,7 +90,7 @@ export const TOOLS = [
   {
     name: "get_my_team",
     description:
-      "Get the user's current 15-man squad with each player's projected xPts, plus their bank and free transfers. Use for any question about the user's own team.",
+      "Get the user's current 15-man squad with each player's projected xPts, start chance, expected minutes and FPL news, plus their bank and free transfers. Use for any question about the user's own team.",
     input_schema: { type: "object", properties: {} },
   },
   {
@@ -127,7 +151,7 @@ export async function runTool(name: string, input: unknown, userId = "me", clien
     const find = (term: string) =>
       sb
         .from("players")
-        .select("fpl_id, web_name, full_name, position, now_cost, selected_by_percent, status, team:teams(short_name)")
+        .select("fpl_id, web_name, full_name, position, now_cost, selected_by_percent, status, news, chance_of_playing_next_round, team:teams(short_name)")
         .or(`web_name.ilike.%${term}%,full_name.ilike.%${term}%`)
         .order("selected_by_percent", { ascending: false })
         .limit(10);
@@ -167,12 +191,19 @@ export async function runTool(name: string, input: unknown, userId = "me", clien
           .lt("gw", gw + 5)
       : { data: [] as { x_pts: number | null }[] };
     const xp5 = r1((allProj ?? []).reduce((s, x) => s + (x.x_pts ?? 0), 0));
-    const { data: news } = await sb
-      .from("news_sentiment")
-      .select("sentiment, topics, summary, minutes_risk_adj")
-      .eq("player_id", p.fpl_id)
-      .order("published_at", { ascending: false })
-      .limit(1);
+    const since = new Date(Date.now() - 14 * 864e5).toISOString();
+    const [{ data: news }, { data: compRow }] = await Promise.all([
+      sb
+        .from("news_sentiment")
+        .select("source, url, published_at, sentiment, summary")
+        .eq("player_id", p.fpl_id)
+        .gte("published_at", since)
+        .order("published_at", { ascending: false })
+        .limit(3),
+      gw != null
+        ? sb.from("projections").select("components").eq("model_version", MODEL_VERSION).eq("player_id", p.fpl_id).eq("gw", gw).limit(1)
+        : Promise.resolve({ data: [] as { components: Comp }[] }),
+    ]);
     return {
       name: p.web_name,
       team: (p.team as { short_name?: string } | null)?.short_name ?? "?",
@@ -182,7 +213,10 @@ export async function runTool(name: string, input: unknown, userId = "me", clien
       availability: availability(p.status),
       xpts_next: r1(proj.get(p.fpl_id) ?? 0),
       xpts_next5: xp5,
-      news: news?.[0] ?? null,
+      fpl_news: (p.news as string | null) || "none",
+      fpl_chance_of_playing: p.chance_of_playing_next_round != null ? `${p.chance_of_playing_next_round}%` : "not set (no flag)",
+      next_gw: playing(compRow?.[0]?.components as Comp | undefined),
+      news_articles_last_14_days: news?.length ? news : "none found",
       other_matches: others.length ? others : undefined,
       matched_from: fuzzyFrom ? `"${fuzzyFrom}" matched to ${p.web_name} (closest name)` : undefined,
     };
@@ -202,8 +236,12 @@ export async function runTool(name: string, input: unknown, userId = "me", clien
     const ids = (team.picks as { element: number }[]).map((p) => p.element);
     const { data: players } = await sb
       .from("players")
-      .select("fpl_id, web_name, position, now_cost, status, team:teams(short_name)")
+      .select("fpl_id, web_name, position, now_cost, status, news, team:teams(short_name)")
       .in("fpl_id", ids);
+    const { data: comps } = gw != null
+      ? await sb.from("projections").select("player_id, components->p_start, components->exp_minutes").eq("model_version", MODEL_VERSION).eq("gw", gw).in("player_id", ids)
+      : { data: [] as { player_id: number; p_start: number; exp_minutes: number }[] };
+    const compBy = new Map((comps ?? []).map((c) => [c.player_id as number, c as { p_start?: number; exp_minutes?: number }]));
     const byId = new Map((players ?? []).map((p) => [p.fpl_id, p]));
     const squad = (team.picks as { element: number; position: number; is_captain?: boolean }[]).map((pick) => {
       const p = byId.get(pick.element);
@@ -214,6 +252,9 @@ export async function runTool(name: string, input: unknown, userId = "me", clien
         price: r1((p?.now_cost ?? 0) / 10),
         xpts_next: r1(proj.get(pick.element) ?? 0),
         availability: availability(p?.status),
+        fpl_news: (p?.news as string | null) || undefined,
+        start_chance: pct(compBy.get(pick.element)?.p_start),
+        expected_minutes: compBy.get(pick.element)?.exp_minutes != null ? Math.round(compBy.get(pick.element)!.exp_minutes!) : null,
         starting: pick.position <= 11,
         is_captain: !!pick.is_captain,
       };
@@ -268,6 +309,7 @@ export async function runTool(name: string, input: unknown, userId = "me", clien
       play_style: (t.risk as { profile?: string } | undefined)?.profile ?? "balanced",
       play_style_cost: t.risk ?? null,
       chip_this_gw: (t.chip_now as string | null | undefined) ?? null,
+      chip_already_activated_by_user: (t.chip_played as string | null | undefined) ?? null,
       chip_schedule: ((t.chips as (ChipVerdictInput & { gain: number; gw_type?: string })[]) ?? []).map((c) => ({
         chip: c.chip,
         status: chipStatus(c), // now = play this GW · planned = play in planned_gw, not now · hold · used
