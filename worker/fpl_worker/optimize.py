@@ -654,6 +654,35 @@ def _plan_chips(universe, fh_pool, budget, current_ids, ft0, gws, xp_by_gw, held
 # transfers), NOT a frozen "do nothing" squad. That is the fix for the nonsense "Wildcard in GW1"
 # result — preseason your normal transfers are already unlimited/free, so a Wildcard adds ~0.
 
+# Points first (2026-12-18): a play style may only choose between near-equal plans. Its plan is used when it gives up
+# at most STYLE_MARGIN plain expected points this GW and per GW over the plan vs the Balanced plan; otherwise the
+# Balanced plan is used. Projections are noisier than this, so a style still decides close calls (floors,
+# differentials) but can never drop a clear points pick (GW16: a floor-and-differential style left Brighton v
+# Ipswich out of a Free Hit for -2.0 xPts).
+STYLE_MARGIN = 0.5
+
+
+def plain_value(plan: dict, xp: dict, gws: list[int]) -> tuple[float, float]:
+    """(first GW, whole plan over `gws`) in plain expected points: each week's best XI + captain (+ the bench on a
+    Bench Boost, + the captain again on a Triple Captain; a Free Hit week fielded by its own team), minus -4 a hit."""
+    tot, first = 0.0, 0.0
+    for gi, (g, step) in enumerate(zip(gws, plan["path"])):
+        sq = plan["fh_squad"] if step.get("chip") == "Free Hit" and plan.get("fh_squad") else plan["plan_squads"][gi]
+        v = _plan_val_at(sq, xp, g)
+        pts = v["xi_cap"] + (v["bench"] if step.get("chip") == "Bench Boost" else 0.0) \
+            + (v["cap"] if step.get("chip") == "Triple Captain" else 0.0) - 4 * step["hits"]
+        tot += pts
+        if gi == 0:
+            first = pts
+    return first, tot
+
+
+def style_within(style_plan: dict, bal_plan: dict, xp: dict, gws: list[int], margin: float = STYLE_MARGIN) -> bool:
+    """True when the style's plan costs at most `margin` plain xPts this GW and per GW over `gws` vs Balanced."""
+    (s0, st), (b0, bt) = plain_value(style_plan, xp, gws), plain_value(bal_plan, xp, gws)
+    return b0 - s0 <= margin and bt - st <= margin * len(gws)
+
+
 def _with_roles(squad: list[dict], xp: dict[int, float]) -> list[dict]:
     """Vice-captain = best other starter, bench ordered GK first then by projection (as squad_at)."""
     out = [dict(p) for p in squad]
@@ -1576,6 +1605,14 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
                          balanced_captain=next((p["web_name"] for p in bal["gw0_squad"] if p["is_captain"]), None))
         print(f"  {profile} profile: costs {risk_info['cost_gw']:+.1f} this GW, {risk_info['cost_plan']:+.1f} over the plan "
               f"(Balanced captain: {risk_info['balanced_captain']})")
+        risk_info["used"] = style_within(path_res, bal, xp_true, list(gws))
+        if not risk_info["used"]:
+            # Points first: the style would give up clear points, so the Balanced plan is the plan (its chips, Free
+            # Hit team and XI), and everything after this works in plain expected points.
+            print(f"  {profile} profile gives up more than {STYLE_MARGIN} xPts a GW: using the Balanced plan")
+            path_res, xp_by_gw, plain = bal, xp_true, True
+            if not RULES.get("captain"):
+                RULES.pop("capv", None)
     squad = path_res["gw0_squad"]
     path = path_res["path"]
     captain = next((p for p in squad if p["is_captain"]), None)

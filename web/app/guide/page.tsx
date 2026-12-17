@@ -267,6 +267,7 @@ export default function GuidePage() {
               <B>Settings: the gear on your account card (your avatar on a phone)</B>
               <B>Alerts: deadline reminders; injury and news alerts within ~20 minutes for your squad, your Free Hit team and the players your plan buys; plan changes in the last 48 hours</B>
               <B>Play style: Safe, Balanced or Bold changes how much risk your plan takes; fine-tune its four dials (captain, hits, upside, template) in Settings</B>
+              <B>Points first: a style only decides close calls. If it would give up more than 0.5 expected points a gameweek, the plan goes by expected points alone and says so</B>
               <B>Any style but Balanced shows what it costs in expected points and which of your answers caused it; tap a transfer&apos;s ⓘ for each player&apos;s likely range (floor to ceiling)</B>
               <B>Dark, Light or Match device; Delete account at the bottom removes everything</B>
             </More>

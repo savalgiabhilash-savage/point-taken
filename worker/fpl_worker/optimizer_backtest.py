@@ -141,7 +141,8 @@ def _apply_risk(xp_by_gw: dict, rounds, profile: str, own: dict, pos: dict) -> N
                 by[r] = risk.value(by[r], p10, p90, own.get(e, 0.0), None, profile)
 
 
-def simulate(season: str, horizon: int = 5, verbose: bool = False, chips: bool = False, profile: str = "balanced") -> dict:
+def simulate(season: str, horizon: int = 5, verbose: bool = False, chips: bool = False, profile="balanced",
+             margin: float | None = None) -> dict:
     """One season following the optimizer with the current module settings. Returns points and hits."""
     df = backtest.load_season(season)
     cube = projection_cube(season)
@@ -175,6 +176,7 @@ def simulate(season: str, horizon: int = 5, verbose: bool = False, chips: bool =
         price = now["value"].to_dict()
         managers = max(1.0, now["selected"].sum() / 15.0) if "selected" in now else 1.0
         own = (now["selected"] / managers).to_dict() if "selected" in now else {}
+        xp_raw = {e: dict(by) for e, by in xp_by_gw.items()}  # plain projections, for the style margin check
         _apply_risk(xp_by_gw, gws, profile, own, now["pos"].to_dict())
 
         def entry(e: int, cost: int, current: bool) -> dict:
@@ -209,10 +211,21 @@ def simulate(season: str, horizon: int = 5, verbose: bool = False, chips: bool =
                 tc = tc.assign(pred=tc["pred"] * (1 + 0.05 * _noise(tc, JITTER)))
             for e, r, v in tc[["element", "round", "pred"]].itertuples(index=False):
                 xp_by_gw.setdefault(int(e), {})[int(r)] = xp_by_gw.get(int(e), {}).get(int(r), 0.0) + float(v)
+                xp_raw.setdefault(int(e), {})[int(r)] = xp_raw.get(int(e), {}).get(int(r), 0.0) + float(v)
             _apply_risk(xp_by_gw, tail_gws, profile, own, now["pos"].to_dict())
             lab_captain(set(gws) | set(tail_gws))
             plan = optimize._plan_chips(universe, current + pool, budget, owned, ft, gws + tail_gws, xp_by_gw, held,
                                         len(tail_gws), time_limit=120.0, ft_value=optimize.FT_VALUE)
+            if margin is not None and profile != "balanced":
+                # Points first: the style's plan only if it gives up at most `margin` plain xPts this GW and per
+                # GW over the plan vs the Balanced plan; otherwise the Balanced plan (as the live optimizer).
+                style_hit = optimize.HIT_COST
+                optimize.HIT_COST = risk.HIT_COST["balanced"]
+                bal = optimize._plan_chips(universe, current + pool, budget, owned, ft, gws + tail_gws, xp_raw, held,
+                                           len(tail_gws), time_limit=120.0, ft_value=optimize.FT_VALUE)
+                optimize.HIT_COST = style_hit
+                if not optimize.style_within(plan, bal, xp_raw, gws, margin):
+                    plan = bal
         else:
             lab_captain(set(gws))
             plan = optimize._solve_path(universe, budget, owned, ft, gws, xp_by_gw, ft_unlimited=(g == rounds[0]),
@@ -308,6 +321,8 @@ def main() -> None:
     parser.add_argument("--top-shrink", nargs=2, type=float, metavar=("T", "K"), help="test a top-end shrink")
     parser.add_argument("--risk", choices=risk.PROFILES, default="balanced",
                         help="plan with a risk profile (risk.py): its values and hit cost")
+    parser.add_argument("--dials", help="custom style dials captain,hits,rotation,template, e.g. 0,-1,-1,1 (overrides --risk)")
+    parser.add_argument("--margin", type=float, help="points-first style rule: max plain xPts a style may give up per GW")
     parser.add_argument("--hit-payback", type=int, help="hit guard: a hit must pay back within N GWs (optimize.HIT_PAYBACK_GWS)")
     parser.add_argument("--cube-tag", help="build/read projections under .cache/optcube_<tag>")
     parser.add_argument("--crowd-gws", choices=["all", "next"], help="model.CROWD_GWS for the projections built")
@@ -350,10 +365,13 @@ def main() -> None:
         for scale in (args.chip_scales if args.chips else [1.0]):
             optimize.CHIP_THRESHOLDS = {k: v * scale for k, v in base_bars.items()}
             t = time.time()
-            optimize.HIT_COST = args.hit_cost if args.hit_cost else risk.HIT_COST[args.risk]
-            res = [simulate(s, args.horizon, args.verbose, args.chips, args.risk) for s in args.seasons]
+            style = dict(zip(risk.DIALS, (int(x) for x in args.dials.split(",")))) if args.dials else args.risk
+            optimize.HIT_COST = args.hit_cost if args.hit_cost else risk.hit_cost(risk.dials_of(style))
+            res = [simulate(s, args.horizon, args.verbose, args.chips, style, args.margin) for s in args.seasons]
             label = " ".join(f"{k}={v}" for k, v in combo.items()) or "current settings"
-            label += f" risk={args.risk}" if args.risk != "balanced" else ""
+            label += f" risk={args.risk}" if args.risk != "balanced" and not args.dials else ""
+            label += f" dials={args.dials}" if args.dials else ""
+            label += f" margin={args.margin}" if args.margin is not None else ""
             label += f" hit-payback={optimize.HIT_PAYBACK_GWS}" if optimize.HIT_PAYBACK_GWS else ""
             if optimize.JOINT_CHIPS:
                 label += f" joint tail={optimize.CHIP_TAIL} hold={optimize.HOLD_SCALE}/{optimize.HOLD_VISIBLE}"

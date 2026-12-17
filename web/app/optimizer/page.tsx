@@ -84,7 +84,7 @@ type Transfers = {
   hold_pts?: number;
   based_on?: number[]; // the squad (element ids) this plan was computed against
   sell?: Record<string, number>; // selling price of each owned player (tenths of £m)
-  risk?: { profile: string; dials?: unknown; cost_gw?: number; cost_plan?: number; balanced_captain?: string | null };
+  risk?: { profile: string; dials?: unknown; cost_gw?: number; cost_plan?: number; balanced_captain?: string | null; used?: boolean };
   forced?: { lock: number[]; ban: number[]; ignored: boolean };
 };
 
@@ -375,7 +375,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
   const bench = squad.filter((p) => !p.is_start).sort((a, b) => (a.bench_order ?? 9) - (b.bench_order ?? 9));
   // A play style picks the XI on its own values (floor, ceiling, ownership), so a benched player can out-project a
   // starter. Name each such swap and its cost, so the pitch never looks like it ignores xPts.
-  const styleSwaps = transfers?.risk && transfers.risk.profile !== "balanced" ? lineupSwaps(starters, bench) : [];
+  const styleSwaps = transfers?.risk && transfers.risk.profile !== "balanced" && transfers.risk.used !== false ? lineupSwaps(starters, bench) : [];
   const byPos = (pos: Position) => starters.filter((p) => p.position === pos).map(toSP);
   const cost = squad.reduce((s, p) => s + p.now_cost, 0) / 10;
   const captain = squad.find((p) => p.is_captain);
@@ -516,7 +516,13 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
           <span className="text-sm text-muted-foreground">
             projected over the next {horizon} GWs vs simply holding your current squad (net of any hits).
           </span>
-          {transfers?.risk && transfers.risk.profile !== "balanced" && transfers.risk.cost_plan != null ? (
+          {transfers?.risk && transfers.risk.profile !== "balanced" && transfers.risk.used === false ? (
+            <div className="mt-1 text-xs text-muted-foreground">
+              • Points first: your {styleLabel(planStyle(transfers.risk.profile))} style would have given up{" "}
+              {Math.max(0, transfers.risk.cost_gw ?? 0).toFixed(1)} expected pts this GW ({Math.max(0, transfers.risk.cost_plan ?? 0).toFixed(1)} over the plan),
+              more than 0.5 a GW, so this plan goes by expected points alone. Your style still decides close calls.
+            </div>
+          ) : transfers?.risk && transfers.risk.profile !== "balanced" && transfers.risk.cost_plan != null ? (
             <div className="mt-1 text-xs text-muted-foreground">
               • {styleLabel(planStyle(transfers.risk.profile))} plan: {styleBlurb(planStyle(transfers.risk.profile)).toLowerCase()}; costs{" "}
               {Math.max(0, transfers.risk.cost_gw ?? 0).toFixed(1)} expected pts this GW and {Math.max(0, transfers.risk.cost_plan).toFixed(1)} over the plan vs Balanced
