@@ -259,10 +259,36 @@ export async function runTool(name: string, input: unknown, userId = "me", clien
         is_captain: !!pick.is_captain,
       };
     });
+    // Free Hit already activated for this GW (Optimizer "Chip played"): the team that plays this week is the plan's
+    // one-week Free Hit squad, not the saved squad above (which comes back next GW).
+    const { data: runs } = await sb
+      .from("optimizer_runs")
+      .select("gw, suggested_squad, transfers->chip_played")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(1);
+    const run = runs?.[0] as { gw: number; suggested_squad: { fpl_id: number; web_name: string; position: string; team_short: string; now_cost: number; is_start: boolean; is_captain: boolean }[] | null; chip_played: string | null } | undefined;
+    const fh = run?.chip_played === "Free Hit" && run.gw === gw && run.suggested_squad?.length
+      ? run.suggested_squad.map((p) => ({
+          name: p.web_name,
+          team: p.team_short,
+          position: p.position,
+          price: r1((p.now_cost ?? 0) / 10),
+          xpts_next: r1(proj.get(p.fpl_id) ?? 0),
+          starting: p.is_start,
+          is_captain: p.is_captain,
+        }))
+      : null;
     return {
       gameweek: gw,
       bank: r1((team.bank ?? 0) / 10),
       free_transfers: team.free_transfers,
+      ...(fh && gw != null
+        ? {
+            note: `Free Hit is active for GW${gw}: free_hit_team is the team that plays this week (the app's one-week squad). squad is the user's saved team, which comes back in GW${gw + 1}. Judge this week on free_hit_team.`,
+            free_hit_team: fh,
+          }
+        : {}),
       squad,
     };
   }
@@ -299,7 +325,9 @@ export async function runTool(name: string, input: unknown, userId = "me", clien
       model: (t.model as string | null | undefined) ?? "Point Taken",
       model_decisions: t.rules ?? null,
       recommended_captain: squad.find((p) => p.is_captain)?.web_name ?? null,
-      expected_gain_pts: run.expected_gain,
+      // The whole plan's projected points over the horizon minus holding the current squad with no transfers. Not a
+      // captaincy or single-week figure.
+      plan_gain_vs_no_transfers_pts: run.expected_gain,
       chip_recommendation: run.chip_reco,
       this_week_transfers: (t.num as number) ?? 0,
       transfers_out: ((t.out as { web_name: string }[]) ?? []).map((p) => p.web_name),
@@ -310,14 +338,13 @@ export async function runTool(name: string, input: unknown, userId = "me", clien
       play_style_cost: t.risk ?? null,
       chip_this_gw: (t.chip_now as string | null | undefined) ?? null,
       chip_already_activated_by_user: (t.chip_played as string | null | undefined) ?? null,
-      chip_schedule: ((t.chips as (ChipVerdictInput & { gain: number; gw_type?: string })[]) ?? []).map((c) => ({
-        chip: c.chip,
-        status: chipStatus(c), // now = play this GW · planned = play in planned_gw, not now · hold · used
-        planned_gw: c.plan_gw ?? null,
-        week_shown: c.gw,
-        gain: c.gain,
-        gameweek_type: c.gw_type || "single",
-      })),
+      chip_schedule: ((t.chips as (ChipVerdictInput & { gain: number; gw_type?: string })[]) ?? []).map((c) => {
+        const status = chipStatus(c); // now = play this GW · planned = play in planned_gw, not now · hold · used
+        // A used chip has no week or value to report (the what-if numbers the optimizer still computes for it misled
+        // answers into "used in GW18").
+        if (status === "used") return { chip: c.chip, status };
+        return { chip: c.chip, status, planned_gw: c.plan_gw ?? null, best_week_in_view: c.gw, gain_if_played_then: c.gain, gameweek_type: c.gw_type || "single" };
+      }),
       transfer_path: ((t.path as { gw: number; num: number; hits: number }[]) ?? []).map((s) => ({
         gw: s.gw,
         transfers: s.num,

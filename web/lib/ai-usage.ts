@@ -6,6 +6,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 // It's an estimate: Anthropic's bill is the source of truth (taxes, credits and price changes aren't here).
 export const PRICES: Record<string, { input: number; output: number }> = {
   "claude-haiku-4-5": { input: 1, output: 5 },
+  "claude-sonnet-5-5": { input: 2, output: 10 }, // Ask AI since 2026-12-17
+  "claude-sonnet-5": { input: 2, output: 10 }, // Ask AI's fallback model if Sonnet 5.5 declines
   "claude-opus-5": { input: 5, output: 25 },
 };
 // Prompt caching: writing to the cache costs 1.25× input, reading from it 0.1× input.

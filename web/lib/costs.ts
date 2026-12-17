@@ -12,7 +12,7 @@ export const PER_USER = {
   functionCallsPerView: 1.5, // the page render plus API calls (live points, sync, optimize, push)
   cpuSecPerView: 0.08, // active CPU per render (I/O waiting isn't billed)
   aiQuestions: 10, // Ask AI questions
-  aiUsdPerQuestion: 0.0062, // measured: 7 questions, $0.043 (Settings → AI usage), Claude Haiku 4.5
+  aiUsdPerQuestion: 0.019, // measured 2026-12-17: 10 real questions on Claude Sonnet 5.5 at low effort, $0.0191 avg (Haiku 4.5 was $0.0062)
   dbMbPerSeason: 0.12, // optimizer run ~50 KB (replaced each run) + team state ~1.6 KB a GW + planner + logs
   optimizeSecPerRun: 35, // chips planned with transfers (2026-12-08): ~72 s for 2 users incl. setup, 12-140 s a user
 };
@@ -53,12 +53,12 @@ export const SCENARIOS = [
 export const LEVERS = [
   "Biggest cost now is news sentiment, paid whatever the user count: a cheaper model (e.g. Claude Haiku 5.5, if it reads the news as well), the Batch API (half price) or fewer players a run would cut most of it",
   "First limit you'd hit: Supabase egress (~330 active users). Caching the shared reads (players, projections, fixtures) on Vercel for an hour would lift it several times over",
-  "Per-user AI is small (~$0.06 a month at 10 questions); a daily question cap per user would bound it",
+  "Per-user AI is ~$0.19 a month at 10 questions (Ask AI on Claude Sonnet 5.5 from 2026-12-17, ~$0.019 an answer); a daily question cap per user would bound it",
   "Payments are live (Dodo Payments, merchant of record) on Vercel Pro ($20; the Hobby plan is non-commercial): ~6 Pro subscribers cover it",
   "In-app purchases (iPhone / Android apps): the stores keep 15% (Apple Small Business Program, Google Play's first $1M) and RevenueCat is free under $2.5k a month, so a Pro month bought in the app nets ~$3.39 before tax (prices include VAT/GST in many countries) vs ~$3.35 on the website through Dodo",
-  "Referral credits: a friend who signs up through an invite link and connects a team earns 20 credits for each side (inviters capped at 10 friends), so at most ~$0.25 of AI per friend (40 Ask AI questions)",
+  "Referral credits: a friend who signs up through an invite link and connects a team earns 20 credits for each side (inviters capped at 10 friends), so at most ~$0.76 of AI per friend (40 Ask AI questions on Sonnet 5.5)",
   "Paywall (from 2026-12-14): Pro features (full plan, chips, Planner, lock / ban, rivals deep-dive, plan alerts) need Pro ($3.99/mo) or the Pro season pass ($19.99 to 31 July, ~$18.40 net through Dodo); 7-day free trial on the first connected team. Trials keep the free 20 credits, so a trial costs no extra AI. The worker still solves the full plan for free users (for the paywall's +X pts), so optimizer compute is unchanged. Model Lab computes in the browser (no AI, no server cost); a plan on a user model adds one projections read per worker run (cached across users) and a second (baseline) solve for the side-by-side, ~doubling that user's plan time (seconds). Lab replays (from 2026-12-15) run on GitHub Actions (lab-replay.yml, ~15–30 min each, free on the public repo), capped at 1 running and 3 a day per user; the 2025/26 projection cube (~14 MB) sits in the private Supabase Storage bucket 'replay'",
-  "Per-user AI is paid for by credits (Free 20 a month is at most ~$0.12; Pro 200 is ~$1.24 of a ~$3.35 net), so free users' allowance is the only AI cost that grows with users",
+  "Per-user AI is paid for by credits (Free 20 a month is at most ~$0.38; Pro 200 is ~$3.80 of a ~$3.35 net at Sonnet 5.5 prices, so a Pro user who spends every credit on Ask AI costs more than they pay: raise Ask AI to 2 credits, trim Pro credits, or return to a cheaper model if that happens), so free users' allowance is the only AI cost that grows with users",
   "Free plans pause nothing here: the cron keeps Supabase active, so the free project isn't paused for inactivity",
 ];
 
@@ -99,7 +99,7 @@ export const STACK: { layer: string; tools: string }[] = [
   { layer: "Web app", tools: "Next.js 16 (App Router), React 19, TypeScript, Tailwind v4, shadcn/ui; hosted on Vercel (Pro)" },
   { layer: "Database & sign-in", tools: "Supabase (Postgres, Auth with Google or email + password, row-level security, pg_cron + pg_net for the deadline trigger)" },
   { layer: "Model & optimizer", tools: "Python worker (uv, httpx, soccerdata, rapidfuzz, HiGHS MILP) run by GitHub Actions: refresh every 2 h, news twice a day, deadline run, weekly retune" },
-  { layer: "AI", tools: "Claude Haiku 4.5 (Ask AI, news sentiment, screenshot import); Claude Opus 5 with web search (line-up check)" },
+  { layer: "AI", tools: "Claude Sonnet 5.5 (Ask AI); Claude Haiku 4.5 (news sentiment, screenshot import); Claude Opus 5 with web search (line-up check)" },
   { layer: "Data sources", tools: "FPL API, Understat xG (soccerdata), football-data.co.uk bookmaker odds, The Odds API goalscorer odds, Google News RSS" },
   { layer: "Notifications", tools: "Web Push (VAPID) from the worker; opt-in deadline emails through Resend" },
   { layer: "Docs", tools: "Blueprint (web/content/architecture.html) served at /docs, published as a Claude artifact and mirrored to Google Docs; Guide at /guide" },

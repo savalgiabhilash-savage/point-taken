@@ -9,7 +9,10 @@ import { CREDIT_COST } from "@/lib/pricing";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const MODEL = "claude-haiku-4-5";
+// Claude Sonnet 5.5 at low effort (2026-12-17 test on 10 real questions: accurate, verdict first, ~$0.019 an answer;
+// Haiku 4.5 invented chip weeks). If a safety classifier declines, the server retries on a fallback model it picks
+// (server-side fallbacks, "default" routing); usage is logged under the model that actually answered.
+const MODEL = "claude-sonnet-5-5";
 const MAX_TOOL_ROUNDS = 6;
 
 
@@ -68,7 +71,7 @@ export async function POST(req: Request) {
   }
 
   const client = new Anthropic({ apiKey });
-  const messages: Anthropic.MessageParam[] = incoming.map((m) => ({
+  const messages: Anthropic.Beta.BetaMessageParam[] = incoming.map((m) => ({
     role: m.role as "user" | "assistant",
     content: m.content,
   }));
@@ -77,25 +80,28 @@ export async function POST(req: Request) {
   let usage = emptyUsage();
   let calls = 0;
   try {
-    let response: Anthropic.Message | null = null;
+    let response: Anthropic.Beta.BetaMessage | null = null;
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-      response = await client.messages.create({
+      response = await client.beta.messages.create({
         model: MODEL,
-        max_tokens: 1024,
+        max_tokens: 4096, // room for adaptive thinking plus the answer
+        output_config: { effort: "low" },
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
         system: SYSTEM,
-        tools: TOOLS as Anthropic.Tool[],
+        tools: TOOLS as Anthropic.Beta.BetaTool[],
         messages,
       });
-      usage = addUsage(usage, response.usage);
+      usage = addUsage(usage, response.usage as Anthropic.Usage);
       calls++;
       if (response.stop_reason !== "tool_use") break;
 
       const toolUses = response.content.filter(
-        (b): b is Anthropic.ToolUseBlock => b.type === "tool_use",
+        (b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use",
       );
       messages.push({ role: "assistant", content: response.content });
 
-      const results: Anthropic.ToolResultBlockParam[] = [];
+      const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
       for (const tu of toolUses) {
         let out: unknown;
         try {
@@ -109,13 +115,14 @@ export async function POST(req: Request) {
     }
 
     const answer = (response?.content ?? [])
-      .filter((b): b is Anthropic.TextBlock => b.type === "text")
+      .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")
       .map((b) => b.text)
       .join("")
       .trim();
-    await logUsage(sb, auth.user.id, "assistant", MODEL, usage, calls, !!ownKey);
+    await logUsage(sb, auth.user.id, "assistant", response?.model ?? MODEL, usage, calls, !!ownKey);
     const after = charged ?? state;
-    return Response.json({ answer: answer || "I couldn't find an answer for that in your data.", credits: creditsLabel(after, !!ownKey) });
+    const fallback = response?.stop_reason === "refusal" ? "I can't help with that one. Try asking about your team, players, transfers or chips." : "I couldn't find an answer for that in your data.";
+    return Response.json({ answer: answer || fallback, credits: creditsLabel(after, !!ownKey) });
   } catch (err) {
     await logUsage(sb, userId, "assistant", MODEL, usage, calls, !!ownKey); // rounds that ran before the error still cost
     if (charged) await refundCredits(userId, cost); // no answer, no charge
