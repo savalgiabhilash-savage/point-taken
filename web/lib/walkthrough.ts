@@ -20,6 +20,14 @@ export const ONBOARDING: Step[] = [
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-18",
+    date: "18 Dec 2026",
+    title: "Points first, and a recommended style",
+    steps: [
+      { icon: "Target", title: "Recommended style", body: "Transfers, Settings and the quiz now show the style that scored most in 4-season replays, how yours compares, and a one-tap switch. A style can no longer cost you more than 0.5 expected points a gameweek.", href: "/optimizer", cta: "Open Transfers" },
+    ],
+  },
+  {
     id: "2026-12-17b",
     date: "17 Dec 2026",
     title: "Injury news in 20 minutes",

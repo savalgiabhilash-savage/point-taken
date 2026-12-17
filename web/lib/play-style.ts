@@ -118,3 +118,24 @@ export function scoreQuiz(answers: number[]): { risk: Risk; goal: Goal | null; d
 
 export const asRisk = (v: unknown): Risk => (v === "safe" || v === "bold" ? v : "balanced");
 export const asGoal = (v: unknown): Goal | null => (typeof v === "string" && v in GOALS ? (v as Goal) : null);
+
+// Season replays behind the style recommendation (worker optimizer_backtest, 2026-12-18): 8-GW plans with chips and
+// the points-first rule (STYLE_MARGIN 0.5), 2023/24 · 2024/25 · 2025/26 · 2026/27 to GW15, real points scored.
+// `tested` holds custom dial mixes replayed the same way (captain,hits,rotation,template). The recommendation is the
+// preset with the most points; re-run the replays and update these numbers when the optimizer or model changes.
+export const STYLE_REPLAY = {
+  presets: { balanced: 8725, safe: 8492, bold: 8557 } as Record<Risk, number>,
+  tested: { "0,-1,-1,1": 8617 } as Record<string, number>,
+  basis: "4 seasons replayed (2023/24 to this season), 8-week plans with chips",
+};
+
+export const dialsKey = (d: Dials) => DIALS.map(({ key }) => d[key]).join(",");
+
+/** The recommended preset (most replay points) and how the user's style compares (null when not replayed). */
+export function recommendStyle(d: Dials): { best: Risk; bestPts: number; mine: number | null; gap: number | null } {
+  const p = STYLE_REPLAY.presets;
+  const best = (Object.keys(p) as Risk[]).reduce((a, b) => (p[b] > p[a] ? b : a));
+  const s = styleOf(d);
+  const mine = s === "custom" ? (STYLE_REPLAY.tested[dialsKey(d)] ?? null) : p[s];
+  return { best, bestPts: p[best], mine, gap: mine == null ? null : p[best] - mine };
+}

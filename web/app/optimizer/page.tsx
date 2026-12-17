@@ -10,6 +10,7 @@ import { ModelUsed } from "@/components/model-used";
 import { chipStatus, chipStatusLabel } from "@/lib/chips";
 import { RECOMMENDED_HORIZON } from "@/lib/horizon";
 import { asDials, asRisk, DIALS, styleBlurb, styleLabel, styleOf, type Dials, type Style } from "@/lib/play-style";
+import { StyleRecommendation } from "@/components/play-style";
 import { PlanWeeks } from "@/components/planner";
 import { loadPlanData } from "@/lib/planner-data";
 import { current, type Chip as PlanChip, type Plan } from "@/lib/planner";
@@ -477,6 +478,8 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
           lines={["Every week ahead planned together: transfers, rolls, hits and chips", "Lock or ban players and choose your play style", "Planner, rivals deep-dive and plan-change alerts"]}
         />
       ) : (
+      <>
+      <StyleRecommendation dials={asDials(prof?.style_dials, asRisk(prof?.risk))} />
       <OptimizeControls
         initialHorizon={horizon}
         maxHorizon={maxHorizon}
@@ -489,6 +492,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
         activeChip={prof?.active_chip_gw === nextGw ? ((prof?.active_chip as string | null) ?? null) : null}
         nextGw={nextGw}
       />
+      </>
       )}
       {transfers?.forced?.ignored ? (
         <p className="mt-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">

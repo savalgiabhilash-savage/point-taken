@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import { toast } from "@/components/toast";
 import { createBrowserSupabase } from "@/lib/supabase/client";
-import { DIALS, GOALS, QUIZ, RISK, asDials, asGoal, asRisk, scoreQuiz, styleBlurb, styleLabel, styleOf, type Dial, type DialValue, type Dials, type Goal, type Risk, type Style } from "@/lib/play-style";
+import { DIALS, GOALS, QUIZ, RISK, STYLE_REPLAY, asDials, asGoal, asRisk, dialsKey, recommendStyle, scoreQuiz, styleBlurb, styleLabel, styleOf, type Dial, type DialValue, type Dials, type Goal, type Risk, type Style } from "@/lib/play-style";
 
 export async function savePlayStyle(body: { risk?: Risk; dials?: Dials; goal?: Goal | null; quiz?: boolean }) {
   const res = await fetch("/api/play-style", {
@@ -17,6 +17,75 @@ export async function savePlayStyle(body: { risk?: Risk; dials?: Dials; goal?: G
   const data = (await res.json().catch(() => ({}))) as { error?: string; replanning?: boolean };
   if (!res.ok) throw new Error(data.error ?? "Couldn't save");
   return data;
+}
+
+const fmt = (n: number) => n.toLocaleString("en-GB");
+
+/** The app's style recommendation: the preset that scored most in season replays, how the user's style compares,
+ *  and a one-tap switch. Advice only: nothing changes until the user taps. `dials` = the style being judged (saved,
+ *  or the quiz result before saving); `compact` hides the switch (the quiz shows its own buttons). */
+export function StyleRecommendation({ dials, compact, onSwitched }: { dials: Dials; compact?: boolean; onSwitched?: () => void }) {
+  const router = useRouter();
+  const [busy, setBusy] = React.useState(false);
+  const [keptNow, setKeptNow] = React.useState(false);
+  const r = recommendStyle(dials);
+  const s = styleOf(dials);
+  const p = STYLE_REPLAY.presets;
+  const key = `style-reco-kept:${dialsKey(dials)}`;
+  // "Keep mine" is remembered per style on this device (read without an effect; false on the server).
+  const kept = React.useSyncExternalStore(
+    () => () => {},
+    () => { try { return localStorage.getItem(key) === "1"; } catch { return false; } },
+    () => false,
+  );
+  if (!compact && (kept || keptNow)) return null;
+  const onIt = s === r.best;
+  const all = (Object.keys(p) as Risk[]).sort((a, b) => p[b] - p[a]).map((k) => `${RISK[k].label} ${fmt(p[k])}`).join(" · ");
+  const use = async () => {
+    setBusy(true);
+    try {
+      const res = await savePlayStyle({ risk: r.best });
+      toast(res.replanning ? `Switched to ${RISK[r.best].label} · re-planning (~1–2 min)` : `Switched to ${RISK[r.best].label}`, "success");
+      onSwitched?.();
+      router.refresh();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Couldn't switch", "error");
+    }
+    setBusy(false);
+  };
+  return (
+    <div className={`mt-3 rounded-lg border p-3 text-xs ${onIt ? "border-emerald-500/30 bg-emerald-500/5" : "border-sky-400/30 bg-sky-400/5"}`}>
+      <p className="text-sm">
+        Recommended: <b>{RISK[r.best].label}</b>
+        {onIt ? <span className="text-muted-foreground"> (you&apos;re on it)</span> : null}
+      </p>
+      <ul className="mt-1 space-y-0.5 text-muted-foreground">
+        <li>• Most points in {STYLE_REPLAY.basis}: {all}</li>
+        {!onIt && r.gap != null ? (
+          <li>• {s === "custom" ? "Your custom mix" : `${styleLabel(s)}`} scored {fmt(r.mine!)}: {fmt(r.gap)} fewer ({(r.gap / 4).toFixed(0)} a season)</li>
+        ) : null}
+        {!onIt && r.gap == null ? <li>• Your custom mix hasn&apos;t been replayed yet; the presets above have</li> : null}
+        <li>• A style still never costs more than 0.5 expected points a gameweek (points first); it&apos;s your choice</li>
+      </ul>
+      {!onIt && !compact ? (
+        <div className="mt-2 flex gap-2">
+          <button type="button" onClick={use} disabled={busy} className="press rounded-md bg-grad px-3 py-1.5 text-xs font-bold uppercase tracking-wide disabled:opacity-40">
+            {busy ? "Switching…" : `Use ${RISK[r.best].label}`}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              try { localStorage.setItem(key, "1"); } catch { /* storage blocked: hide for this visit */ }
+              setKeptNow(true);
+            }}
+            className="rounded-md border border-border px-3 py-1.5 text-xs"
+          >
+            Keep mine
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 /** The 5-question quiz, one question at a time, then the result. */
@@ -82,6 +151,7 @@ export function PlayStyleQuiz({ style, goal, onSaved }: { style: Style; goal: Go
             <li key={d.key}>• {d.label}: <span className="text-foreground">{d.options[result.dials[d.key] + 1]}</span></li>
           ))}
         </ul>
+        <StyleRecommendation dials={result.dials} compact />
         <div className="mt-3 flex gap-2">
           <button type="button" onClick={save} disabled={busy} className="press rounded-md bg-grad px-3 py-2 text-xs font-bold uppercase tracking-wide disabled:opacity-40">
             {busy ? "Saving…" : "Use this style"}
@@ -304,6 +374,7 @@ export function PlayStyleSection({ userId }: { userId: string }) {
       {p ? (
         <>
           <PlayStyleQuiz style={styleOf(p.dials)} goal={p.goal} onSaved={load} />
+          <StyleRecommendation dials={p.dials} onSwitched={load} />
           <DialsEditor key={JSON.stringify(p.dials)} dials={p.dials} onSaved={load} />
         </>
       ) : (
