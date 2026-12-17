@@ -751,27 +751,38 @@ def _chip_wildcard(plan_squads, hits_by_gw, universe, budget, xp_by_gw, gws, idx
     return best
 
 
-def _chip_free_hit(plan_squads, universe, budget, xp_by_gw, gws, idxs):
+def _chip_free_hit(plan_squads, universe, budget, xp_by_gw, gws, idxs, fh_pool=None):
     """Marginal value of a one-week optimal squad vs the team you'd actually field that GW. Large
-    in a Blank GW (when your squad has few players); ≈0 when your squad is already near-optimal."""
+    in a Blank GW (when your squad has few players); ≈0 when your squad is already near-optimal.
+    fh_pool (your squad + every player): pick each week's team from everyone, ranked on that week alone, the same
+    way the joint plan's Free Hit is picked (_fh_squad). Without it (season replay's separate chip mode) the
+    team comes from the plan's shortlist, ranked over the whole horizon."""
     best, options = None, []
     for gi in idxs:
         g = gws[gi]
-        uni = [{**u, "xp5": xp_by_gw.get(u["fpl_id"], {}).get(g, 0.0),
-                "xpn": xp_by_gw.get(u["fpl_id"], {}).get(g, 0.0)} for u in universe]
-        fh = _solve(uni, budget, current_count=0, free_transfers=15)["squad"]
+        if fh_pool is not None:
+            try:
+                fh = _fh_squad(fh_pool, budget, xp_by_gw, g)[1]
+            except RuntimeError:  # no legal 15 from the players who play that week
+                continue
+        else:
+            uni = [{**u, "xp5": xp_by_gw.get(u["fpl_id"], {}).get(g, 0.0),
+                    "xpn": xp_by_gw.get(u["fpl_id"], {}).get(g, 0.0)} for u in universe]
+            fh = _solve(uni, budget, current_count=0, free_transfers=15)["squad"]
         gain = round(_plan_val_at(fh, xp_by_gw, g)["xi_cap"] - _plan_val_at(plan_squads[gi], xp_by_gw, g)["xi_cap"], 2)
         options.append({"gw": g, "gain": gain, **_squad_option(fh, plan_squads[gi])})
         if best is None or gain > best["gain"]:
             detail = (f"a one-week squad beats your team by {gain:.1f} here"
                       if gain > 1.0 else "your team is already near-optimal this week — no edge from a Free Hit")
             best = {"chip": "Free Hit", "gw": g, "gain": gain, "detail": detail}
+    if best is None:
+        return None
     best["options"] = options
     return best
 
 
 def _chip_plan(plan_squads, hits_by_gw, universe, budget, xp_by_gw, gws, chips_available, gw_flags=None,
-               frees_by_gw=None, scan_gws=None, xp_show=None):
+               frees_by_gw=None, scan_gws=None, xp_show=None, fh_pool=None):
     # Each chip comes twice: one copy for GW1-19 and one for GW20-38. Value each copy only inside its
     # own half of the horizon. chips_available describes the half of the next deadline (gws[0]); a
     # later half in the horizon starts with a fresh full set.
@@ -792,11 +803,12 @@ def _chip_plan(plan_squads, hits_by_gw, universe, budget, xp_by_gw, gws, chips_a
         lambda lo, hi: only(ix(ext_gws, lo, hi), lambda i: _chip_bench_boost(ext_squads, xp_by_gw, ext_gws, i)),
         lambda lo, hi: only(ix(gws, lo, hi), lambda i: _chip_wildcard(plan_squads, hits_by_gw, universe, budget, xp_by_gw,
                                                                       gws, i, frees_by_gw)),
-        lambda lo, hi: only(ix(ext_gws, lo, hi), lambda i: _chip_free_hit(ext_squads, universe, budget, xp_by_gw, ext_gws, i)),
+        lambda lo, hi: only(ix(ext_gws, lo, hi), lambda i: _chip_free_hit(ext_squads, universe, budget, xp_by_gw, ext_gws, i,
+                                                                                         fh_pool)),
     ]
     avail = set(chips_available) if chips_available else None  # None (preseason) -> all available
     gw_flags = gw_flags or {}
-    meta = {u["fpl_id"]: u for u in universe}
+    meta = {u["fpl_id"]: u for u in list(fh_pool or []) + list(universe)}  # what-if Free Hit picks any player
 
     def card(pid: int, g: int, **extra) -> dict:
         u = meta.get(pid, {})
@@ -1594,7 +1606,8 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
     if dgw_bgw:
         print(f"  Fixture flags: {', '.join(dgw_bgw)}")
     chips = _chip_plan(path_res["plan_squads"], path_res["hits_by_gw"], universe, budget, xp_by_gw, gws, chips_avail, gw_flags,
-                       frees_by_gw=[step["free"] for step in path_res["path"]], scan_gws=scan, xp_show=xp_true)
+                       frees_by_gw=[step["free"] for step in path_res["path"]], scan_gws=scan, xp_show=xp_true,
+                       fh_pool=current + pool)
     if not plain:
         _restate_chips(chips, path_res["plan_squads"], path_res["hits_by_gw"], list(gws) + list(scan or []), len(gws),
                        xp_true)

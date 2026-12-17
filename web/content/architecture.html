@@ -150,7 +150,7 @@ ul.lede{font-size:16px;color:var(--muted);max-width:66ch;padding-left:20px}
     <li>It describes what the code does today, including where that differs from what it was meant to do</li>
   </ul>
   <div class="meta">
-    <span>doc rev 113</span>
+    <span>doc rev 114</span>
     <span>updated 2026-12-17</span>
     <span>code @ all fixed except H7</span>
     <span>model rules-v9</span>
@@ -710,7 +710,7 @@ blend:   xG = 0.75·odds + 0.25·fitted where odds are published, else fitted</c
       <tr><td>Triple Captain</td><td>Captain's xPts that GW (one extra ×1)</td><td class="num">6</td></tr>
       <tr><td>Bench Boost</td><td>Sum of the 4 bench players' xPts</td><td class="num">9</td></tr>
       <tr><td>Wildcard</td><td>Fresh optimal 15 for GWs g…end, then the free transfers you'd still make each later week (FTs survive the chip), − planned path over the same window + 4 × hits the path takes from g</td><td class="num">4</td></tr>
-      <tr><td>Free Hit</td><td>One-week optimal 15 at GW g − the planned squad at g</td><td class="num">4</td></tr>
+      <tr><td>Free Hit</td><td>One-week optimal 15 at GW g − the planned squad at g (from 2026-12-17 the live app picks that 15 from every player, ranked on GW g alone, as the joint plan&apos;s Free Hit does; the season replay&apos;s separate chip mode still uses the plan&apos;s shortlist)</td><td class="num">4</td></tr>
     </tbody>
   </table></div>
   <ul>
@@ -1404,6 +1404,7 @@ blend:   xG = 0.75·odds + 0.25·fitted where odds are published, else fitted</c
     <li><span class="d">2026-10-18</span><br>rules-v7: crowd signal (ownership + net transfers) added to every projection, shown as its own breakdown line; better RMSE, ranking and top-20 points in all three out-of-sample seasons. Player-level xG cap tested and left off.</li>
     <li><span class="d">2026-10-18</span><br>Optimizer: Wildcard valued with the free transfers you'd keep making after the rebuild (+94 pts over three replayed seasons); solver pinned to one thread so plans are reproducible; bench weight split GK / outfield (both kept at 0.1 after testing).</li>
     <li><span class="d">2026-10-18</span><br>Team form re-tested (faster half-life, goals blended with xG) on next-GW and 1–3-GW-ahead projections over four seasons: no gain, current setting kept. Match scores now flow into the team model data (switch <code>GOALS_WEIGHT</code>, off).</li>
+    <li><span class="d">2026-12-17</span><br><b>What-if Free Hit cards from every player</b>: the Chips page&apos;s Free Hit team for a week the plan doesn&apos;t use it was picked from the plan&apos;s ~88-player shortlist (ranked over the whole horizon), so it could differ from the team shown once the Free Hit was planned or played. Both now use <code>_fh_squad</code> (every player, that week alone). Display only: chip decisions come from the joint plan, unchanged (owner&apos;s plan 227.4 pts before and after).</li>
     <li><span class="d">2026-12-17</span><br><b>Chip played this GW</b> (migration 0039): tell the plan which chip you&apos;ve already activated in FPL for the next deadline; the optimizer fixes it in that GW and plans everything else around it (pitch, captain, bench, later transfers, other chips). Owner&apos;s Free Hit test, GW16 (4-GW plan): no moves to the own squad in GW16, a one-week Free Hit team, normal transfers from GW17. PT-18 (PhysioRoom injury look-ahead) closed: PhysioRoom&apos;s Premier League table was last updated March 2026 (2025/26) and has no return dates.</li>
     <li><span class="d">2026-12-17</span><br><b>Live GW style nudge removed</b>: the &quot;behind the leader → Bold / well ahead → Safe&quot; hint is gone; the replays gave it no support.</li>
     <li><span class="d">2026-12-17</span><br><b>Accuracy and play-style tickets</b> (migrations 0035–0038): paired per-GW comparison tool (<code>compare.py</code>), transfer quality in the season replay, 2022/23 out-of-sample backtest, replay noise band. Tested and not shipped: haul upside for the captain, the learned (LightGBM) correction, rival ownership (PS-2), captain rules (PS-3) and &quot;let the app decide&quot; (PS-4): none beat the current model or Balanced outside noise. Built: Optimizer &quot;because you chose…&quot; line and floor / typical / ceiling in each transfer&apos;s why (PS-5); fair Balanced comparison for style costs (PT-13); owner checks by user id (PT-9); stale Dodo subscription events ignored (PT-10); no double charge for a second Optimize click (PT-12); projections written before old rows are deleted (PT-11); FPL flags logged with predictions (PT-6).</li>
