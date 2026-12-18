@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChancePicker } from "@/components/chance-picker";
 import { notFound, permanentRedirect } from "next/navigation";
-import { ExternalLink, Scale } from "lucide-react";
+import { Scale } from "lucide-react";
 import { FutCard } from "@/components/fut-card";
+import { PlayerNews } from "@/components/player-news";
 import { fdrClass } from "@/lib/fdr";
 import { idFromSlug, loadPlayerPage, playerHref, slugify } from "@/lib/player-page";
 import { SITE } from "@/lib/seo";
@@ -35,8 +36,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-const SENT: Record<string, string> = { positive: "text-emerald-300", negative: "text-rose-300", neutral: "text-muted-foreground" };
-
 export default async function PlayerPage({ params }: Props) {
   const { slug } = await params;
   const id = idFromSlug(slug);
@@ -65,7 +64,7 @@ export default async function PlayerPage({ params }: Props) {
         <div>
           <p className="text-xs font-semibold uppercase tracking-widest text-brand">{c?.pos ?? ""} · {d.teamName}</p>
           <h1 className="font-display mt-1 text-4xl sm:text-5xl">{d.fullName}</h1>
-          {d.fplNews ? <p className="mt-2 rounded-md border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-sm text-amber-200">{d.fplNews}</p> : null}
+          <PlayerNews playerId={d.id} initial={d.news} />
           <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {[
               ["Next GW xPts", c ? c.xp1.toFixed(1) : "—"],
@@ -139,26 +138,6 @@ export default async function PlayerPage({ params }: Props) {
               </div>
             ))}
           </div>
-        </section>
-      ) : null}
-
-      {d.news.length ? (
-        <section className="mt-10">
-          <h2 className="font-display text-2xl">Latest news</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Headlines summarised and rated by AI; advisory only, always with the source.</p>
-          <ul className="mt-3 space-y-2">
-            {d.news.map((n, i) => (
-              <li key={i} className="rounded-lg border border-border bg-card p-3 text-sm">
-                <span className={SENT[n.sentiment ?? "neutral"] ?? ""}>{n.summary}</span>
-                {n.url ? (
-                  <a href={n.url} target="_blank" rel="nofollow noopener noreferrer" className="ml-2 inline-flex items-center gap-1 text-xs text-brand hover:underline">
-                    {n.source ?? "Source"} <ExternalLink className="size-3" />
-                  </a>
-                ) : null}
-                {n.at ? <span className="ml-2 text-xs text-muted-foreground">{new Date(n.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span> : null}
-              </li>
-            ))}
-          </ul>
         </section>
       ) : null}
 

@@ -36,7 +36,7 @@ import httpx
 from dotenv import load_dotenv
 from pywebpush import WebPushException, webpush
 
-from . import db
+from . import db, newsfeed
 from .optimize import has_access
 
 SUBJECT = "https://pointtakenfpl.com"
@@ -316,6 +316,12 @@ def _flag_ref(p: dict) -> str:
     return f"{p['fpl_id']}:{p.get('status') or 'a'}:{p.get('chance_of_playing_next_round')}"
 
 
+def _news_url(ids) -> str:
+    """Where tapping a news alert goes: that player's news, or the News tab when it covers several."""
+    ids = set(ids)
+    return f"/news?player={ids.pop()}" if len(ids) == 1 else "/news"
+
+
 def injuries(sb, key: str) -> None:
     """FPL status changes for watched players (see the module docstring)."""
     for uid, subs in _subs(sb, "injuries").items():
@@ -361,7 +367,7 @@ def injuries(sb, key: str) -> None:
             title = f"{one['web_name']} available again"
         else:
             title = f"{one['web_name']} flagged"
-        n = _send(sb, subs, {"title": title, "body": "\n".join(lines)[:300], "url": "/team", "tag": "injuries"}, key)
+        n = _send(sb, subs, {"title": title, "body": "\n".join(lines)[:300], "url": _news_url(p["fpl_id"] for p in changed), "tag": "injuries"}, key)
         _log(sb, uid, "flag", [_flag_ref(p) for p in changed], sent=n > 0)
         print(f"  notify: {len(changed)} status change(s) → {uid[:8]} ({n} device(s))")
 
@@ -389,7 +395,7 @@ def news(sb, key: str) -> None:
         lines = [f"{(r.get('players') or {}).get('web_name', '')} ({watch[r['player_id']]}): {r.get('summary') or ''}" for r in new]
         name = (new[0].get("players") or {}).get("web_name", "")
         title = f"News: {name}" if len(new) == 1 else f"News on {len(new)} of your players"
-        n = _send(sb, subs, {"title": title, "body": "\n".join(lines)[:300], "url": "/team", "tag": "news"}, key)
+        n = _send(sb, subs, {"title": title, "body": "\n".join(lines)[:300], "url": _news_url(r["player_id"] for r in new), "tag": "news"}, key)
         _log(sb, uid, "news", [f"news:{r['url']}" for r in new], sent=n > 0)
         print(f"  notify: {len(new)} news item(s) → {uid[:8]} ({n} device(s))")
 
@@ -408,6 +414,8 @@ def main() -> None:
     key = _clean(os.environ.get("VAPID_PRIVATE_KEY"))
     if not key:
         print("notify: VAPID_PRIVATE_KEY not set — push skipped")
+        if args.injuries or args.news:
+            newsfeed.link(sb)
         return
     if args.deadline:
         deadline(sb, key)
@@ -415,6 +423,8 @@ def main() -> None:
         injuries(sb, key)
     if args.news:
         news(sb, key)
+    if args.injuries or args.news:
+        newsfeed.link(sb)  # every alert, and other news on watched players, into each user's News tab
     if args.plan_changes:
         plan_changes(sb, key)
         trial_ending(sb, key)

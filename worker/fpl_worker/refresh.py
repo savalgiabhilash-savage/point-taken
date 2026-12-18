@@ -68,6 +68,10 @@ def main() -> None:
         print(f"  deadlines: {db.upsert(supabase, 'gw_deadlines', deadlines, on_conflict='gw')}")
     except Exception as exc:  # noqa: BLE001 — needs migration 0011
         print(f"  deadlines skipped ({exc.__class__.__name__}); run supabase/migrations/0011 to enable")
+    # Status changes into the saved news feed before the model runs, so each keeps its projection before and after.
+    from . import newsfeed
+
+    newsfeed.record_flags(supabase, bootstrap)
     # When FPL data last landed, for the app's "checked N min ago" label.
     from .flags import stamp
 

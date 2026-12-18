@@ -15,6 +15,7 @@ export const SECTIONS: Section[] = [
     key: "team", label: "My Team", Icon: Shirt, color: "#22d3ee",
     pages: [
       { href: "/team", label: "Live & squad" },
+      { href: "/news", label: "News" },
       { href: "/optimizer", label: "Transfers" },
       { href: "/chips", label: "Chips" },
       { href: "/leagues", label: "Rivals" },

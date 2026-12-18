@@ -6,9 +6,10 @@ import type { Insight } from "@/lib/insight";
 import Link from "next/link";
 import { CompareLink } from "@/components/compare-link";
 import { playerHref } from "@/lib/player-slug";
+import { PlayerNews } from "@/components/player-news";
 
 // The "i" on every recommended player. Click opens a panel explaining the pick factor by factor:
-// page-specific reasons first ("why"), then the model's own reasoning from /api/insight.
+// his news this gameweek first, then page-specific reasons ("why"), then the model's own reasoning from /api/insight.
 export function PlayerInfo({
   playerId,
   name,
@@ -115,6 +116,7 @@ function InsightDialog({
           </button>
         </div>
 
+        <PlayerNews playerId={playerId} />
         {why && why.length > 0 ? <Section title="Why this pick" bullets={why} accent /> : null}
 
         {error ? <p className="mt-4 text-sm text-rose-400">{error}</p> : null}

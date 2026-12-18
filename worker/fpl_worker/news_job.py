@@ -123,6 +123,9 @@ def run(sb, limit: int = DEFAULT_LIMIT, dry_run: bool = False) -> None:
     if rows:
         sb.table("news_sentiment").insert(rows).execute()
     print(f"Wrote {len(rows)} news_sentiment rows.")
+    from . import newsfeed
+
+    newsfeed.record_articles(sb)  # kept for good: the table above is replaced each run
 
 
 def main() -> None:

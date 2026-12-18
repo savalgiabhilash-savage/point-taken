@@ -9,6 +9,7 @@ import { AccountMenu } from "@/components/auth-button";
 import { ChevronDown } from "lucide-react";
 import { CommandButton } from "@/components/command-box";
 import { ActiveModelChip } from "@/components/active-model";
+import { NewsBadge } from "@/components/player-news";
 
 /**
  * The logo: a captain's "C" on a slanted broadcast tag, with the ball as its full stop: "Captain. Full stop."
@@ -117,6 +118,7 @@ export function Sidebar() {
                       style={on ? { color: inkMix(s.color) } : undefined}
                     >
                       {p.label}
+                      {p.href === "/news" ? <NewsBadge /> : null}
                     </Link>
                   </li>
                 );

@@ -224,7 +224,7 @@ export default function GuidePage() {
           </div>
           <p className="flex items-center gap-2 rounded-xl border border-brand/30 bg-brand/5 px-4 py-3 text-sm">
             <Info className="size-4 shrink-0 text-brand" />
-            Tap the <b>i</b> on any player or move for the reason behind it: minutes, news, form, fixture, points breakdown, price and risk.
+            Tap the <b>i</b> on any player or move for his news this gameweek, then the reason behind it: minutes, form, fixture, points breakdown, price and risk.
           </p>
         </section>
 
@@ -266,6 +266,7 @@ export default function GuidePage() {
             <More title="Settings, alerts and your account">
               <B>Settings: the gear on your account card (your avatar on a phone)</B>
               <B>Alerts: deadline reminders; injury and news alerts within ~20 minutes for your squad, your Free Hit team and the players your plan buys; plan changes in the last 48 hours</B>
+              <B>My Team → News keeps every alert and article about your players, by gameweek, with how each changed his projected points; All players shows everyone&apos;s. Tapping an alert opens that player&apos;s news</B>
               <B>Play style: Safe, Balanced or Bold changes how much risk your plan takes; fine-tune its four dials (captain, hits, upside, template) in Settings</B>
               <B>Recommended style: Transfers, Settings and the quiz show which style scored most in season replays, with a one-tap switch; nothing changes unless you tap</B>
               <B>Points first: a style only decides close calls. If it would give up more than 0.5 expected points a gameweek, the plan goes by expected points alone and says so</B>

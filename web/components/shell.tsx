@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { sectionFor, tint, visiblePages } from "@/lib/sections";
 import { useOwner } from "@/lib/use-owner";
+import { NewsBadge } from "@/components/player-news";
 
 /** Faint pitch markings (halfway line, centre circle, spot, penalty area) for header backgrounds. */
 function PitchLines({ className }: { className: string }) {
@@ -85,6 +86,7 @@ function SubTabs({ pages, path, className }: { pages: { href: string; label: str
             }`}
           >
             {p.label}
+            {p.href === "/news" ? <NewsBadge /> : null}
           </Link>
         );
       })}

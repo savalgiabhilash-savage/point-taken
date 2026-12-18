@@ -228,7 +228,7 @@ export async function buildInsight(playerId: number): Promise<Insight | null> {
       nb.push(
         `Source: ${news.source ?? "Google News"}${news.published_at ? `, ${new Date(news.published_at).toDateString()}` : ""}`,
       );
-    sections.push({ title: "News", bullets: nb });
+    sections.push({ title: "News in the projection", bullets: nb });
   }
 
   // 4. Form

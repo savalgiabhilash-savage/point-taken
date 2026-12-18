@@ -133,7 +133,7 @@ export function Notifications() {
       <ul className="mt-0.5 space-y-0.5 text-sm text-muted-foreground">
         <li>• Deadline reminder about 1½ hours before each deadline, with your plan</li>
         <li>• Plan-change alert in the last 48 hours if team news changes your transfers, captain or chip</li>
-        <li>• Injury and news alerts within ~20 minutes when FPL flags, downgrades or clears a player in your squad, your Free Hit team or your plan&apos;s buys, plus new articles about them</li>
+        <li>• Injury and news alerts within ~20 minutes when FPL flags, downgrades or clears a player in your squad, your Free Hit team or your plan&apos;s buys, plus new articles about them; all kept in My Team → News</li>
       </ul>
 
       {support == null ? null : support === "app" ? (

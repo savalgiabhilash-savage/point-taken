@@ -1,6 +1,7 @@
 import { createSupabaseServerClient, MODEL_VERSION } from "@/lib/supabase";
 import { loadCompare, type ComparePlayer } from "@/lib/compare";
 import { buildInsight, type Insight, type OutcomeRange } from "@/lib/insight";
+import { loadPlayerNews, type PlayerNewsData } from "@/lib/player-news";
 
 // Public player pages (/player/<id>-<name>): everything the app knows about one player on one page, for
 // search and sharing. Same numbers as Players, Compare and the "i" pop-up (no new model).
@@ -15,7 +16,6 @@ export type GwRow = {
   parts: { label: string; value: number }[];
   range: OutcomeRange | null; // simulated spread (worker outcomes.py); null before the first simulated run
 };
-export type NewsItem = { summary: string | null; sentiment: string | null; url: string | null; source: string | null; at: string | null };
 export type PlayerPage = {
   id: number;
   name: string;
@@ -26,8 +26,7 @@ export type PlayerPage = {
   posCount: number;
   rows: GwRow[];
   insight: Insight | null;
-  news: NewsItem[];
-  fplNews: string | null; // FPL's own injury/suspension note
+  news: PlayerNewsData;
   season: { points: number; minutes: number; form: number; price: number; own: number };
 };
 
@@ -40,15 +39,15 @@ export async function loadPlayerPage(id: number): Promise<PlayerPage | null> {
   const sb = createSupabaseServerClient();
   const { data: p } = await sb
     .from("players")
-    .select("fpl_id, web_name, full_name, position, now_cost, selected_by_percent, total_points, minutes, form, news, team_id, team:teams(name, short_name)")
+    .select("fpl_id, web_name, full_name, position, now_cost, selected_by_percent, total_points, minutes, form, team_id, team:teams(name, short_name)")
     .eq("fpl_id", id)
     .maybeSingle();
   if (!p) return null;
 
-  const [{ players }, insight, { data: newsRows }] = await Promise.all([
+  const [{ players }, insight, news] = await Promise.all([
     loadCompare(),
     buildInsight(id),
-    sb.from("news_sentiment").select("summary, sentiment, url, source, published_at").eq("player_id", id).order("published_at", { ascending: false }).limit(3),
+    loadPlayerNews(sb, id),
   ]);
   const card = players.find((x) => x.id === id) ?? null;
   const samePos = players.filter((x) => x.pos === p.position);
@@ -97,8 +96,7 @@ export async function loadPlayerPage(id: number): Promise<PlayerPage | null> {
     posCount: samePos.length,
     rows,
     insight,
-    news: (newsRows ?? []).map((n) => ({ summary: n.summary as string | null, sentiment: n.sentiment as string | null, url: n.url as string | null, source: n.source as string | null, at: n.published_at as string | null })),
-    fplNews: (p.news as string | null) || null,
+    news,
     season: {
       points: Number(p.total_points ?? 0),
       minutes: Number(p.minutes ?? 0),

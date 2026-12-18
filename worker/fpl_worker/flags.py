@@ -20,7 +20,7 @@ from datetime import datetime, timezone
 
 from dotenv import load_dotenv
 
-from . import db, notify, transform
+from . import db, newsfeed, notify, transform
 from .fpl_client import FplClient
 
 KEYS = ("status", "chance_of_playing_this_round", "chance_of_playing_next_round", "news")
@@ -41,7 +41,8 @@ def main() -> None:
     load_dotenv()
     sb = db.get_client()
     with FplClient() as client:
-        rows = transform.players_rows(client.bootstrap_static())
+        bootstrap = client.bootstrap_static()
+    rows = transform.players_rows(bootstrap)
     cur = {r["fpl_id"]: r for r in sb.table("players").select("fpl_id, " + ", ".join(KEYS)).execute().data}
     changed = [r for r in rows if r["fpl_id"] not in cur or any(r[k] != cur[r["fpl_id"]].get(k) for k in KEYS)]
     for r in changed:
@@ -51,9 +52,12 @@ def main() -> None:
         return
     if changed:
         db.upsert(sb, "players", changed)
+    newsfeed.record_flags(sb, bootstrap)  # saved before the alert goes out, so no alert is missing from the feed
+    if changed:
         key = notify._clean(os.environ.get("VAPID_PRIVATE_KEY"))
         if key:
             notify.injuries(sb, key)
+    newsfeed.link(sb)
     stamp(sb, "flags_checked")
     # Tell the workflow to start the full refresh (projections + plans) when something moved.
     out = os.environ.get("GITHUB_OUTPUT")

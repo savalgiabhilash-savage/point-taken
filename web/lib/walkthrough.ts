@@ -20,6 +20,15 @@ export const ONBOARDING: Step[] = [
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-18b",
+    date: "18 Dec 2026",
+    title: "Your news, saved",
+    steps: [
+      { icon: "Bell", title: "News tab", body: "Every injury, return and article about your squad, Free Hit team and planned buys, kept by gameweek, with how each one changed his projected points. Tapping an alert opens that player's news.", href: "/news", cta: "Open News" },
+      { icon: "Search", title: "News first on every player", body: "Tap the i on any player: his news this gameweek is now at the top, with the source and time." },
+    ],
+  },
+  {
     id: "2026-12-18",
     date: "18 Dec 2026",
     title: "Points first, and a recommended style",
