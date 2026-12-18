@@ -168,28 +168,33 @@ def links(items: list[dict], pushed: dict[str, str], have: dict[int, bool], watc
 
 @_safe
 def link(sb) -> None:
+    now, deadlines = datetime.now(timezone.utc), _deadlines(sb)
+    users = {r["user_id"] for r in sb.table("user_team_state").select("user_id").execute().data}
+    # "me" is the single-user plan from before accounts: no one to show a feed to.
+    total = sum(_link_user(sb, uid, deadlines, now) or 0 for uid in users if uid and uid != "me")
+    print(f"  news feed: {total} item(s) added to user feeds")
+
+
+@_safe
+def _link_user(sb, uid: str, deadlines, now: datetime) -> int:
     from .notify import watch_list
 
-    now, deadlines = datetime.now(timezone.utc), _deadlines(sb)
-    total = 0
-    for uid in {r["user_id"] for r in sb.table("user_team_state").select("user_id").execute().data if r["user_id"]}:
-        watch = watch_list(sb, uid)
-        log = sb.table("push_log").select("ref, at").eq("user_id", uid).in_("kind", ["flag", "news"]).eq("sent", True) \
-            .order("at", desc=True).limit(500).execute().data
-        pushed = {r["ref"]: r["at"] for r in log}
-        ids = set(watch) | {int(r["ref"].split(":")[0]) for r in log if r["ref"].split(":")[0].isdigit()}
-        if not ids:
-            continue
-        cols = "id, player_id, kind, status, chance, url, gw, at"
-        items = sb.table("player_news").select(cols).in_("player_id", sorted(ids)).order("at", desc=True).limit(1000).execute().data
-        have = {r["news_id"]: r["sent"] for r in sb.table("user_news").select("news_id, sent").eq("user_id", uid)
-                .order("news_id", desc=True).limit(1000).execute().data}
-        rows = links(items, pushed, have, watch, deadlines, now)
-        new = [{"user_id": uid, **r} for r in rows if "reason" in r]
-        if new:
-            db.upsert(sb, "user_news", new, on_conflict="user_id,news_id")
-        for r in rows:
-            if "reason" not in r:
-                sb.table("user_news").update({"sent": True}).eq("user_id", uid).eq("news_id", r["news_id"]).execute()
-        total += len(new)
-    print(f"  news feed: {total} item(s) added to user feeds")
+    watch = watch_list(sb, uid)
+    log = sb.table("push_log").select("ref, at").eq("user_id", uid).in_("kind", ["flag", "news"]).eq("sent", True) \
+        .order("at", desc=True).limit(500).execute().data
+    pushed = {r["ref"]: r["at"] for r in log}
+    ids = set(watch) | {int(r["ref"].split(":")[0]) for r in log if r["ref"].split(":")[0].isdigit()}
+    if not ids:
+        return 0
+    cols = "id, player_id, kind, status, chance, url, gw, at"
+    items = sb.table("player_news").select(cols).in_("player_id", sorted(ids)).order("at", desc=True).limit(1000).execute().data
+    have = {r["news_id"]: r["sent"] for r in sb.table("user_news").select("news_id, sent").eq("user_id", uid)
+            .order("news_id", desc=True).limit(1000).execute().data}
+    rows = links(items, pushed, have, watch, deadlines, now)
+    new = [{"user_id": uid, **r} for r in rows if "reason" in r]
+    if new:
+        db.upsert(sb, "user_news", new, on_conflict="user_id,news_id")
+    for r in rows:
+        if "reason" not in r:
+            sb.table("user_news").update({"sent": True}).eq("user_id", uid).eq("news_id", r["news_id"]).execute()
+    return len(new)
