@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { PlayerInfo } from "@/components/player-info";
+import { PlayerNews } from "@/components/player-news";
 import { CompareLink } from "@/components/compare-link";
 import {
   type ColumnDef,
@@ -283,6 +284,16 @@ function PlayerDrawer({
         </div>
 
         <div>
+          <PlayerNews key={player.fpl_id} playerId={player.fpl_id} />
+          {player.news?.minutes_risk_adj != null && player.news.minutes_risk_adj < 0 ? (
+            <p className="mt-2 text-xs text-amber-600 dark:text-amber-500">
+              Minutes risk {Math.round(player.news.minutes_risk_adj * 100)}%
+              <span className="text-muted-foreground"> · lowers his chance of playing in xPts (its weight is learned from results)</span>
+            </p>
+          ) : null}
+        </div>
+
+        <div>
           <div className="flex items-baseline gap-2">
             <span className="text-3xl font-bold tabular-nums">{player.xp_next?.toFixed(1) ?? "—"}</span>
             <span className="text-sm text-muted-foreground">
@@ -334,48 +345,6 @@ function PlayerDrawer({
                   <span className="text-[9px] text-muted-foreground">GW{s.gw}</span>
                 </div>
               ))}
-            </div>
-          </div>
-        )}
-
-        {player.news && (
-          <div>
-            <div className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              News &amp; sentiment
-            </div>
-            <div className="rounded-lg border border-border/60 bg-muted/30 p-3">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <NewsChip news={player.news} />
-                {(player.news.topics ?? [])
-                  .filter((t) => t !== "none")
-                  .map((t) => (
-                    <span
-                      key={t}
-                      className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground"
-                    >
-                      {t}
-                    </span>
-                  ))}
-              </div>
-              {player.news.summary ? (
-                <p className="mt-2 text-sm leading-snug">{player.news.summary}</p>
-              ) : null}
-              {player.news.minutes_risk_adj != null && player.news.minutes_risk_adj < 0 ? (
-                <div className="mt-2 text-xs text-amber-500">
-                  Minutes risk {Math.round(player.news.minutes_risk_adj * 100)}%
-                  <span className="text-muted-foreground"> · lowers his chance of playing in xPts (its weight is learned from results)</span>
-                </div>
-              ) : null}
-              {player.news.url && /^https?:\/\//i.test(player.news.url) ? (
-                <a
-                  href={player.news.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-2 inline-block text-xs text-emerald-500 hover:underline"
-                >
-                  {player.news.source ?? "Source"} ↗
-                </a>
-              ) : null}
             </div>
           </div>
         )}
