@@ -5,11 +5,12 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
+import { LeaguePicker } from "@/components/league-picker";
 import { toast } from "@/components/toast";
 import { createBrowserSupabase } from "@/lib/supabase/client";
-import { DIALS, GOALS, QUIZ, RISK, STYLE_REPLAY, asDials, asGoal, asRisk, dialsKey, recommendStyle, scoreQuiz, styleBlurb, styleLabel, styleOf, type Dial, type DialValue, type Dials, type Goal, type Risk, type Style } from "@/lib/play-style";
+import { DIALS, GOALS, LEAGUE_GOAL, QUIZ, RISK, STYLE_REPLAY, asDials, asGoal, asLeagues, asRisk, dialsKey, recommendStyle, savedCustom, scoreQuiz, styleBlurb, styleLabel, styleOf, type Dial, type DialValue, type Dials, type Goal, type Risk, type Style } from "@/lib/play-style";
 
-export async function savePlayStyle(body: { risk?: Risk; dials?: Dials; goal?: Goal | null; quiz?: boolean }) {
+export async function savePlayStyle(body: { risk?: Style; dials?: Dials; goal?: Goal | null; quiz?: boolean; leagues?: number[] }) {
   const res = await fetch("/api/play-style", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -22,8 +23,7 @@ export async function savePlayStyle(body: { risk?: Risk; dials?: Dials; goal?: G
 
 const fmt = (n: number) => n.toLocaleString("en-GB");
 
-/** Asked before any style change that re-makes the plan: players in the plan can change, and a custom mix is lost
- *  when a preset replaces it. */
+/** Asked before any style change that re-makes the plan, since players in the plan can change. */
 function ConfirmStyle({ from, to, busy, onYes, onNo }: { from: Style; to: Style; busy?: boolean; onYes: () => void; onNo: () => void }) {
   return (
     <div role="alertdialog" aria-label="Confirm style change" className="mt-2 w-full rounded-lg border border-amber-400/40 bg-amber-400/10 p-3 text-xs">
@@ -32,10 +32,10 @@ function ConfirmStyle({ from, to, busy, onYes, onNo }: { from: Style; to: Style;
       </p>
       <ul className="mt-1 space-y-0.5 text-muted-foreground">
         <li>• Your plan is re-made: transfers, captain and any Free Hit team can change</li>
-        {from === "custom" && to !== "custom" ? <li>• It replaces all four of your custom dials</li> : null}
+        {from === "custom" && to !== "custom" ? <li>• Your custom mix is kept: switch back to it any time</li> : null}
       </ul>
       <div className="mt-2 flex gap-2">
-        <button type="button" onClick={onYes} disabled={busy} className="press rounded-md bg-grad px-3 py-1.5 text-xs font-bold uppercase tracking-wide disabled:opacity-40">
+        <button type="button" onClick={onYes} disabled={busy} className="press rounded-md bg-grad px-3 py-1.5 text-xs font-bold uppercase tracking-wide disabled:opacity-60">
           {busy ? "Saving…" : "Switch and re-plan"}
         </button>
         <button type="button" onClick={onNo} disabled={busy} className="rounded-md border border-border px-3 py-1.5 text-xs">
@@ -98,7 +98,7 @@ export function StyleRecommendation({ dials, compact, onSwitched }: { dials: Dia
         <ConfirmStyle from={s} to={r.best} busy={busy} onYes={use} onNo={() => setAsking(false)} />
       ) : !onIt && !compact ? (
         <div className="mt-2 flex gap-2">
-          <button type="button" onClick={() => setAsking(true)} disabled={busy} className="press rounded-md bg-grad px-3 py-1.5 text-xs font-bold uppercase tracking-wide disabled:opacity-40">
+          <button type="button" onClick={() => setAsking(true)} disabled={busy} className="press rounded-md bg-grad px-3 py-1.5 text-xs font-bold uppercase tracking-wide disabled:opacity-60">
             Use {RISK[r.best].label}
           </button>
           <button
@@ -118,18 +118,20 @@ export function StyleRecommendation({ dials, compact, onSwitched }: { dials: Dia
 }
 
 /** The 5-question quiz, one question at a time, then the result. */
-export function PlayStyleQuiz({ style, goal, onSaved }: { style: Style; goal: Goal | null; onSaved?: () => void }) {
+export function PlayStyleQuiz({ style, goal, leagues, done, onSaved }: { style: Style; goal: Goal | null; leagues: number[]; done: boolean; onSaved?: () => void }) {
   const router = useRouter();
   const [step, setStep] = React.useState<number | null>(null); // null = not started
   const [answers, setAnswers] = React.useState<number[]>([]);
   const [busy, setBusy] = React.useState(false);
+  const [picking, setPicking] = React.useState(false); // after Q1 = beat my mini-league: which ones
+  const [chosen, setChosen] = React.useState<number[]>(leagues);
   const result = answers.length === QUIZ.length ? scoreQuiz(answers) : null;
 
   const save = async () => {
     if (!result) return;
     setBusy(true);
     try {
-      const r = await savePlayStyle({ dials: result.dials, goal: result.goal, quiz: true });
+      const r = await savePlayStyle({ dials: result.dials, goal: result.goal, quiz: true, ...(result.goal === "mini_league" ? { leagues: chosen } : {}) });
       toast(r.replanning ? `Saved · re-planning as ${styleLabel(styleOf(result.dials))} (~1–2 min)` : "Play style saved", "success");
       setStep(null);
       setAnswers([]);
@@ -155,9 +157,9 @@ export function PlayStyleQuiz({ style, goal, onSaved }: { style: Style; goal: Go
         <button
           type="button"
           onClick={() => setStep(0)}
-          className="press rounded-md bg-grad px-3 py-2 text-xs font-bold uppercase tracking-wide"
+          className={done ? "rounded-md border border-border px-3 py-2 text-xs text-muted-foreground hover:text-foreground" : "press rounded-md bg-grad px-3 py-2 text-xs font-bold uppercase tracking-wide"}
         >
-          Take the 5-question quiz
+          {done ? "Retake the quiz (optional)" : "Take the 5-question quiz"}
         </button>
       </div>
     );
@@ -182,12 +184,28 @@ export function PlayStyleQuiz({ style, goal, onSaved }: { style: Style; goal: Go
         </ul>
         <StyleRecommendation dials={result.dials} compact />
         <div className="mt-3 flex gap-2">
-          <button type="button" onClick={save} disabled={busy} className="press rounded-md bg-grad px-3 py-2 text-xs font-bold uppercase tracking-wide disabled:opacity-40">
+          <button type="button" onClick={save} disabled={busy} className="press rounded-md bg-grad px-3 py-2 text-xs font-bold uppercase tracking-wide disabled:opacity-60">
             {busy ? "Saving…" : "Use this style"}
           </button>
           <button type="button" onClick={() => { setStep(0); setAnswers([]); }} className="rounded-md border border-border px-3 py-2 text-xs">
             Start again
           </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (picking) {
+    return (
+      <div>
+        <p className="text-sm font-semibold">Which mini-leagues do you want to win?</p>
+        <p className="mb-2 mt-0.5 text-xs text-muted-foreground">Pick one or more. You can change them later without the quiz.</p>
+        <LeaguePicker value={chosen} onChange={setChosen} />
+        <div className="mt-3 flex gap-2">
+          <button type="button" onClick={() => { setPicking(false); setStep(1); }} className="press rounded-md bg-grad px-3 py-2 text-xs font-bold uppercase tracking-wide">
+            {chosen.length ? "Next" : "Skip for now"}
+          </button>
+          <button type="button" onClick={() => { setPicking(false); setStep(0); }} className="rounded-md border border-border px-3 py-2 text-xs">Back</button>
         </div>
       </div>
     );
@@ -210,7 +228,8 @@ export function PlayStyleQuiz({ style, goal, onSaved }: { style: Style; goal: Go
             onClick={() => {
               const next = [...answers.slice(0, step), i];
               setAnswers(next);
-              if (step < QUIZ.length - 1) setStep(step + 1);
+              if (LEAGUE_GOAL && o.goal === "mini_league") setPicking(true);
+              else if (step < QUIZ.length - 1) setStep(step + 1);
             }}
             className="rounded-lg border border-border/70 px-3 py-2 text-left text-sm hover:border-sky-400/60 hover:bg-sky-400/5"
           >
@@ -227,14 +246,15 @@ export function PlayStyleQuiz({ style, goal, onSaved }: { style: Style; goal: Go
   );
 }
 
-/** Safe · Balanced · Bold switch (Optimizer): sets all four dials to the preset. A custom mix highlights none.
+/** Safe · Balanced · Bold · Custom switch (Transfers, Settings). A preset sets all four dials; Custom goes back to the
+ *  user's own mix (`custom`), which is kept while a preset is in use. Without one, Custom links to the dials.
  *  A tap asks first; confirming saves and re-plans, and onChanged lets the caller follow the run. */
-export function RiskSwitch({ value, disabled, onChanged }: { value: Style; disabled?: boolean; onChanged: (r: Risk) => void }) {
+export function RiskSwitch({ value, custom, disabled, onChanged }: { value: Style; custom: Dials | null; disabled?: boolean; onChanged: (s: Style) => void }) {
   const [cur, setCur] = React.useState<Style>(value);
   React.useEffect(() => setCur(value), [value]);
-  const [ask, setAsk] = React.useState<Risk | null>(null);
+  const [ask, setAsk] = React.useState<Style | null>(null);
   const [saving, setSaving] = React.useState(false);
-  const confirm = async (r: Risk) => {
+  const confirm = async (r: Style) => {
     setSaving(true);
     try {
       await savePlayStyle({ risk: r });
@@ -249,27 +269,27 @@ export function RiskSwitch({ value, disabled, onChanged }: { value: Style; disab
   return (
     <>
     <div role="radiogroup" aria-label="Risk profile" className="inline-flex rounded-lg border border-border p-0.5">
-      {(Object.keys(RISK) as Risk[]).map((r) => (
+      {([...Object.keys(RISK), ...(custom ? ["custom"] : [])] as Style[]).map((r) => (
         <button
           key={r}
           type="button"
           role="radio"
           aria-checked={cur === r}
-          title={RISK[r].blurb}
+          title={styleBlurb(r)}
           disabled={disabled}
           onClick={() => setAsk(r === cur ? null : r)}
-          className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-40 ${
-            cur === r ? "bg-sky-500/20 text-sky-200" : ask === r ? "text-foreground ring-1 ring-amber-400/60" : "text-muted-foreground hover:text-foreground"
+          className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-60 ${
+            cur === r ? "bg-sky-500/20 text-sky-800 dark:text-sky-200" : ask === r ? "text-foreground ring-1 ring-amber-400/60" : "text-muted-foreground hover:text-foreground"
           }`}
         >
-          {RISK[r].label}
+          {styleLabel(r)}
         </button>
       ))}
-      {cur === "custom" ? (
-        <Link href="/settings#play-style" title={styleBlurb("custom")} className="rounded-md bg-sky-500/20 px-2.5 py-1 text-xs font-semibold text-sky-200">
+      {custom ? null : (
+        <Link href="/settings#play-style" title="Set up your own mix" className="rounded-md px-2.5 py-1 text-xs font-semibold text-muted-foreground hover:text-foreground">
           Custom
         </Link>
-      ) : null}
+      )}
     </div>
     {ask && !disabled ? <ConfirmStyle from={cur} to={ask} busy={saving} onYes={() => confirm(ask)} onNo={() => setAsk(null)} /> : null}
     </>
@@ -316,7 +336,7 @@ function DialsEditor({ dials, onSaved }: { dials: Dials; onSaved: () => void }) 
                     disabled={busy}
                     onClick={() => pick(d.key, v)}
                     className={`min-w-0 rounded-md border px-2 py-1.5 text-xs leading-tight disabled:opacity-60 ${
-                      cur[d.key] === v ? "border-sky-400/60 bg-sky-500/15 font-semibold text-sky-100" : "border-border text-muted-foreground hover:text-foreground"
+                      cur[d.key] === v ? "border-sky-400/60 bg-sky-500/15 font-semibold text-sky-800 dark:text-sky-100" : "border-border text-muted-foreground hover:text-foreground"
                     }`}
                   >
                     {label}
@@ -350,7 +370,7 @@ export function GoalStrip({ goal, quizDone }: { goal: Goal | null; quizDone: boo
         <span className="font-semibold">{g.label}</span>
         <span className="flex flex-wrap gap-1.5">
           {g.links.map((l) => (
-            <Link key={l.href + l.label} href={l.href} className="rounded-md border border-sky-500/40 px-2 py-0.5 text-xs text-sky-200 hover:bg-sky-500/10">
+            <Link key={l.href + l.label} href={l.href} className="rounded-md border border-sky-500/40 px-2 py-0.5 text-xs text-sky-800 dark:text-sky-200 hover:bg-sky-500/10">
               {l.label} →
             </Link>
           ))}
@@ -389,12 +409,52 @@ export function GoalStrip({ goal, quizDone }: { goal: Goal | null; quizDone: boo
   );
 }
 
+/** Settings: the goal, changeable without the quiz, and for "Beat my mini-league" which leagues to win. */
+function GoalEditor({ goal, leagues, onSaved }: { goal: Goal | null; leagues: number[]; onSaved: () => void }) {
+  const [cur, setCur] = React.useState<Goal | null>(goal);
+  const [chosen, setChosen] = React.useState<number[]>(leagues);
+  const [busy, setBusy] = React.useState(false);
+  const same = cur === goal && (cur !== "mini_league" || asLeagues(chosen).join() === leagues.join());
+  const save = async () => {
+    setBusy(true);
+    try {
+      const r = await savePlayStyle({ goal: cur, ...(cur === "mini_league" ? { leagues: chosen } : {}) });
+      toast(r.replanning ? "Saved · re-planning (~1–2 min)" : "Saved", "success");
+      onSaved();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Couldn't save", "error");
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="mt-4 border-t border-border/60 pt-3">
+      <label className="block text-sm font-semibold" htmlFor="goal">Goal</label>
+      <select id="goal" value={cur ?? ""} disabled={busy} onChange={(e) => setCur(asGoal(e.target.value))} className="mt-1.5 h-11 w-full rounded-lg border border-border bg-background px-3 text-sm sm:max-w-sm">
+        <option value="">Not set</option>
+        {(Object.keys(GOALS) as Goal[]).map((g) => <option key={g} value={g}>{GOALS[g].label}</option>)}
+      </select>
+      {LEAGUE_GOAL && cur === "mini_league" ? (
+        <div className="mt-3">
+          <p className="mb-1.5 text-xs text-muted-foreground">Which leagues? Your plan is tailored to the rivals in the ones you tick.</p>
+          <LeaguePicker value={chosen} onChange={setChosen} disabled={busy} />
+        </div>
+      ) : null}
+      {same ? null : (
+        <button type="button" onClick={save} disabled={busy} className="press mt-3 rounded-md bg-grad px-3 py-2 text-xs font-bold uppercase tracking-wide disabled:opacity-60">
+          {busy ? "Saving…" : "Save goal"}
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** Settings → Play style: the current style and goal, and the quiz. */
 export function PlayStyleSection({ userId }: { userId: string }) {
-  const [p, setP] = React.useState<{ dials: Dials; goal: Goal | null } | null>(null);
+  const [p, setP] = React.useState<{ dials: Dials; custom: Dials | null; goal: Goal | null; leagues: number[]; quizDone: boolean } | null>(null);
   const load = React.useCallback(async () => {
     const { data } = await createBrowserSupabase().from("profiles").select("*").eq("id", userId).maybeSingle();
-    setP({ dials: asDials(data?.style_dials, asRisk(data?.risk)), goal: asGoal(data?.goal) });
+    const risk = asRisk(data?.risk);
+    setP({ dials: asDials(data?.style_dials, risk), custom: savedCustom(data?.style_dials, risk), goal: asGoal(data?.goal), leagues: asLeagues(data?.style_dials), quizDone: !!data?.quiz_done_at });
   }, [userId]);
   React.useEffect(() => {
     void load();
@@ -404,11 +464,20 @@ export function PlayStyleSection({ userId }: { userId: string }) {
       <h2 className="font-display text-lg">Play style</h2>
       <Notes className="mb-2"><ul>
         <li>• Sets how bold the Optimizer&apos;s transfers, captain and chips are, and the shortcuts on My Team</li>
-        <li>• Each quiz answer sets one dial below; Safe / Balanced / Bold on the Optimizer sets all four at once</li>
+        <li>• Safe, Balanced and Bold set all four dials at once; Custom is your own mix and is kept when you switch away</li>
+        <li>• Each quiz answer sets one dial; you only need the quiz once</li>
       </ul></Notes>
       {p ? (
         <>
-          <PlayStyleQuiz style={styleOf(p.dials)} goal={p.goal} onSaved={load} />
+          <PlayStyleQuiz style={styleOf(p.dials)} goal={p.goal} leagues={p.leagues} done={p.quizDone} onSaved={load} />
+          <GoalEditor key={`${p.goal}${p.leagues}`} goal={p.goal} leagues={p.leagues} onSaved={load} />
+          <div className="mt-3">
+            <RiskSwitch
+              value={styleOf(p.dials)}
+              custom={p.custom}
+              onChanged={(s) => { toast(`Switched to ${styleLabel(s)} · re-planning (~1–2 min)`, "success"); void load(); }}
+            />
+          </div>
           <StyleRecommendation dials={p.dials} onSwitched={load} />
           <DialsEditor key={JSON.stringify(p.dials)} dials={p.dials} onSaved={load} />
         </>

@@ -53,7 +53,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
           <li>• Injuries, returns and articles, newest first and kept for good</li>
           <li>• {auth.user ? "My players: your squad, your Free Hit team and the players your plan buys" : <><Link href="/login" className="text-brand hover:underline">Sign in</Link> to see only your own players&apos; news</>}</li>
           <li>• xPts: his projection just before and after the next update; other inputs such as odds can move it too</li>
-          <li>• Article summaries are written by AI; FPL status is FPL&apos;s own</li>
+          <li>• Each article line is written by AI from the article it links to; FPL status is FPL&apos;s own</li>
         </ul>
       </PageHeader>
       <DataFreshness />
@@ -91,7 +91,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
                     <Link href={playerHref(top.player_id, top.name)} className="font-semibold hover:underline">{top.name}</Link>
                     <span className="text-xs text-muted-foreground">{top.team}{top.reason ? ` · ${top.reason}` : ""}</span>
                     <PlayerInfo playerId={top.player_id} name={top.name} />
-                    {top.unseen ? <span className="rounded bg-sky-500 px-1.5 text-[10px] font-bold uppercase leading-4 text-white">New</span> : null}
+                    {top.unseen ? <span className="rounded bg-sky-600 px-1.5 text-[10px] font-bold uppercase leading-4 text-white">New</span> : null}
                     {top.sent ? <span className="ml-auto text-xs text-muted-foreground">Sent to you</span> : null}
                   </div>
                   <NewsLine n={top} />

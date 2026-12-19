@@ -41,14 +41,14 @@ export function AccountMenu({ placement }: { placement: "top" | "side" }) {
   if (!email) {
     return (
       <div className={placement === "side" ? "space-y-1" : "flex items-center gap-1"}>
-        <Link href="/login" className={`press inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-md bg-grad px-4 text-sm font-bold uppercase tracking-wide glow ${placement === "side" ? "w-full justify-center" : ""}`}>
-          <LogIn className="size-4" aria-hidden /> Log in
+        <Link href="/login" className={`press inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-md bg-grad text-sm font-bold uppercase tracking-wide glow ${placement === "side" ? "w-full justify-center px-4" : "px-3 sm:px-4"}`}>
+          <LogIn className={`size-4 ${placement === "top" ? "hidden sm:block" : ""}`} aria-hidden /> Log in
         </Link>
         {placement === "side" && (
           <Link href="/settings" className={`${row} text-muted-foreground`}><Settings className="size-4" aria-hidden />Settings</Link>
         )}
         {placement === "top" && (
-          <Link href="/settings" aria-label="Settings" className="flex size-10 items-center justify-center rounded-full text-muted-foreground hover:text-foreground">
+          <Link href="/settings" aria-label="Settings" className="hidden size-10 sm:flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground">
             <Settings className="size-4" aria-hidden />
           </Link>
         )}

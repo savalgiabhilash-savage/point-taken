@@ -20,7 +20,7 @@ import argparse
 
 from dotenv import load_dotenv
 
-from . import db, news, sentiment
+from . import articles, db, news, newsfeed, sentiment
 
 # Own% at/above this is "highly-owned" and worth watching even without an FPL flag.
 OWN_THRESHOLD = 5.0
@@ -94,8 +94,9 @@ def run(sb, limit: int = DEFAULT_LIMIT, dry_run: bool = False) -> None:
             rows.append(
                 {
                     "player_id": p["fpl_id"],
-                    "source": top.source or "Google News",
-                    "url": top.url,
+                    # One read of all his latest headlines, so it has no link of its own (articles.py has those).
+                    "source": "latest headlines",
+                    "url": None,
                     "published_at": top.published_at.isoformat() if top.published_at else None,
                     "sentiment": res["sentiment"],
                     "topics": res["topics"],
@@ -111,8 +112,14 @@ def run(sb, limit: int = DEFAULT_LIMIT, dry_run: bool = False) -> None:
 
     print(f"\n{with_news} players had recent news; {len(rows)} carry an FPL-relevant signal.")
 
+    # The news feed: one new article a player, each item written from the article it links to. Kept for good.
+    found = articles.collect(sb, client, targets)
+    print(f"{len(found)} new article(s) for the news feed.")
     if dry_run:
+        for a in found:
+            print(f"  {a['player_id']} [{a['source']}] {a['detail']}\n      {a['title']}")
         return
+    newsfeed.record_articles(sb, found)
 
     # If most classifications failed (API down, out of credits), keep the last good set instead of wiping it.
     if with_news and failed > with_news / 2:
@@ -123,9 +130,6 @@ def run(sb, limit: int = DEFAULT_LIMIT, dry_run: bool = False) -> None:
     if rows:
         sb.table("news_sentiment").insert(rows).execute()
     print(f"Wrote {len(rows)} news_sentiment rows.")
-    from . import newsfeed
-
-    newsfeed.record_articles(sb)  # kept for good: the table above is replaced each run
 
 
 def main() -> None:

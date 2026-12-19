@@ -28,7 +28,7 @@ export function ReplayButtons({ models }: { models: SavedModel[] }) {
     <div className="flex flex-wrap gap-2">
       {models.map((m) => (
         <button key={m.id} type="button" disabled={!!busy} onClick={() => start(m)}
-          className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#c084fc]/60 bg-[#c084fc]/10 px-3 text-sm disabled:opacity-40">
+          className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#c084fc]/60 bg-[#c084fc]/10 px-3 text-sm disabled:opacity-60">
           {busy === m.id ? <Loader2 className="size-4 animate-spin" /> : <History className="size-4" />}Replay “{m.name}”
         </button>
       ))}

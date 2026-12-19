@@ -12,17 +12,19 @@ const KIND: Record<NewsEvent["kind"], { label: string; cls: string }> = {
   article: { label: "Article", cls: "bg-sky-400/15 text-sky-700 dark:text-sky-300" },
 };
 
-/** One news event: what happened, FPL's note, his projection before and after, and who says so and when. */
+/** One news event: what happened (for an article, what that article reports, then its headline), FPL's note, his projection before and after, and who says so and when. */
 export function NewsLine({ n }: { n: NewsEvent }) {
   const k = KIND[n.kind];
+  // Before 2026-12-19 an article item summed up several headlines at once; its link was just the newest of them.
+  const blended = n.kind === "article" && !n.detail;
   const moved = n.xp_before != null && n.xp_after != null ? n.xp_after - n.xp_before : null;
   return (
     <div className="min-w-0 text-sm">
       <p className="break-words">
-        <span className={`mr-2 inline-block rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${k.cls}`}>{k.label}</span>
+        <span className={`mr-2 inline-block rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${k.cls}`}>{blended ? "Headlines" : k.label}</span>
         {n.title}
       </p>
-      {n.detail ? <p className="mt-0.5 break-words text-muted-foreground">{n.detail}</p> : null}
+      {n.detail && n.kind !== "article" ? <p className="mt-0.5 break-words text-muted-foreground">{n.detail}</p> : null}
       {moved != null ? (
         <p className="mt-0.5 text-xs">
           GW{n.xp_gw} xPts {Number(n.xp_before).toFixed(1)} → {Number(n.xp_after).toFixed(1)}{" "}
@@ -33,10 +35,11 @@ export function NewsLine({ n }: { n: NewsEvent }) {
       ) : null}
       <p className="mt-0.5 text-xs text-muted-foreground">
         {n.url ? (
-          <a href={n.url} target="_blank" rel="nofollow noopener noreferrer" className="inline-flex items-center gap-1 text-brand hover:underline">
-            {n.source} <ExternalLink aria-hidden className="size-3" />
+          <a href={n.url} target="_blank" rel="nofollow noopener noreferrer" className="inline-flex max-w-full items-center gap-1 text-brand hover:underline">
+            {blended ? `Several headlines, latest from ${n.source}` : n.detail ?? n.source} <ExternalLink aria-hidden className="size-3 shrink-0" />
           </a>
         ) : n.source}
+        {n.url && !blended ? ` · ${n.source}` : null}
         {" · "}<LocalTime at={n.at} />
       </p>
     </div>
@@ -117,5 +120,5 @@ export function useUnseenNews(): number {
 export function NewsBadge() {
   const n = useUnseenNews();
   if (!n) return null;
-  return <span aria-label={`${n} unread`} className="ml-1.5 rounded-full bg-sky-500 px-1.5 text-[11px] font-bold leading-4 text-white">{n > 99 ? "99+" : n}</span>;
+  return <span aria-label={`${n} unread`} className="ml-1.5 rounded-full bg-sky-600 px-1.5 text-[11px] font-bold leading-4 text-white">{n > 99 ? "99+" : n}</span>;
 }

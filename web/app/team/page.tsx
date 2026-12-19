@@ -2,6 +2,7 @@ import { Notes } from "@/components/notes";
 import { PlayerLink } from "@/components/player-link";
 import { MODEL_VERSION, type Position } from "@/lib/supabase";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { pitchTotal } from "@/lib/pitch-total";
 import { SquadPitch, type SquadPlayer } from "@/components/squad-pitch";
 import { TeamUpload } from "@/components/team-upload";
 import { LiveGw, LiveProvider } from "@/components/live-gw";
@@ -78,7 +79,7 @@ export default async function TeamPage() {
     .limit(1);
   const state = stateRows?.[0];
   // Play style (migration 0018); missing columns or row -> Balanced, no goal.
-  const { data: prof } = await supabase.from("profiles").select("goal, quiz_done_at").eq("id", userId).maybeSingle();
+  const { data: prof } = await supabase.from("profiles").select("goal, quiz_done_at, active_chip, active_chip_gw").eq("id", userId).maybeSingle();
   const picks = (state?.picks ?? []) as Pick[];
 
   if (!state || picks.length === 0) {
@@ -176,9 +177,9 @@ export default async function TeamPage() {
     .sort((a, b) => (b.xp_next ?? 0) - (a.xp_next ?? 0))
     .slice(0, 5);
 
-  const base = starting.reduce((sum, p) => sum + (p.xp_next ?? 0), 0);
-  const capXp = starting.find((s) => s.is_captain)?.xp_next ?? 0;
-  const totalXp = base + capXp; // captain counts double
+  // Bench Boost or Triple Captain already activated for this GW changes the total.
+  const chip = prof?.active_chip_gw === nextGw ? (prof?.active_chip as string | null) : null;
+  const totalXp = pitchTotal(starting, bench, chip);
 
   const money = (v: number | null | undefined) => (v == null ? "—" : `£${(v / 10).toFixed(1)}m`);
   const stats = [
@@ -204,7 +205,13 @@ export default async function TeamPage() {
       <DataFreshness />
 
       <div className="mt-4">
-        <SquadPitch gk={byPos("GK")} def={byPos("DEF")} mid={byPos("MID")} fwd={byPos("FWD")} bench={bench} opponents={opponents} liveGw={state.fpl_entry_id != null ? state.gw : undefined} nextGw={nextGw ?? undefined} />
+        <SquadPitch gk={byPos("GK")} def={byPos("DEF")} mid={byPos("MID")} fwd={byPos("FWD")} bench={bench} opponents={opponents} liveGw={state.fpl_entry_id != null ? state.gw : undefined} gw={nextGw} chip={chip} />
+        {chip === "freehit" || chip === "wildcard" ? (
+          <p className="mt-2 text-xs text-muted-foreground">
+            • {chip === "freehit" ? "Free Hit" : "Wildcard"} is on for GW{nextGw}: this is your squad from the last deadline. The team to enter, with its own total, is on{" "}
+            <Link href="/optimizer" className="text-brand hover:underline">Transfers</Link>
+          </p>
+        ) : null}
       </div>
 
       <GoalStrip goal={asGoal(prof?.goal)} quizDone={!!prof?.quiz_done_at} />
@@ -277,13 +284,13 @@ export default async function TeamPage() {
         <section className="mt-8 rounded-2xl border border-border bg-card p-4">
           <h2 className="font-display text-lg">Captain options · GW{nextGw}</h2>
           <div className="mt-3 overflow-x-auto">
-            <table className="w-full min-w-[460px] text-sm">
+            <table className="w-full text-xs sm:text-sm">
               <thead>
                 <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
-                  <th className="py-1.5 pr-3 font-medium">Player</th>
-                  <th className="py-1.5 pr-3 text-right font-medium">Avg</th>
-                  <th className="py-1.5 pr-3 text-right font-medium">Range</th>
-                  <th className="py-1.5 pr-3 text-right font-medium">10+ pts</th>
+                  <th className="py-1.5 pr-2 sm:pr-3 font-medium">Player</th>
+                  <th className="py-1.5 pr-2 sm:pr-3 text-right font-medium">Avg</th>
+                  <th className="py-1.5 pr-2 sm:pr-3 text-right font-medium">Range</th>
+                  <th className="py-1.5 pr-2 sm:pr-3 text-right font-medium">10+ pts</th>
                   <th className="py-1.5 text-right font-medium">≤ 2 pts</th>
                 </tr>
               </thead>
@@ -292,14 +299,14 @@ export default async function TeamPage() {
                   const r = rangeByPlayer.get(p.fpl_id);
                   return (
                     <tr key={p.fpl_id} className="border-t border-border/40">
-                      <td className="py-1.5 pr-3">
+                      <td className="py-1.5 pr-2 sm:pr-3">
                         <PlayerLink id={p.fpl_id} name={p.web_name} /> <span className="text-xs text-muted-foreground">{p.team_short}</span>
-                        {i === 0 && <span className="ml-2 rounded bg-emerald-500/15 px-1.5 py-0.5 text-xs text-emerald-500">best</span>}
+                        {i === 0 && <span className="ml-2 rounded bg-emerald-500/15 px-1.5 py-0.5 text-xs text-emerald-600 dark:text-emerald-500">best</span>}
                         {p.is_captain && <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs">your C</span>}
                       </td>
-                      <td className="py-1.5 pr-3 text-right tabular-nums">{(p.xp_next ?? 0).toFixed(1)}</td>
-                      <td className="py-1.5 pr-3 text-right tabular-nums">{r ? `${Math.round(r.p10)}–${Math.round(r.p90)}` : "—"}</td>
-                      <td className="py-1.5 pr-3 text-right tabular-nums">{r ? `${Math.round(r.p_haul * 100)}%` : "—"}</td>
+                      <td className="py-1.5 pr-2 sm:pr-3 text-right tabular-nums">{(p.xp_next ?? 0).toFixed(1)}</td>
+                      <td className="py-1.5 pr-2 sm:pr-3 text-right tabular-nums">{r ? `${Math.round(r.p10)}–${Math.round(r.p90)}` : "—"}</td>
+                      <td className="py-1.5 pr-2 sm:pr-3 text-right tabular-nums">{r ? `${Math.round(r.p_haul * 100)}%` : "—"}</td>
                       <td className="py-1.5 text-right tabular-nums">{r ? `${Math.round(r.p_blank * 100)}%` : "—"}</td>
                     </tr>
                   );

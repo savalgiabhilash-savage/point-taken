@@ -139,7 +139,7 @@ export function AskBubble() {
               placeholder="Ask about your team…"
               className="h-10 flex-1 rounded-xl border border-border bg-background px-3 text-base outline-none sm:text-sm focus:border-brand/60"
             />
-            <button type="submit" disabled={loading || !input.trim()} className="press h-10 rounded-md bg-grad glow px-4 text-xs font-bold uppercase tracking-wide disabled:opacity-40">
+            <button type="submit" disabled={loading || !input.trim()} className="press h-10 rounded-md bg-grad glow px-4 text-xs font-bold uppercase tracking-wide disabled:opacity-60">
               Send
             </button>
           </form>

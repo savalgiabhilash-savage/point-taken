@@ -5,7 +5,7 @@ import { BuyButton, useBilling } from "@/components/plan-credits";
 import { FREE_FEATURES, PRO_FEATURES, PRODUCTS, TRIAL_DAYS } from "@/lib/pricing";
 
 // The Pricing page's plan cards, with live buy buttons (one billing-state fetch for all of them).
-const cta = "press mt-4 block w-full rounded-md bg-grad glow px-4 py-2.5 text-center text-xs font-bold uppercase tracking-wide disabled:opacity-40";
+const cta = "press mt-4 block w-full rounded-md bg-grad glow px-4 py-2.5 text-center text-xs font-bold uppercase tracking-wide disabled:opacity-60";
 
 export function PricingCards() {
   const { info } = useBilling();

@@ -278,9 +278,9 @@ export default async function AccuracyPage() {
             <ul className="space-y-1 px-4 pb-4 text-sm">
               {health.map((h) => {
                 const bad = h.hours == null || h.hours > h.warnAfter;
-                return <li key={h.name} className={bad ? "text-amber-500" : ""}>• {h.name}: {fmtAgo(h.hours)}{bad ? " (stale: check GitHub Actions)" : ""}</li>;
+                return <li key={h.name} className={bad ? "text-amber-600 dark:text-amber-500" : ""}>• {h.name}: {fmtAgo(h.hours)}{bad ? " (stale: check GitHub Actions)" : ""}</li>;
               })}
-              <li className={newsCount === 0 ? "text-amber-500" : ""}>• News items stored: {newsCount}{newsCount === 0 ? " (empty: check Anthropic credits and the fpl-news workflow)" : ""}</li>
+              <li className={newsCount === 0 ? "text-amber-600 dark:text-amber-500" : ""}>• News items stored: {newsCount}{newsCount === 0 ? " (empty: check Anthropic credits and the fpl-news workflow)" : ""}</li>
               <li>• Predicted line-ups: latest for GW{lineups.data?.[0]?.gw ?? "—"}</li>
               <li>• Next deadline: {nextDl.data?.[0] ? <>GW{nextDl.data[0].gw}, <LocalTime at={nextDl.data[0].deadline as string} weekday /> (pre-deadline run ~100 min before)</> : "unknown"}</li>
               <li>• Last pre-deadline run requested: {lastDl.data?.[0] ? `GW${lastDl.data[0].gw}, ${fmtAgo(ago(lastDl.data[0].dispatched_at))}` : "none yet"}</li>

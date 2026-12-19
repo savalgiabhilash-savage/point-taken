@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { MODEL_VERSION } from "@/lib/supabase";
 import { getForm, FORM_GAMES } from "@/lib/form";
+import { fplBootstrap, fplGet } from "@/lib/fpl-public";
 
 // Fixture ticker: how easy each upcoming fixture is, from the opponent's CURRENT form blended with the model.
 //
@@ -13,9 +14,15 @@ import { getForm, FORM_GAMES } from "@/lib/form";
 // Views: Attack = goals for (good for T's attackers); Defence = - goals against (clean-sheet chances);
 // Overall = goals for - goals against. Colours are relative: the page ranks every fixture in view and splits
 // them into five equal bands, so green always means "among the easiest on show".
+//
+// xG columns (totals over XG_GWS gameweeks, so a double counts both games):
+//   last = FPL's match data: xG for = the sum of the team's players' expected goals; xG against = the most any of its
+//          players had conceded while on the pitch (someone nearly always plays the full game)
+//   next = the model's expected goals for and against (the form blend above where a fixture has none)
 
 export const FORM_W = 0.6;
 export const TICKER_GWS = 8;
+export const XG_GWS = 3;
 const HOME = 1.1;
 const AWAY = 0.9;
 
@@ -32,15 +39,45 @@ export type TickerFixture = {
   modelGa: number | null;
   oppForm: { gf: number; ga: number; pts: number; games: number; res: string };
 };
-export type TickerTeam = { id: number; short: string; name: string; crest: string; byGw: Record<number, TickerFixture[]> };
+export type TickerTeam = { id: number; short: string; name: string; crest: string; byGw: Record<number, TickerFixture[]>; xg: TeamXg };
+export type TeamXg = { lastFor: number | null; lastAgainst: number | null; nextFor: number; nextAgainst: number };
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
-export async function loadTicker(sb: SupabaseClient): Promise<{ teams: TickerTeam[]; gws: number[] }> {
-  const [{ teams: form }, fxRes, plRes] = await Promise.all([
+type LiveXg = { elements: { id: number; stats: { minutes: number; expected_goals: string; expected_goals_conceded: string } }[] };
+
+/** Each team's xG for and against over the last XG_GWS finished gameweeks; empty if FPL doesn't answer for all of them. */
+async function recentXg(): Promise<{ gws: number[]; by: Map<number, { f: number; a: number }> }> {
+  const none = { gws: [], by: new Map<number, { f: number; a: number }>() };
+  const boot = await fplBootstrap();
+  const gws = (boot?.events ?? []).filter((e) => e.finished).map((e) => e.id).slice(-XG_GWS);
+  const live = await Promise.all(gws.map((g) => fplGet<LiveXg>(`event/${g}/live/`, 21600)));
+  if (!boot || !gws.length || live.some((l) => !l)) return none;
+  const teamOf = new Map(boot.elements.map((e) => [e.id, e.team]));
+  const by = new Map<number, { f: number; a: number }>();
+  for (const l of live) {
+    const wk = new Map<number, { f: number; a: number }>();
+    for (const { id, stats } of l!.elements) {
+      const t = teamOf.get(id);
+      if (t == null || !stats.minutes) continue;
+      const w = wk.get(t) ?? wk.set(t, { f: 0, a: 0 }).get(t)!;
+      w.f += Number(stats.expected_goals);
+      w.a = Math.max(w.a, Number(stats.expected_goals_conceded));
+    }
+    for (const [t, w] of wk) {
+      const s = by.get(t) ?? by.set(t, { f: 0, a: 0 }).get(t)!;
+      s.f += w.f; s.a += w.a;
+    }
+  }
+  return { gws, by };
+}
+
+export async function loadTicker(sb: SupabaseClient): Promise<{ teams: TickerTeam[]; gws: number[]; xgGws: number[] }> {
+  const [{ teams: form }, fxRes, plRes, recent] = await Promise.all([
     getForm(sb),
     sb.from("fixtures").select("gw, team_h, team_a, kickoff_time").eq("finished", false).not("gw", "is", null).order("kickoff_time"),
     sb.from("players").select("fpl_id, team_id, minutes").order("minutes", { ascending: false }),
+    recentXg(),
   ]);
   const fixtures = fxRes.data ?? [];
   const gws = [...new Set(fixtures.map((f) => f.gw as number))].sort((a, b) => a - b).slice(0, TICKER_GWS);
@@ -71,7 +108,7 @@ export async function loadTicker(sb: SupabaseClient): Promise<{ teams: TickerTea
   }
 
   const teams: TickerTeam[] = form
-    .map((t) => ({ id: t.id, short: t.short, name: t.name, crest: t.crest, byGw: {} as Record<number, TickerFixture[]> }))
+    .map((t) => ({ id: t.id, short: t.short, name: t.name, crest: t.crest, byGw: {} as Record<number, TickerFixture[]>, xg: { lastFor: recent.by.get(t.id)?.f ?? null, lastAgainst: recent.by.get(t.id)?.a ?? null, nextFor: 0, nextAgainst: 0 } }))
     .sort((a, b) => a.short.localeCompare(b.short));
   const tById = new Map(teams.map((t) => [t.id, t]));
   const used = new Map<string, number>(); // DGW vs the same opponent twice: take the model rows in order
@@ -98,7 +135,13 @@ export async function loadTicker(sb: SupabaseClient): Promise<{ teams: TickerTea
       });
     }
   }
-  return { teams, gws };
+  for (const t of teams) {
+    for (const f of gws.slice(0, XG_GWS).flatMap((g) => t.byGw[g] ?? [])) {
+      t.xg.nextFor += f.modelGf ?? f.gf;
+      t.xg.nextAgainst += f.modelGa ?? f.ga;
+    }
+  }
+  return { teams, gws, xgGws: recent.gws };
 }
 
 export { FORM_GAMES };

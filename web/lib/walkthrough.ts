@@ -20,6 +20,17 @@ export const ONBOARDING: Step[] = [
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-19e",
+    date: "19 Dec 2026",
+    title: "Ceilings, team totals and richer rivals",
+    steps: [
+      { icon: "Search", title: "Highest ceiling", body: "Who can score the most, highest first: any gameweek, or the next 3, 5, 7 or 8.", href: "/ceiling", cta: "See ceilings" },
+      { icon: "Shirt", title: "Totals on every pitch", body: "Your team's projected points at the top of every pitch, with last week's points beside it on My Team.", href: "/team", cta: "Open My Team" },
+      { icon: "Gauge", title: "Rivals and fixtures, richer", body: "Projected points and rank for everyone in your league this week, and each club's xG scored and conceded over the last and next 3 gameweeks.", href: "/leagues", cta: "Open Rivals" },
+      { icon: "Bell", title: "News that says something", body: "Each news item now tells you what its own article reports, not a general line about the player." },
+    ],
+  },
+  {
     id: "2026-12-19d",
     date: "19 Dec 2026",
     title: "See how your choices did",

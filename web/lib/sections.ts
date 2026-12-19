@@ -27,6 +27,7 @@ export const SECTIONS: Section[] = [
     key: "scout", label: "Scout", Icon: Search, color: "#60a5fa",
     pages: [
       { href: "/players", label: "Players" },
+      { href: "/ceiling", label: "Ceiling" },
       { href: "/form", label: "Form" },
       { href: "/differentials", label: "Differentials" },
       { href: "/fixtures", label: "Fixtures" },
@@ -71,7 +72,7 @@ export const sectionFor = (path: string) =>
   SECTIONS.find((s) => s.pages.some((p) => path === p.href || path.startsWith(p.href + "/")));
 
 /** A section colour used as text: mixed toward the text colour so it stays readable in both themes. */
-export const inkMix = (hex: string, pct = 70) => `color-mix(in srgb, ${hex} ${pct}%, var(--foreground))`;
+export const inkMix = (hex: string, pct = 70) => `color-mix(in srgb, ${hex} var(--ink, ${pct}%), var(--foreground))`;
 export const tint = (hex: string, a: number) => `${hex}${Math.round(a * 255).toString(16).padStart(2, "0")}`;
 
 /** A section's pages this viewer may see (Docs only for the owner). */

@@ -28,6 +28,7 @@ from dotenv import load_dotenv
 from . import db
 from .fpl_client import FplClient
 from .model import LAST_GW, MODEL_VERSION
+from . import leagues as mini_leagues
 from . import risk
 from . import model_lab
 from .sync_team import CHIP_HALF_END, selling_prices
@@ -661,6 +662,11 @@ def _plan_chips(universe, fh_pool, budget, current_ids, ft0, gws, xp_by_gw, held
 # Ipswich out of a Free Hit for -2.0 xPts).
 STYLE_MARGIN = 0.5
 
+# Goal "Win my mini-league" with leagues chosen (leagues.py) and a neutral style: rival ownership breaks ties only. The
+# tilted plan is used when it gives up at most this many plain expected points this GW and per GW over the plan.
+LEAGUE_MARGIN = 0.15
+LEAGUE_W = 0.04
+
 
 def plain_value(plan: dict, xp: dict, gws: list[int]) -> tuple[float, float]:
     """(first GW, whole plan over `gws`) in plain expected points: each week's best XI + captain (+ the bench on a
@@ -714,16 +720,28 @@ def keep_free_hit(prev: list[dict], new: list[dict], xp: dict[int, float], meta:
     return team if fielded(new, xp) - fielded(team, xp) < FH_KEEP_MARGIN else None
 
 
-def _last_free_hit(sb, user_id, gw: int, dials: dict) -> list[dict] | None:
+def _last_free_hit(sb, user_id, gw: int, dials: dict, leagues: list[int] | None = None) -> list[dict] | None:
     """The Free Hit team in the user's last saved plan, if it was made for this GW with the same choices (play style,
-    Lab model, locks and bans); a changed choice means the team is picked afresh."""
+    chosen mini-leagues, Lab model, locks and bans); a changed choice means the team is picked afresh."""
     rows = sb.table("optimizer_runs").select("gw, suggested_squad, transfers").eq("user_id", user_id).limit(1).execute().data
     t = (rows[0]["transfers"] or {}) if rows else {}
     forced = t.get("forced") or {}
     same = (rows and rows[0]["gw"] == gw and t.get("chip_played") == "Free Hit" and t.get("model") == LAB.get("name")
             and (t.get("risk") or {}).get("dials") == dials
+            and (t.get("league") or {}).get("ids") == leagues
             and set(forced.get("lock") or []) == FORCE["lock"] and set(forced.get("ban") or []) == FORCE["ban"])
     return rows[0]["suggested_squad"] if same else None
+
+
+def first_week_changes(a: dict, b: dict) -> dict:
+    """How plan a's team this GW differs from plan b's (Free Hit team if one is played): names in, out, new captain."""
+    def team(plan):
+        return plan["fh_squad"] if plan["path"][0].get("chip") == "Free Hit" and plan.get("fh_squad") else plan["gw0_squad"]
+    ta, tb = team(a), team(b)
+    ia, ib = {p["fpl_id"] for p in ta}, {p["fpl_id"] for p in tb}
+    ca, cb = (next((p["web_name"] for p in t if p["is_captain"]), None) for t in (ta, tb))
+    return {"in": [p["web_name"] for p in ta if p["fpl_id"] not in ib], "out": [p["web_name"] for p in tb if p["fpl_id"] not in ia],
+            "captain": ca if ca != cb else None}
 
 
 def _with_roles(squad: list[dict], xp: dict[int, float]) -> list[dict]:
@@ -1173,11 +1191,13 @@ def _played_chip(sb, user_id, gw: int) -> str | None:
     return name if name and g == gw and chip_allowed(name, gw) else None
 
 
-def _profile_values(sb, xp_by_gw: dict, gws: list[int], profile) -> dict:
+def _profile_values(sb, xp_by_gw: dict, gws: list[int], profile, league: dict | None = None,
+                    own_w: float | None = None) -> dict:
     """xp_by_gw with every player-GW in `gws` replaced by the profile's value (risk.py): his stored range
-    (p10, p90), start chance and ownership."""
+    (p10, p90), start chance and ownership (among the chosen mini-leagues' rivals when there are any)."""
     own = {p["fpl_id"]: float(p["selected_by_percent"] or 0) / 100.0
-           for p in sb.table("players").select("fpl_id, selected_by_percent").execute().data}
+           for p in sb.table("players").select("fpl_id, selected_by_percent").execute().data} if not league \
+        else {int(e): v for e, v in league["own"].items()}
     out = {pid: dict(by) for pid, by in xp_by_gw.items()}
     frm = 0
     while True:
@@ -1189,7 +1209,7 @@ def _profile_values(sb, xp_by_gw: dict, gws: list[int], profile) -> dict:
             ps = r.get("p_start")
             out.setdefault(r["player_id"], {})[r["gw"]] = risk.value(
                 float(r["x_pts"] or 0.0), rg.get("p10"), rg.get("p90"), own.get(r["player_id"], 0.0),
-                float(ps) if isinstance(ps, (int, float)) else None, profile)
+                float(ps) if isinstance(ps, (int, float)) else None, profile, own_w)
         if len(rows) < 1000:
             return out
         frm += 1000
@@ -1554,14 +1574,19 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
     # Risk profile: plan on the profile's values (risk.py); xp_true keeps plain expected points for display,
     # the "holding" comparison and the profile's cost.
     dials = risk.dials_of(profile) if profile else _profile_of(sb, user_id)
-    plain = risk.is_plain(dials)
+    # Goal "Win my mini-league": rivals' ownership instead of everyone's, and a tilt when the user's own dial is neutral.
+    league = None if profile else mini_leagues.rival_view(sb, user_id, state["fpl_entry_id"], gws[0])
+    tie_break = bool(league) and risk.is_plain(dials)
+    eff = {**dials, "template": league["tilt"]} if league and not dials["template"] else dials
+    plain = risk.is_plain(eff)
     xp_true = xp_by_gw
     RULES.pop("capv", None)
     if not plain:
-        xp_by_gw = _profile_values(sb, xp_true, list(gws) + list(scan or []), dials)
-        cap_dials = risk.captain_dials(dials)
+        xp_by_gw = _profile_values(sb, xp_true, list(gws) + list(scan or []), eff, league,
+                                   LEAGUE_W if eff is not dials else None)
+        cap_dials = None if tie_break else risk.captain_dials(eff)
         if cap_dials:  # the captain dial differs from the rest: the armband's extra uses it (risk.py)
-            RULES["capv"] = _profile_values(sb, xp_true, list(gws) + list(scan or []), cap_dials)
+            RULES["capv"] = _profile_values(sb, xp_true, list(gws) + list(scan or []), cap_dials, league)
     if RULES.get("captain"):
         RULES["capv"] = _captain_values(sb, xp_by_gw, set(gws) | set(scan or []), RULES["captain"])
 
@@ -1629,6 +1654,7 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
     path_res = solve(xp_by_gw, dials)
     profile = risk.label(dials)
     risk_info = {"profile": profile, "dials": dials}
+    league_changed = None  # what the league tie-break did to this week's team
     if not plain:
         # The profile's cost: the Balanced plan for the same squad, solved the same way (chips, look-ahead, FT
         # value, Lab rules; PT-13), in plain expected points. Only the style's values and captain dial are removed.
@@ -1649,16 +1675,19 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
                          balanced_captain=next((p["web_name"] for p in bal["gw0_squad"] if p["is_captain"]), None))
         print(f"  {profile} profile: costs {risk_info['cost_gw']:+.1f} this GW, {risk_info['cost_plan']:+.1f} over the plan "
               f"(Balanced captain: {risk_info['balanced_captain']})")
-        risk_info["used"] = style_within(path_res, bal, xp_true, list(gws))
+        margin = LEAGUE_MARGIN if tie_break else STYLE_MARGIN
+        risk_info["used"] = style_within(path_res, bal, xp_true, list(gws), margin)
+        if tie_break:
+            league_changed = first_week_changes(path_res if risk_info["used"] else bal, bal)
         if not risk_info["used"]:
             # Points first: the style would give up clear points, so the Balanced plan is the plan (its chips, Free
             # Hit team and XI), and everything after this works in plain expected points.
-            print(f"  {profile} profile gives up more than {STYLE_MARGIN} xPts a GW: using the Balanced plan")
+            print(f"  {profile} profile gives up more than {margin} xPts a GW: using the Balanced plan")
             path_res, xp_by_gw, plain = bal, xp_true, True
             if not RULES.get("captain"):
                 RULES.pop("capv", None)
     if played == "Free Hit" and path_res.get("fh_squad") and not CAPTURE.get("on"):
-        prev = _last_free_hit(sb, user_id, gws[0], dials)
+        prev = _last_free_hit(sb, user_id, gws[0], dials, league and league["ids"])
         if prev:
             xp0 = {pid: v.get(gws[0], 0.0) for pid, v in xp_true.items()}
             meta = {p["fpl_id"]: p for p in pool}
@@ -1784,6 +1813,7 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
         "chip_reco": chips["reco"],
         "chip_now": chips["now"]["chip"] if chips["now"] else None,  # the chip to play this GW (one verdict)
         "chip_played": chips.get("played"),  # the chip the user already activated for this GW (planned around)
+        "league": league and {**league, "changed": league_changed},  # mini-leagues the plan is for (leagues.py)
         "risk": risk_info,  # profile used, and its cost in expected points vs Balanced
         "model": LAB.get("name"),  # the user's Lab model this plan was made on (None = Point Taken's)
         "rules": {k: v for k, v in RULES.items() if k != "capv"} or None,  # the Lab decisions applied

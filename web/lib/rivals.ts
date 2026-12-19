@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { MODEL_VERSION } from "@/lib/supabase";
 import { loadCompare } from "@/lib/compare";
 import { planRoute, type MyPlan, type Route } from "@/lib/rival-route";
+import { bestXi, type RatedPlayer } from "@/lib/rate";
 
 // Mini-league rival view: for one of your private classic leagues (≤ 50 managers), every rival's season,
 // captain, chips left and squad, the players that decide the league (league ownership × next-GW xPts), and
@@ -14,6 +15,8 @@ import { planRoute, type MyPlan, type Route } from "@/lib/rival-route";
 //   sd[i]   = spread of x[i] (at least MIN_SD)
 //   final[i] = season total + Σ over the GWs left of Normal(mu[i], sd[i])
 //   chance  = share of runs where i finishes first (ties split)
+// Next-GW projection per manager: rivals = the best XI and captain from the 15 they held at the last deadline; you =
+// your planned team. projGwRank ranks those points, projRank the season totals with them added.
 // Rivals' squads are as of the last deadline: FPL hides the next GW's picks until its deadline passes.
 
 const FPL = "https://fantasy.premierleague.com/api";
@@ -50,13 +53,14 @@ export type LeagueChoice = { id: number; name: string; members: number; rank: nu
 export type RivalRow = {
   entry: number; team: string; manager: string; me: boolean; rank: number; total: number; gap: number; beatPct: number | null; // beatPct: your chance to finish above them
   lastGw: number; captain: string | null; chipsLeft: string[]; chipPlayed: string | null; winPct: number;
+  projNext: number | null; projGwRank: number | null; projRank: number | null; // next GW: points, rank that week, league rank after it
 };
 export type KeyPlayer = { id: number; name: string; team: string; eo: number; mine: number; xp: number; impact: number };
 export type RivalView = {
   league: LeagueChoice; gw: number; gwsLeft: number; rows: RivalRow[];
   threats: KeyPlayer[]; edges: KeyPlayer[];
   captains: { name: string; count: number; mine: boolean }[];
-  nextGw: number; route: Route | null;
+  nextGw: number; planned: boolean; route: Route | null;
 };
 
 /** Your private classic leagues small enough to analyse. */
@@ -98,16 +102,16 @@ export async function rivalView(sb: SupabaseClient, entryId: number, league: Lea
     p?.active_chip === "freehit" && gw > 1 ? fpl<Picks>(`entry/${m.entry}/event/${gw - 1}/picks/`, 1800).catch(() => p) : Promise.resolve(p));
 
   // Players: names and next-GW projections.
-  const ids = [...new Set([...picks, ...squads].flatMap((p) => p?.picks.map((k) => k.element) ?? []))];
+  const ids = [...new Set([...picks, ...squads].flatMap((p) => p?.picks.map((k) => k.element) ?? []).concat(plan?.squad.map((p) => p.id) ?? []))];
   const { data: first } = await sb.from("projections").select("gw").eq("model_version", MODEL_VERSION).order("gw").limit(1);
   const nextGw = (first?.[0]?.gw as number | undefined) ?? gw + 1;
   const [{ data: pl }, { data: proj }, { data: teams }] = await Promise.all([
-    sb.from("players").select("fpl_id, web_name, team_id").in("fpl_id", ids.length ? ids : [0]),
+    sb.from("players").select("fpl_id, web_name, team_id, position").in("fpl_id", ids.length ? ids : [0]),
     sb.from("projections").select("player_id, x_pts").eq("model_version", MODEL_VERSION).eq("gw", nextGw).in("player_id", ids.length ? ids : [0]),
     sb.from("teams").select("fpl_id, short_name"),
   ]);
   const short = new Map((teams ?? []).map((t) => [t.fpl_id as number, t.short_name as string]));
-  const info = new Map((pl ?? []).map((p) => [p.fpl_id as number, { name: p.web_name as string, team: short.get(p.team_id as number) ?? "" }]));
+  const info = new Map((pl ?? []).map((p) => [p.fpl_id as number, { name: p.web_name as string, team: short.get(p.team_id as number) ?? "", pos: p.position as string }]));
   const xp = new Map((proj ?? []).map((r) => [r.player_id as number, Number(r.x_pts ?? 0)]));
 
   // Chance to win.
@@ -145,6 +149,18 @@ export async function rivalView(sb: SupabaseClient, entryId: number, league: Lea
     const mean = a.total - b.total + gwsLeft * (a.mu + extra - b.mu), sd = Math.sqrt(gwsLeft * (a.sd ** 2 + b.sd ** 2));
     return sd > 0 ? normCdf(mean / sd) : mean > 0 ? 1 : 0;
   };
+  // Next GW's points: your planned team when there is a plan for that GW, else the best XI + captain of the 15 held.
+  const planned = plan?.gw === nextGw ? plan.squad : null;
+  const projNext = members.map((_, i) => {
+    if (i === meIdx && planned) return planned.reduce((s, p) => s + (p.start ? (xp.get(p.id) ?? 0) * (p.cap ? 2 : 1) : 0), 0);
+    const held = (squads[i]?.picks ?? []).flatMap((k): RatedPlayer[] => {
+      const p = info.get(k.element);
+      return p ? [{ id: k.element, name: p.name, team: p.team, pos: p.pos, price: 0, xp5: xp.get(k.element) ?? 0, photo: null }] : [];
+    });
+    return held.length >= 11 ? Math.max(0, bestXi(held).total) : null;
+  });
+  const rankIn = (vs: (number | null)[], i: number) => (vs[i] == null ? null : 1 + vs.filter((v) => v != null && v > vs[i]! + 1e-9).length);
+  const projTotal = members.map((m, i) => (projNext[i] == null ? null : m.total + projNext[i]!));
   const myTotal = meIdx >= 0 ? members[meIdx].total : 0;
   const half = (gw + 1) <= CHIP_HALF_END ? [1, CHIP_HALF_END] : [CHIP_HALF_END + 1, 38];
   const rows: RivalRow[] = members.map((m, i) => {
@@ -158,6 +174,7 @@ export async function rivalView(sb: SupabaseClient, entryId: number, league: Lea
       chipsLeft: ALL_CHIPS.filter((c) => !used.has(c)).map((c) => CHIP_LABEL[c]),
       chipPlayed: picks[i]?.active_chip ? (CHIP_LABEL[picks[i]!.active_chip!] ?? picks[i]!.active_chip) : null,
       winPct: (100 * wins[i]) / SIMS,
+      projNext: projNext[i], projGwRank: rankIn(projNext, i), projRank: rankIn(projTotal, i),
     };
   });
 
@@ -169,7 +186,6 @@ export async function rivalView(sb: SupabaseClient, entryId: number, league: Lea
   for (const i of rivalsIdx) for (const k of squads[i]!.picks) eo.set(k.element, (eo.get(k.element) ?? 0) + mult(k));
   const n = Math.max(1, rivalsIdx.length);
   // You: your planned team for the next GW (Free Hit included) when there is one, else your last team.
-  const planned = plan?.gw === nextGw ? plan.squad : null;
   const mine = new Map(planned ? planned.map((p) => [p.id, !p.start ? 0 : p.cap ? 2 : 1])
     : (meIdx >= 0 ? squads[meIdx]?.picks ?? [] : []).map((k) => [k.element, mult(k)]));
   const all = [...new Set([...eo.keys(), ...mine.keys()])].map((id) => {
@@ -199,5 +215,5 @@ export async function rivalView(sb: SupabaseClient, entryId: number, league: Lea
       beat: beat(targetIdx), beatPlus1: beat(targetIdx, 1),
     });
   }
-  return { league, gw, gwsLeft, rows, threats, edges, captains, nextGw, route };
+  return { league, gw, gwsLeft, rows, threats, edges, captains, nextGw, planned: !!planned, route };
 }

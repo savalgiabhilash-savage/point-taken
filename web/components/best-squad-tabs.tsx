@@ -94,7 +94,7 @@ export function BestSquadTabs({
             ].map((s) => (
               <div key={s.label} className="rounded-2xl border border-border bg-card px-3 py-3 sm:px-4">
                 <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{s.label}</div>
-                <div className="mt-1 truncate font-display text-lg tabular-nums sm:text-3xl">{s.value}</div>
+                <div className="mt-1 break-words font-display text-base tabular-nums sm:text-3xl">{s.value}</div>
               </div>
             ))}
           </div>
@@ -107,6 +107,7 @@ export function BestSquadTabs({
               fwd={byPos("FWD")}
               bench={bench.map(card)}
               opponents={opponents}
+              gw={pred?.gw}
             />
           </div>
         </>

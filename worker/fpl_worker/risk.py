@@ -80,9 +80,10 @@ def captain_dials(dials: dict) -> dict | None:
     return None if cd == dials else cd
 
 
-def value(xp: float, p10: float | None, p90: float | None, own: float, p_start: float | None, profile) -> float:
+def value(xp: float, p10: float | None, p90: float | None, own: float, p_start: float | None, profile,
+          own_w: float | None = None) -> float:
     """Style-adjusted value of one player-gameweek (equals xp for Balanced or missing inputs). `profile` is a
-    preset name or a dials dict."""
+    preset name or a dials dict; own_w replaces OWN_W (the mini-league tie-break uses a smaller one)."""
     d = dials_of(profile)
     r, t = d["rotation"], d["template"]
     v = xp
@@ -90,7 +91,7 @@ def value(xp: float, p10: float | None, p90: float | None, own: float, p_start: 
         v += UPSIDE * r * (p90 - xp)
     if r < 0 and p10 is not None:
         v -= DOWNSIDE * -r * (xp - p10)
-    v -= OWN_W * t * xp * own
+    v -= (OWN_W if own_w is None else own_w) * t * xp * own
     if r < 0 and p_start is not None and p_start < 0.7:
         v *= 1 - (1 - ROTATION) * -r
     return max(0.0, v)

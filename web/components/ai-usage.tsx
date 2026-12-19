@@ -91,7 +91,7 @@ export function AiUsage({ userId }: { userId: string }) {
       </div>
 
       {err ? (
-        <p className="mt-4 text-sm text-amber-500">• {err}</p>
+        <p className="mt-4 text-sm text-amber-600 dark:text-amber-500">• {err}</p>
       ) : rows == null ? (
         <p role="status" className="mt-4 text-sm text-muted-foreground">• Loading…</p>
       ) : (

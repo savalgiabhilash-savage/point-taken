@@ -8,7 +8,7 @@
               user is watching: their saved squad, their Free Hit team when one is played this GW, and every
               player the plan buys (any GW of the path). Each change is sent once; a player flagged again later
               with the same chance alerts again. The first run for a user only records the current flags.
-  --news      Run after the news job (news.yml): new FPL-relevant articles (news_sentiment) about the same
+  --news      Run after the news job (news.yml): new articles in the news feed (player_news) about the same
               watched players, one push per batch. The first run for a user only records what's there.
 
   --plan-changes  Run after every plan run (2-hourly refresh, pre-deadline run, on-demand optimize with --user): if
@@ -437,14 +437,15 @@ NEWS_DAYS = 3
 
 
 def news(sb, key: str) -> None:
-    """New FPL-relevant articles (the news job's Claude read of Google News) about watched players."""
+    """New articles in the news feed (articles.py) about watched players, each with what that article reports."""
     since = (datetime.now(timezone.utc) - timedelta(days=NEWS_DAYS)).isoformat()
     for uid, subs in _subs(sb, "injuries").items():
         watch = watch_list(sb, uid)
         if not watch:
             continue
-        rows = sb.table("news_sentiment").select("player_id, url, summary, sentiment, players(web_name)") \
-            .in_("player_id", list(watch)).gte("published_at", since).execute().data
+        # detail = the article's headline; items from before 2026-12-19 have none and were alerted at the time.
+        rows = sb.table("player_news").select("player_id, url, title, players(web_name)").eq("kind", "article") \
+            .not_.is_("detail", "null").in_("player_id", list(watch)).gte("at", since).order("at", desc=True).execute().data
         refs = {f"news:{r['url']}": r for r in rows if r.get("url")}
         seen = _logged(sb, uid, "news")
         if not seen:
@@ -453,7 +454,7 @@ def news(sb, key: str) -> None:
         new = [r for ref, r in refs.items() if ref not in seen]
         if not new:
             continue
-        lines = [f"{(r.get('players') or {}).get('web_name', '')} ({watch[r['player_id']]}): {r.get('summary') or ''}" for r in new]
+        lines = [f"{(r.get('players') or {}).get('web_name', '')} ({watch[r['player_id']]}): {r['title']}" for r in new]
         name = (new[0].get("players") or {}).get("web_name", "")
         title = f"News: {name}" if len(new) == 1 else f"News on {len(new)} of your players"
         n = _send(sb, subs, {"title": title, "body": "\n".join(lines)[:300], "url": _news_url(r["player_id"] for r in new), "tag": "news"}, key)

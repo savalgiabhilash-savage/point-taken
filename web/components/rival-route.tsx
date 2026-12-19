@@ -1,6 +1,7 @@
 import { Notes } from "@/components/notes";
 import { PlayerLink } from "@/components/player-link";
 import Link from "next/link";
+import { NavSelect } from "@/components/nav-select";
 import { ArrowRight, Crown, Repeat2, Shield, Swords, TrendingUp } from "lucide-react";
 import type { Route, RoutePlayer } from "@/lib/rival-route";
 import type { RivalRow } from "@/lib/rivals";
@@ -51,16 +52,11 @@ export function RivalRoute({ r, rows, leagueId, nextGw, gwsLeft }: { r: Route; r
     <section id="route" className="mt-6 scroll-mt-32 rounded-2xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-display text-2xl">{r.ahead ? "How to stay ahead" : "How to move up"}</h2>
-        <span className="text-xs text-muted-foreground">Tap a manager to change the target</span>
+        <span className="text-xs text-muted-foreground">Pick any manager in the league</span>
       </div>
-      <nav className="-mx-4 mt-2 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" aria-label="Target manager">
-        {others.map((x) => (
-          <Link key={x.entry} href={`/leagues?l=${leagueId}&t=${x.entry}`} scroll={false}
-            className={`shrink-0 rounded-full border px-3 py-1.5 text-xs ${x.entry === r.target.entry ? "border-brand bg-brand-soft font-semibold" : "border-border text-muted-foreground hover:text-foreground"}`}>
-            {x.rank}. {x.team}
-          </Link>
-        ))}
-      </nav>
+      <div className="mt-2">
+        <NavSelect label={r.ahead ? "Manager to stay above" : "Manager to pass"} value={`/leagues?l=${leagueId}&t=${r.target.entry}`} options={others.map((x) => ({ href: `/leagues?l=${leagueId}&t=${x.entry}`, label: `${x.rank}. ${x.team}` }))} />
+      </div>
 
       <div className="mt-3 grid grid-cols-3 gap-2">
         {[

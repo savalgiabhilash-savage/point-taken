@@ -22,6 +22,7 @@ export const PUBLIC_PAGES: { path: string; priority: number; freq: "hourly" | "d
   { path: "/fixtures", priority: 0.8, freq: "daily" },
   { path: "/best", priority: 0.8, freq: "daily" },
   { path: "/differentials", priority: 0.7, freq: "daily" },
+  { path: "/ceiling", priority: 0.8, freq: "hourly" },
   { path: "/form", priority: 0.7, freq: "daily" },
   { path: "/compare", priority: 0.6, freq: "daily" },
   { path: "/rate", priority: 0.8, freq: "weekly" },

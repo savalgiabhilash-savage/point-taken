@@ -3,6 +3,7 @@
 import { PlayerLink } from "@/components/player-link";
 import * as React from "react";
 import { ChevronLeft, ChevronRight, RotateCcw, Search, Undo2, X } from "lucide-react";
+import { pitchTotal } from "@/lib/pitch-total";
 import { SquadPitch, type SquadPlayer } from "@/components/squad-pitch";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import {
@@ -32,7 +33,15 @@ export function PlanWeeks({
   const [wi, setWi] = React.useState(0);
   const [picking, setPicking] = React.useState<number | null>(null);
   const [save, setSave] = React.useState<"idle" | "saving" | "saved" | "error">("idle");
-  const weeks = React.useMemo(() => simulate(data, plan, byId), [data, plan, byId]);
+  const weeks = React.useMemo(() => {
+    const out = simulate(data, plan, byId);
+    // This week shows the optimizer's own XI and captain, so its points must be theirs too.
+    if (week0 && out[0]) {
+      const ps = (ids: number[]) => ids.map((id) => ({ is_captain: id === week0.cap, xp_next: byId.get(id)?.xp[0] ?? 0 }));
+      out[0] = { ...out[0], lineup: week0, pts: pitchTotal(ps(week0.start), ps(week0.bench), out[0].chip, out[0].hits) };
+    }
+    return out;
+  }, [data, plan, byId, week0]);
   const w = weeks[wi];
 
   // Planner: save to the account (table planner, migration 0019), a moment after the last change.
@@ -54,7 +63,7 @@ export function PlanWeeks({
   const setWeek = (gw: number, f: (wp: Plan["weeks"][string]) => Plan["weeks"][string]) =>
     setPlan((p) => ({ ...p, weeks: { ...p.weeks, [String(gw)]: f(p.weeks[String(gw)] ?? { moves: [] }) } }));
 
-  const lineup = wi === 0 && week0 ? week0 : w.lineup;
+  const lineup = w.lineup;
   const boughtNow = new Set(w.moves.map((m) => m.in));
   const toSP = (id: number): SquadPlayer => {
     const p = byId.get(id)!;
@@ -79,7 +88,7 @@ export function PlanWeeks({
         <button type="button" aria-label="Previous week" disabled={wi === 0} onClick={() => setWi(wi - 1)} className="press flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card disabled:opacity-30">
           <ChevronLeft className="size-4" />
         </button>
-        <div className="flex flex-1 gap-1.5 overflow-x-auto [scrollbar-width:none]">
+        <div className="fade-right flex flex-1 gap-1.5 overflow-x-auto pr-8 [scrollbar-width:none]">
           {weeks.map((x, i) => (
             <button
               key={x.gw}
@@ -138,7 +147,7 @@ export function PlanWeeks({
                   disabled={!ok}
                   onClick={() => setWeek(w.gw, (wp) => ({ ...wp, chip: c }))}
                   title={ok ? undefined : "Not available: already used, or planned for another week this half"}
-                  className={`rounded-md border px-2 py-1 text-xs font-semibold ${on ? "border-violet-400/60 bg-violet-500/20 text-violet-200" : "border-border text-muted-foreground hover:text-foreground"} disabled:opacity-30`}
+                  className={`rounded-md border px-2 py-1 text-xs font-semibold ${on ? "border-violet-400/60 bg-violet-500/20 text-violet-800 dark:text-violet-200" : "border-border text-muted-foreground hover:text-foreground"} disabled:opacity-30`}
                 >
                   {c ? chipLabel(c) : "None"}
                 </button>
@@ -149,7 +158,7 @@ export function PlanWeeks({
         {w.chip === "freehit" ? <p className="mt-2 text-xs text-muted-foreground">• Free Hit: this squad is for GW{w.gw} only; GW{w.gw + 1} starts from the squad before it</p> : null}
       </div>
 
-      <SquadPitch gk={byPos("GK")} def={byPos("DEF")} mid={byPos("MID")} fwd={byPos("FWD")} bench={lineup.bench.filter((id) => byId.has(id)).map(toSP)} opponents={data.opp[w.gw] ?? {}} onPick={editable ? setPicking : undefined} />
+      <SquadPitch gk={byPos("GK")} def={byPos("DEF")} mid={byPos("MID")} fwd={byPos("FWD")} bench={lineup.bench.filter((id) => byId.has(id)).map(toSP)} opponents={data.opp[w.gw] ?? {}} onPick={editable ? setPicking : undefined} gw={w.gw} chip={w.chip} hits={w.hits} />
 
       {/* footer actions */}
       <div className="flex flex-wrap items-center gap-2">
@@ -265,7 +274,7 @@ function Picker({ w, outId, data, byId, onClose, onPick }: {
                 type="button"
                 disabled={!affordable}
                 onClick={() => onPick(p.id)}
-                className="grid w-full grid-cols-[1fr_auto_auto_auto] items-center gap-x-3 rounded-lg px-2 py-2 text-left text-sm hover:bg-accent disabled:opacity-40"
+                className="grid w-full grid-cols-[1fr_auto_auto_auto] items-center gap-x-3 rounded-lg px-2 py-2 text-left text-sm hover:bg-accent disabled:opacity-60"
               >
                 <span className="min-w-0">
                   <span className="font-semibold">{p.name}</span> <span className="text-xs text-muted-foreground">{p.team}</span>

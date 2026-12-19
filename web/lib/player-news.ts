@@ -10,7 +10,7 @@ export type NewsEvent = {
   kind: "flag" | "return" | "article";
   status: string | null;
   title: string;
-  detail: string | null; // FPL's own note
+  detail: string | null; // FPL's own note; for an article, its headline
   sentiment: string | null;
   source: string;
   url: string | null;

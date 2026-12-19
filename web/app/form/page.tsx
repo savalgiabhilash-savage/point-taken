@@ -114,7 +114,7 @@ export default async function FormPage({ searchParams }: { searchParams: Promise
                 key={p}
                 href={p === "ALL" ? "/form" : `/form?pos=${p}`}
                 scroll={false}
-                className={`rounded-md border px-2.5 py-1 text-xs ${p === pos ? "border-sky-500/50 bg-sky-500/15 text-sky-200" : "border-border/60 text-muted-foreground hover:text-foreground"}`}
+                className={`rounded-md border px-2.5 py-1 text-xs ${p === pos ? "border-sky-500/50 bg-sky-500/15 text-sky-800 dark:text-sky-200" : "border-border/60 text-muted-foreground hover:text-foreground"}`}
               >
                 {p === "ALL" ? "All" : p}
               </Link>

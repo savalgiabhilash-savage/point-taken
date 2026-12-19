@@ -45,7 +45,7 @@ export function NextChips({ next }: { next: Upcoming[] }) {
           title={`GW${n.gw} ${n.home ? "home" : "away"}${n.fdr != null ? ` · difficulty ${n.fdr.toFixed(1)}` : ""}`}
           className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-medium ${fdrCls(n.fdr)}`}
         >
-          {n.opp} <span className="text-[9px] opacity-70">{n.home ? "H" : "A"}</span>
+          {n.opp} <span className="text-[9px]">{n.home ? "H" : "A"}</span>
         </span>
       ))}
     </span>

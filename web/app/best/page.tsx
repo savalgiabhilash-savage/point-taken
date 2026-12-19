@@ -77,7 +77,7 @@ export default async function BestPage() {
       </PageHeader>
 
       {migrationMissing && (
-        <div className="mt-5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-500">
+        <div className="mt-5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-600 dark:text-amber-500">
           The predictions tables aren&apos;t set up yet — run <code>supabase/migrations/0003_predictions.sql</code> in
           Supabase, then the pipeline populates this page.
         </div>
@@ -106,7 +106,7 @@ export default async function BestPage() {
                     <span className="font-semibold">
                       <PlayerLink id={p.fpl_id} name={p.web_name} /> <span className="text-xs font-normal text-muted-foreground">{p.team_short}</span>
                     </span>
-                    {p.is_captain && <span className="rounded bg-brand px-1.5 py-0.5 text-[10px] font-bold text-[var(--on-brand)]">C</span>}
+                    {p.is_captain && <span className="rounded bg-brand px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground">C</span>}
                   </div>
                   <div className="mt-1 font-mono text-2xl">{p.xpn.toFixed(1)}</div>
                   {r ? (

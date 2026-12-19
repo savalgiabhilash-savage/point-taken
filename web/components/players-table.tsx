@@ -67,7 +67,7 @@ function fdrClasses(fdr: number | null): string {
 function xpClasses(v: number | null): string {
   if (v == null) return "text-muted-foreground";
   if (v >= 6) return "bg-emerald-600 text-white";
-  if (v >= 4.5) return "bg-emerald-500/80 text-white";
+  if (v >= 4.5) return "bg-emerald-600/85 text-white";
   if (v >= 3) return "bg-emerald-500/45 text-emerald-950 dark:text-emerald-50";
   if (v >= 1.5) return "bg-emerald-500/20 text-foreground";
   return "bg-muted text-muted-foreground";

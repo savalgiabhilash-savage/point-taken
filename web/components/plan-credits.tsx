@@ -75,7 +75,8 @@ export function BuyButton({ product, info, label, className }: { product: Produc
 }
 
 const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—");
-const btn = "press rounded-md border border-border bg-background px-3 py-2 text-xs font-semibold hover:border-brand/60 disabled:opacity-40";
+const btn = "press inline-flex min-h-10 items-center whitespace-nowrap rounded-md border border-border bg-secondary px-3 py-2 text-xs font-semibold hover:border-brand/60 disabled:opacity-60";
+const submit = "press bg-grad inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-md px-4 text-sm font-semibold disabled:opacity-60";
 
 export function PlanCredits() {
   const { info, reload } = useBilling();
@@ -196,7 +197,7 @@ export function PlanCredits() {
               placeholder="sk-ant-…"
               className="h-10 flex-1 rounded-xl border border-border bg-background px-3 text-base outline-none sm:text-sm focus:border-brand/60"
             />
-            <button type="submit" disabled={saving || !key.trim()} className={btn}>
+            <button type="submit" disabled={saving || !key.trim()} className={submit}>
               {saving ? <Loader2 className="size-4 animate-spin" /> : "Save key"}
             </button>
           </form>
@@ -238,7 +239,7 @@ function RedeemCode({ onDone }: { onDone: () => void }) {
           aria-label="Access code"
           className="h-10 min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-base uppercase outline-none sm:text-sm focus:border-brand/60"
         />
-        <button type="submit" disabled={busy || !code.trim()} className={btn}>
+        <button type="submit" disabled={busy || !code.trim()} className={submit}>
           {busy ? <Loader2 className="size-4 animate-spin" /> : "Redeem"}
         </button>
       </form>

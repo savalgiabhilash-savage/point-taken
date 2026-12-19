@@ -5,7 +5,8 @@ import * as React from "react";
 import type { Position } from "@/lib/supabase";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { PlayerInfo } from "@/components/player-info";
-import { LiveBadge } from "@/components/live-gw";
+import { LiveBadge, LiveTotal } from "@/components/live-gw";
+import { pitchTotal, totalNote } from "@/lib/pitch-total";
 
 export type SquadPlayer = {
   fpl_id: number;
@@ -185,8 +186,10 @@ export function SquadPitch({
   bench,
   opponents,
   liveGw,
-  nextGw,
   onPick,
+  gw,
+  chip,
+  hits,
 }: {
   gk: SquadPlayer[];
   def: SquadPlayer[];
@@ -195,18 +198,24 @@ export function SquadPitch({
   bench: SquadPlayer[];
   opponents?: Record<string, string>; // each club's opponent(s) in the GW this pitch shows
   liveGw?: number; // My Team: the GW of this squad, for live points (needs LiveProvider)
-  nextGw?: number; // with liveGw: the GW the projections are for
   onPick?: (id: number) => void; // Planner: a Sell button on each card
+  gw?: number | null; // the GW the projections are for, named in the total
+  chip?: string | null; // FPL code of the chip played that GW: bboost and 3xc change the total
+  hits?: number; // extra transfers paid for that GW (-4 each)
 }) {
-  const shared = { opponents, liveGw, nextGw, onPick, codes: useClubCodes() };
+  const shared = { opponents, liveGw, nextGw: gw ?? undefined, onPick, codes: useClubCodes() };
+  const xi = [...gk, ...def, ...mid, ...fwd];
   return (
     <div className="overflow-hidden rounded-2xl border border-emerald-900/20 shadow-inner">
-      {liveGw != null ? (
-        <div className="flex items-center justify-center gap-4 bg-emerald-950 py-1 text-[10px] font-medium text-white">
-          <span className="flex items-center gap-1"><span className="size-2 rounded-sm bg-zinc-900 ring-1 ring-white/50" />GW{liveGw} points</span>
-          <span className="flex items-center gap-1"><span className="size-2 rounded-sm bg-emerald-500" />GW{nextGw ?? liveGw + 1} projected</span>
+      {/* Team totals, in the same colours as the points bars on the cards: dark = scored, green = projected. */}
+      <div className={`grid bg-emerald-950 text-center ${liveGw != null ? "grid-cols-2" : ""}`}>
+        {liveGw != null ? <LiveTotal gw={liveGw} /> : null}
+        <div className="bg-emerald-500 px-2 py-1 text-emerald-950" title="Projected points for this team">
+          <div className="text-[11px] font-semibold leading-4">{gw != null ? `GW${gw} projected` : "Projected"}</div>
+          <div className="font-display text-2xl leading-7 tabular-nums">{pitchTotal(xi, bench, chip, hits).toFixed(1)}</div>
+          <div className="text-[10px] font-medium leading-3">{totalNote(chip, hits)}</div>
         </div>
-      ) : null}
+      </div>
       {/* pitch */}
       <div className="relative" style={{ background: "repeating-linear-gradient(180deg, oklch(0.6 0.15 150) 0 44px, oklch(0.57 0.15 150) 44px 88px)" }}>
         <Markings />

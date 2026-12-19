@@ -154,7 +154,7 @@ function chanceTone(c: string | null) {
   if (v == null) return "border-border text-muted-foreground";
   if (v <= 25) return "border-rose-400/50 bg-rose-500/10 text-rose-300";
   if (v <= 50) return "border-amber-400/50 bg-amber-500/10 text-amber-300";
-  return "border-yellow-300/50 bg-yellow-400/10 text-yellow-200";
+  return "border-yellow-300/50 bg-yellow-400/10 text-yellow-800 dark:text-yellow-200";
 }
 
 function InjuryList({ rows }: { rows: Flagged[] }) {

@@ -12,7 +12,7 @@ import { PageHeader } from "@/components/shell";
 import { ModelUsed } from "@/components/model-used";
 import { chipStatus, chipStatusLabel } from "@/lib/chips";
 import { RECOMMENDED_HORIZON } from "@/lib/horizon";
-import { asDials, asRisk, DIALS, styleBlurb, styleLabel, styleOf, type Dials, type Style } from "@/lib/play-style";
+import { asDials, asRisk, savedCustom, DIALS, styleBlurb, styleLabel, styleOf, type Dials, type Style } from "@/lib/play-style";
 import { StyleRecommendation } from "@/components/play-style";
 import { PlanWeeks } from "@/components/planner";
 import { loadPlanData } from "@/lib/planner-data";
@@ -89,6 +89,9 @@ type Transfers = {
   based_on?: number[]; // the squad (element ids) this plan was computed against
   sell?: Record<string, number>; // selling price of each owned player (tenths of £m)
   risk?: { profile: string; dials?: unknown; cost_gw?: number; cost_plan?: number; balanced_captain?: string | null; used?: boolean };
+  // Goal "Beat my mini-league": the chosen leagues (worker leagues.py); tilt 1 = behind, -1 = ahead; changed = what the
+  // tie-break did to this week's team (null when the user's own style dials already weigh ownership).
+  league?: { leagues: { id: number; name: string; rank: number; size: number }[]; tilt: 1 | -1; changed: { in: string[]; out: string[]; captain: string | null } | null } | null;
   forced?: { lock: number[]; ban: number[]; ignored: boolean };
 };
 
@@ -216,6 +219,26 @@ function BecauseLine({ dials }: { dials: Dials }) {
       what the style trades for its swings.{" "}
       <Link href="/settings#play-style" className="underline underline-offset-2">Change</Link>
     </Notes>
+  );
+}
+
+/** Which mini-leagues the plan is for and what they changed this week, said even when that is nothing. */
+function LeagueNote({ l }: { l: NonNullable<Transfers["league"]> }) {
+  const c = l.changed;
+  const moved = c && (c.in.length > 0 || c.captain);
+  return (
+    <div className="mt-5 rounded-xl border border-sky-500/30 bg-sky-500/5 px-4 py-3 text-sm">
+      <p>
+        Tailored to: <b>{l.leagues.map((x) => `${x.name} (${x.rank} of ${x.size})`).join(", ")}</b>
+      </p>
+      <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+        <li>• {l.tilt < 0 ? "You're ahead: close calls go to players your rivals own" : "You're behind: close calls go to players your rivals don't own"}</li>
+        {c == null ? <li>• Your play style weighs ownership in these leagues, not FPL overall</li>
+          : !moved ? <li>• Nothing changed this week: no close call was worth it</li>
+          : <li>• This week: {c.in.length ? `${c.in.join(", ")} in for ${c.out.join(", ")}` : ""}{c.in.length && c.captain ? "; " : ""}{c.captain ? `captain ${c.captain}` : ""}</li>}
+      </ul>
+      <Link href="/settings#play-style" className="mt-1 inline-block text-xs text-brand hover:underline">Change leagues</Link>
+    </div>
   );
 }
 
@@ -380,7 +403,8 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
   const bench = squad.filter((p) => !p.is_start).sort((a, b) => (a.bench_order ?? 9) - (b.bench_order ?? 9));
   // A play style picks the XI on its own values (floor, ceiling, ownership), so a benched player can out-project a
   // starter. Name each such swap and its cost, so the pitch never looks like it ignores xPts.
-  const styleSwaps = transfers?.risk && transfers.risk.profile !== "balanced" && transfers.risk.used !== false ? lineupSwaps(starters, bench) : [];
+  const leagueSwaps = !!transfers?.league?.changed && !!transfers.risk?.used;
+  const styleSwaps = leagueSwaps ? lineupSwaps(starters, bench) : transfers?.risk && transfers.risk.profile !== "balanced" && transfers.risk.used !== false ? lineupSwaps(starters, bench) : [];
   const byPos = (pos: Position) => starters.filter((p) => p.position === pos).map(toSP);
   const cost = squad.reduce((s, p) => s + p.now_cost, 0) / 10;
   const captain = squad.find((p) => p.is_captain);
@@ -490,6 +514,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
         userId={userId}
         lastComputedAt={(run.created_at as string | null) ?? null}
         style={style}
+        customStyle={savedCustom(prof?.style_dials, asRisk(prof?.risk))}
         lock={pinned(lb?.plan_lock as number[] | null)}
         ban={pinned(lb?.plan_ban as number[] | null)}
         chips={(teamRows?.[0]?.chips_available as string[] | null) ?? []}
@@ -535,19 +560,21 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
             )}
           />
         ) : (
-          <SquadPitch gk={byPos("GK")} def={byPos("DEF")} mid={byPos("MID")} fwd={byPos("FWD")} bench={bench.map(toSP)} opponents={opponents} />
+          <SquadPitch gk={byPos("GK")} def={byPos("DEF")} mid={byPos("MID")} fwd={byPos("FWD")} bench={bench.map(toSP)} opponents={opponents} gw={pitchGw} hits={thisWeek?.hits} />
         )}
       </div>
       {styleSwaps.length > 0 && transfers?.risk ? (
         <ul className="mt-3 space-y-0.5 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-700 dark:text-amber-300">
           {styleSwaps.map(([b, s]) => (
             <li key={b.fpl_id}>
-              • <PlayerLink id={b.fpl_id} name={b.web_name} /> ({b.xpn.toFixed(1)} xPts) is benched for <PlayerLink id={s.fpl_id} name={s.web_name} /> ({s.xpn.toFixed(1)}) by your {styleLabel(planStyle(transfers.risk!.profile))} play style
-              (safer floor or lower ownership): −{(b.xpn - s.xpn).toFixed(1)} xPts this GW. Start {b.web_name} in FPL to go by xPts alone.
+              • <PlayerLink id={b.fpl_id} name={b.web_name} /> ({b.xpn.toFixed(1)} xPts) is benched for <PlayerLink id={s.fpl_id} name={s.web_name} /> ({s.xpn.toFixed(1)}) {leagueSwaps ? "for your mini-leagues" : `by your ${styleLabel(planStyle(transfers.risk!.profile))} play style`}
+              ({leagueSwaps ? "rivals' ownership" : "safer floor or lower ownership"}): −{(b.xpn - s.xpn).toFixed(1)} xPts this GW. Start {b.web_name} in FPL to go by xPts alone.
             </li>
           ))}
         </ul>
       ) : null}
+
+      {transfers?.league ? <LeagueNote l={transfers.league} /> : null}
 
       {gain != null && (
         <div className="mt-5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3">
@@ -579,7 +606,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
         {stats.map((s) => (
           <div key={s.label} className="rounded-2xl border border-border bg-card px-4 py-3">
             <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{s.label}</div>
-            <div className="mt-1 truncate text-lg font-semibold">{s.value}</div>
+            <div className="mt-1 break-words text-lg font-semibold">{s.value}</div>
             {s.sub ? <div className="text-xs text-muted-foreground">{s.sub}</div> : null}
           </div>
         ))}

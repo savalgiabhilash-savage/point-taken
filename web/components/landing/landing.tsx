@@ -242,7 +242,7 @@ function HeroCards({ xi }: { xi: HeroPlayer[] }) {
             <div key={pl.name} className="relative" style={{ width: `calc(var(--cw) * ${r.scale})` }}>
               <FutCard p={pl.card!} />
               <span className={`absolute -bottom-[0.6vh] left-1/2 inline-flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[clamp(9px,0.8vw,12px)] font-bold backdrop-blur ${pl.cap ? "border-brand bg-[#0a1024]/90 text-brand" : "border-brand/40 bg-[#0a1024]/85 text-foreground"}`}>
-                {pl.cap ? <span className="grid size-[1.3em] place-items-center rounded-full bg-brand text-[0.8em] text-[#06132a]">C</span> : null}
+                {pl.cap ? <span className="grid size-[1.3em] place-items-center rounded-full bg-brand text-[0.8em] text-primary-foreground">C</span> : null}
                 {pl.xp.toFixed(1)} xP
               </span>
             </div>
@@ -269,7 +269,7 @@ function Glance() {
         {items.map((x, k) => (
           <Reveal key={x.t} delay={k * 70}>
             <a href={x.href} className={`lp-glass group flex h-full items-start gap-3 p-4 transition-colors hover:border-brand/60 ${x.hot ? "border-[#c084fc]/50" : ""}`}>
-              <x.icon className={`mt-0.5 size-5 shrink-0 ${x.hot ? "text-[#c084fc]" : "text-brand"}`} />
+              <x.icon className={`mt-0.5 size-5 shrink-0 ${x.hot ? "text-violet-700 dark:text-[#c084fc]" : "text-brand"}`} />
               <span>
                 <span className="flex items-center gap-1.5 font-semibold">{x.t} <ArrowRight className="size-3.5 opacity-0 transition-opacity group-hover:opacity-100" /></span>
                 <span className="mt-0.5 block text-sm text-muted-foreground">{x.d}</span>
@@ -576,7 +576,7 @@ function ModelSection({ data }: { data: Showcase }) {
     <section ref={ref} id="model" className="relative mx-auto max-w-6xl scroll-mt-20 px-4 py-12 sm:px-6 sm:py-24">
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-10 -z-10 mx-auto h-72 max-w-3xl rounded-full bg-[#c084fc]/10 blur-3xl" />
       <Reveal className="mx-auto max-w-3xl text-center">
-        <p className="inline-flex items-center gap-2 text-sm font-semibold uppercase tracking-widest text-[#c084fc]"><FlaskConical className="size-4" /> The Lab · Pro</p>
+        <p className="inline-flex items-center gap-2 text-sm font-semibold uppercase tracking-widest text-violet-700 dark:text-[#c084fc]"><FlaskConical className="size-4" /> The Lab · Pro</p>
         <h2 className="font-display mt-3 text-[clamp(2.2rem,5.5vw,4rem)]">Think you know better? <span className="text-grad">Build your own model.</span></h2>
         <p className="mx-auto mt-4 max-w-2xl text-muted-foreground">
           Every projection is made of parts you can see. In the Lab you decide how much each one counts, then plan your
@@ -598,7 +598,7 @@ function ModelSection({ data }: { data: Showcase }) {
             </div>
             <p className="mt-4 min-h-[3rem] text-sm text-muted-foreground">{model.blurb}</p>
             <div className="mt-3 flex items-center gap-2 rounded-xl border border-[#c084fc]/40 bg-[#c084fc]/10 px-3 py-2 text-sm">
-              <FlaskConical className="size-4 shrink-0 text-[#c084fc]" />
+              <FlaskConical className="size-4 shrink-0 text-violet-700 dark:text-[#c084fc]" />
               <span>Then every screen says <b>Planning with: {model.name}</b></span>
             </div>
             <p className="mt-3 text-[11px] text-muted-foreground">Real GW{demo.gw} projections, re-ranked live with the Lab&apos;s own formula.</p>
@@ -642,8 +642,8 @@ function ModelSection({ data }: { data: Showcase }) {
           <Reveal key={st.t} delay={k * 80}>
             <div className="lp-glass h-full p-5">
               <div className="flex items-center gap-2">
-                <span className="grid size-7 place-items-center rounded-full border border-[#c084fc]/60 text-xs font-bold text-[#c084fc]">{st.n}</span>
-                <st.icon className="size-5 text-[#c084fc]" />
+                <span className="grid size-7 place-items-center rounded-full border border-[#c084fc]/60 text-xs font-bold text-violet-700 dark:text-[#c084fc]">{st.n}</span>
+                <st.icon className="size-5 text-violet-700 dark:text-[#c084fc]" />
               </div>
               <h3 className="mt-3 font-semibold">{st.t}</h3>
               <p className="mt-1 text-sm text-muted-foreground">{st.d}</p>
@@ -716,7 +716,7 @@ function Features() {
         {FEATURE_GROUPS.map((x, k) => (
           <button key={x.k} role="tab" aria-selected={k === g} type="button" onClick={() => setG(k)}
             className={`press shrink-0 rounded-full border px-4 py-2 text-sm font-semibold ${k === g ? "bg-grad glow border-transparent" : "border-border bg-card/40 text-muted-foreground hover:text-foreground"}`}>
-            {x.k} <span className="ml-1 text-xs opacity-70">{x.items.length}</span>
+            {x.k} <span className="ml-1 text-xs">{x.items.length}</span>
           </button>
         ))}
       </div>
@@ -1017,7 +1017,7 @@ function CompareGlimpse({ a, b }: { a: ComparePlayer; b: ComparePlayer }) {
             <span className="w-24 shrink-0 truncate text-xs text-muted-foreground">{p.name}</span>
             {p.fixtures.slice(0, 5).map((f, i) => (
               <span key={i} className={`shrink-0 rounded px-2 py-1 text-[11px] font-medium ${fdrClass(f.fdr)}`}>
-                <span className="mr-1 opacity-60">GW{f.gw}</span>{f.opp}
+                <span className="mr-1">GW{f.gw}</span>{f.opp}
               </span>
             ))}
           </div>
@@ -1158,7 +1158,7 @@ function Countdown({ gw, at, variant }: { gw: number; at: string; variant: "hero
   if (now == null || ms <= 0) return variant === "hero" ? <span className="mt-5 h-16" aria-hidden /> : null;
   const d = Math.floor(ms / 86_400_000), h = Math.floor((ms % 86_400_000) / 3_600_000);
   const m = Math.floor((ms % 3_600_000) / 60_000), sec = Math.floor((ms % 60_000) / 1000);
-  const tone = "border-red-400/60 bg-red-500/15 text-red-200";
+  const tone = "border-red-400/60 bg-red-500/15 text-red-800 dark:text-red-200";
   const parts: [number, string][] = [...(d ? [[d, "d"] as [number, string]] : []), [h, "h"], [m, "m"], [sec, "s"]];
   if (variant === "bar") {
     return (

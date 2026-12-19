@@ -91,7 +91,7 @@ export default function LoginPage() {
         type="button"
         onClick={google}
         disabled={loading}
-        className="press mt-6 flex h-11 w-full items-center justify-center gap-3 rounded-md border border-border bg-white text-sm font-semibold text-[#1f1f1f] hover:bg-zinc-50 disabled:opacity-40"
+        className="press mt-6 flex h-11 w-full items-center justify-center gap-3 rounded-md border border-border bg-white text-sm font-semibold text-[#1f1f1f] hover:bg-zinc-50 disabled:opacity-60"
       >
         <GoogleG />
         Continue with Google
@@ -133,13 +133,13 @@ export default function LoginPage() {
         <button
           type="submit"
           disabled={loading}
-          className="h-11 w-full press rounded-md bg-grad glow text-sm font-bold uppercase tracking-wide hover:brightness-110 disabled:opacity-40"
+          className="h-11 w-full press rounded-md bg-grad glow text-sm font-bold uppercase tracking-wide hover:brightness-110 disabled:opacity-60"
         >
           {loading ? "…" : mode === "signin" ? "Log in" : "Sign up"}
         </button>
       </form>
 
-      {msg && <p className="mt-3 text-sm text-amber-500">{msg}</p>}
+      {msg && <p className="mt-3 text-sm text-amber-600 dark:text-amber-500">{msg}</p>}
 
       <button
         onClick={() => {

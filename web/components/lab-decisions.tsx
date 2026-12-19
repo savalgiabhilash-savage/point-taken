@@ -70,7 +70,7 @@ export function LabDecisions({ models: models0, nextGw }: { models: SavedModel[]
     }
   };
 
-  const btn = "inline-flex h-9 items-center gap-1.5 rounded-md border px-2.5 text-sm disabled:opacity-40 sm:h-10 sm:px-3";
+  const btn = "inline-flex h-9 items-center gap-1.5 rounded-md border px-2.5 text-sm disabled:opacity-60 sm:h-10 sm:px-3";
   return (
     <div className="mt-4 space-y-4 pb-40 md:pb-24">
       <section className="rounded-xl border border-border bg-card p-4">
@@ -134,7 +134,7 @@ export function LabDecisions({ models: models0, nextGw }: { models: SavedModel[]
                 <label key={k} className="block">
                   <span className="flex items-baseline justify-between gap-2 text-sm">
                     <span>{d.label}</span>
-                    <span className={`tabular-nums text-xs ${dec[k] !== undefined ? "font-semibold text-[#c084fc]" : "text-muted-foreground"}`}>{d.fmt(v)}</span>
+                    <span className={`tabular-nums text-xs ${dec[k] !== undefined ? "font-semibold text-violet-700 dark:text-[#c084fc]" : "text-muted-foreground"}`}>{d.fmt(v)}</span>
                   </span>
                   <input type="range" min={d.min} max={d.max} step={d.step} value={k === "hit_cost" && v > 0 && v < 4 ? 4 : v} aria-label={d.label}
                     onChange={(e) => { let n = Number(e.target.value); if (k === "hit_cost" && n > 0 && n < 4) n = n < 2 ? 0 : 4; set(k, n); }}

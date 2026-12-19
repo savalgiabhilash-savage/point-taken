@@ -26,6 +26,7 @@ export function bestIndex(vals: (number | null)[], better: Better): number {
 }
 
 import { fdrClass } from "@/lib/fdr";
+import { inkMix } from "@/lib/sections";
 export { fdrClass }; // shared with server pages (player pages)
 
 // Same colours as the xPts breakdown elsewhere in the app (Guide → "The xPts breakdown").
@@ -158,7 +159,7 @@ function Recommendation({ ps, h, pending }: { ps: P[]; h: number; pending: boole
         {close && <span className="text-xs text-muted-foreground">Close call</span>}
       </div>
       <h2 className="mt-2 font-display text-2xl">
-        <span style={{ color: pick.color }}>{pick.p.name}</span>{" "}
+        <span style={{ color: inkMix(pick.color, 100) }}>{pick.p.name}</span>{" "}
         <span className="text-base text-muted-foreground">{pick.p.team} · {pick.p.pos} · £{pick.p.price.toFixed(1)}m</span>
       </h2>
       <ul className="mt-2 space-y-1 text-sm">

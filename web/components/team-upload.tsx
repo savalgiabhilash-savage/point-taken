@@ -68,11 +68,11 @@ export function TeamUpload({ title, note }: { title?: string; note?: string }) {
       <button
         onClick={() => fileRef.current?.click()}
         disabled={busy}
-        className="mt-3 h-11 w-full rounded-2xl border border-border bg-card text-sm font-medium transition-colors hover:border-brand/60 disabled:opacity-40"
+        className="mt-3 h-11 w-full rounded-2xl border border-border bg-card text-sm font-medium transition-colors hover:border-brand/60 disabled:opacity-60"
       >
         {busy ? "Reading screenshot…" : "Choose screenshot"}
       </button>
-      {msg ? <p className="mt-3 text-sm text-amber-500">{msg}</p> : null}
+      {msg ? <p className="mt-3 text-sm text-amber-600 dark:text-amber-500">{msg}</p> : null}
     </div>
   );
 }

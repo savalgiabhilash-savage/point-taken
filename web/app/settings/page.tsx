@@ -30,10 +30,12 @@ type Nav = { id: string; label: string; Icon: LucideIcon };
 function SectionMenu({ items }: { items: Nav[] }) {
   return (
     <>
-      <nav aria-label="Settings sections" className="sticky top-14 z-20 -mx-4 mb-4 flex gap-2 overflow-x-auto border-b border-border/60 bg-background/90 px-4 py-2 backdrop-blur [scrollbar-width:none] lg:hidden">
+      <nav aria-label="Settings sections" className="sticky top-14 z-20 -mx-4 mb-4 border-b border-border/60 bg-background/90 px-4 py-2 backdrop-blur lg:hidden">
+        <div className="fade-right flex gap-2 overflow-x-auto pr-8 [scrollbar-width:none]">
         {items.map((n) => (
           <a key={n.id} href={`#${n.id}`} className="shrink-0 rounded-full border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground">{n.label}</a>
         ))}
+        </div>
       </nav>
       <nav aria-label="Settings sections" className="sticky top-8 hidden self-start lg:block">
         <ul className="space-y-0.5">
@@ -170,11 +172,11 @@ export default function SettingsPage() {
                 placeholder="e.g. 3429940"
                 className="h-11 min-w-0 flex-1 basis-40 rounded-xl border border-border bg-background px-4 text-base outline-none sm:text-sm focus:border-brand/60"
               />
-              <button onClick={saveId} disabled={busy} className="press h-11 rounded-md bg-grad glow px-4 text-sm font-bold uppercase tracking-wide hover:brightness-110 disabled:opacity-40">
+              <button onClick={saveId} disabled={busy} className="press h-11 rounded-md bg-grad glow px-4 text-sm font-bold uppercase tracking-wide hover:brightness-110 disabled:opacity-60">
                 Save
               </button>
               {saved != null && (
-                <button onClick={sync} disabled={busy} className="inline-flex h-11 items-center gap-2 rounded-md border border-border px-4 text-sm font-medium hover:border-brand/60 disabled:opacity-40">
+                <button onClick={sync} disabled={busy} className="inline-flex h-11 items-center gap-2 rounded-md border border-border px-4 text-sm font-medium hover:border-brand/60 disabled:opacity-60">
                   {busy ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}Sync now
                 </button>
               )}
@@ -182,7 +184,7 @@ export default function SettingsPage() {
             <p className="mt-1.5 text-xs text-muted-foreground">
               From your team&apos;s URL on the FPL site: fantasy.premierleague.com/entry/<b>ID</b>/event/… Your team syncs every 2 hours on its own.
             </p>
-            {msg && <p className="mt-3 text-sm text-amber-500">{msg}</p>}
+            {msg && <p className="mt-3 text-sm text-amber-600 dark:text-amber-500">{msg}</p>}
             <p className="mt-4 flex items-start gap-1.5 text-xs text-muted-foreground">
               <Lock className="mt-0.5 size-3.5 shrink-0 text-brand" />
               <span>

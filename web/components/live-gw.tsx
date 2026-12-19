@@ -72,6 +72,22 @@ export function LiveBadge({ playerId, gw }: { playerId: number; gw: number }) {
   );
 }
 
+// Points-scored half of the pitch's total bar: FPL's own count (captain, chip and auto-subs in; hits shown apart).
+export function LiveTotal({ gw }: { gw: number }) {
+  const d = React.useContext(LiveCtx)?.data;
+  const on = d?.gw === gw && d.status !== "upcoming" ? d : null;
+  const chip = on?.notes.find((n) => n.startsWith("Chip active: "))?.slice(13); // says why a bench counted
+  return (
+    <div className="bg-zinc-900 px-2 py-1 text-white">
+      <div className="flex items-center justify-center gap-1 text-[11px] font-semibold leading-4">
+        {on?.status === "live" && <span className="size-1.5 animate-pulse rounded-full bg-emerald-400" />}GW{gw} points
+      </div>
+      <div className="font-display text-2xl leading-7 tabular-nums">{on ? on.live : "–"}</div>
+      <div className="text-[10px] font-medium leading-3 text-white/80">{on ? `${on.status === "live" ? "so far" : "final"}${chip ? ` · ${chip}` : ""}${on.hits ? `, before −${on.hits} hit` : ""}` : "\u00a0"}</div>
+    </div>
+  );
+}
+
 // Live GW panel (reads LiveProvider).
 export function LiveGw() {
   const ctx = React.useContext(LiveCtx);
@@ -155,9 +171,9 @@ export function LiveGw() {
               <tr key={p.id} className={`border-t border-border/40 ${i === xi.length ? "border-t-2" : ""} ${p.mult === 0 ? "text-muted-foreground" : ""}`}>
                 <td className="py-1.5 pr-3">
                   <PlayerLink id={p.id} name={p.name} /> <span className="text-xs text-muted-foreground">{p.team} · {p.pos}</span>
-                  {p.mult > 1 && <span className="ml-1.5 rounded bg-emerald-500/15 px-1.5 py-0.5 text-xs text-emerald-500">{p.mult === 3 ? "TC" : "C"}</span>}
-                  {p.subbedIn && <span className="ml-1.5 text-xs text-emerald-500">sub on</span>}
-                  {p.subbedOut && <span className="ml-1.5 text-xs text-amber-500">subbed off</span>}
+                  {p.mult > 1 && <span className="ml-1.5 rounded bg-emerald-500/15 px-1.5 py-0.5 text-xs text-emerald-600 dark:text-emerald-500">{p.mult === 3 ? "TC" : "C"}</span>}
+                  {p.subbedIn && <span className="ml-1.5 text-xs text-emerald-600 dark:text-emerald-500">sub on</span>}
+                  {p.subbedOut && <span className="ml-1.5 text-xs text-amber-600 dark:text-amber-500">subbed off</span>}
                 </td>
                 <td className="py-1.5 pr-3 text-xs">{STATE[p.state]}</td>
                 <td className="py-1.5 pr-3 text-right tabular-nums">{p.minutes}</td>

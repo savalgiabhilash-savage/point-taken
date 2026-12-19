@@ -50,7 +50,7 @@ export function LockBan({ lock: lock0, ban: ban0, disabled, onReplan }: { lock: 
   };
 
   const chip = (p: Pinned, kind: "lock" | "ban") => (
-    <span key={p.id} className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs ${kind === "lock" ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200" : "border-rose-500/40 bg-rose-500/10 text-rose-200"}`}>
+    <span key={p.id} className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs ${kind === "lock" ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200" : "border-rose-500/40 bg-rose-500/10 text-rose-800 dark:text-rose-200"}`}>
       {kind === "lock" ? <Lock className="size-3" /> : <Ban className="size-3" />}{p.name}
       <button type="button" aria-label={`Remove ${p.name}`} disabled={disabled} onClick={() => (kind === "lock" ? setLock : setBan)((l) => l.filter((x) => x.id !== p.id))}><X className="size-3" /></button>
     </span>
@@ -68,7 +68,7 @@ export function LockBan({ lock: lock0, ban: ban0, disabled, onReplan }: { lock: 
         <input value={q} onChange={(e) => setQ(e.target.value)} disabled={disabled} placeholder="Search a player…" aria-label="Search a player to lock or ban"
           className="h-9 w-56 rounded-md border border-border bg-background px-3 text-sm outline-none focus:border-brand" />
         {dirty ? (
-          <button type="button" onClick={save} disabled={disabled || saving} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-brand bg-brand-soft px-3 text-sm font-semibold disabled:opacity-40">
+          <button type="button" onClick={save} disabled={disabled || saving} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-brand bg-brand-soft px-3 text-sm font-semibold disabled:opacity-60">
             {saving ? <Loader2 className="size-4 animate-spin" /> : null}Save &amp; re-plan
           </button>
         ) : null}

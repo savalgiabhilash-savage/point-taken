@@ -3,9 +3,11 @@ import Link from "next/link";
 import { PageHeader } from "@/components/shell";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { myLeagues, rivalView, type KeyPlayer, type RivalView } from "@/lib/rivals";
+import { asLeagues } from "@/lib/play-style";
 import { playerHref } from "@/lib/player-slug";
 import { planOf } from "@/lib/rival-route";
 import { RivalRoute } from "@/components/rival-route";
+import { NavSelect } from "@/components/nav-select";
 import { Paywall } from "@/components/paywall";
 import { proAccess } from "@/lib/billing";
 
@@ -65,11 +67,14 @@ export default async function LeaguesPage({ searchParams }: { searchParams: Prom
   let error = "";
   let leagues: Awaited<ReturnType<typeof myLeagues>>["leagues"] = [];
   try {
-    const [mine, { data: runs }] = await Promise.all([
+    const [mine, { data: runs }, { data: prof }] = await Promise.all([
       myLeagues(entryId),
       sb.from("optimizer_runs").select("gw, suggested_squad, transfers").eq("user_id", auth.user.id).order("created_at", { ascending: false }).limit(1),
+      sb.from("profiles").select("style_dials").eq("id", auth.user.id).maybeSingle(),
     ]);
-    leagues = mine.leagues;
+    // The leagues chosen for the mini-league goal come first.
+    const chosen = asLeagues(prof?.style_dials);
+    leagues = [...mine.leagues].sort((a, b) => Number(chosen.includes(b.id)) - Number(chosen.includes(a.id)));
     const pick = leagues.find((l) => String(l.id) === sp.l) ?? leagues[0];
     if (pick && mine.gw) view = await rivalView(sb, entryId, pick, mine.gw, planOf(runs?.[0] as Parameters<typeof planOf>[0], (st?.[0]?.bank as number | null) ?? null), Number(sp.t) || null);
   } catch (e) {
@@ -87,11 +92,9 @@ export default async function LeaguesPage({ searchParams }: { searchParams: Prom
   return wrap(
     <>
       {leagues.length > 1 ? (
-        <nav className="mt-5 flex flex-wrap gap-1.5" aria-label="Leagues">
-          {leagues.map((l) => (
-            <Link key={l.id} href={`/leagues?l=${l.id}`} className={`rounded-full border px-3 py-1.5 text-sm ${l.id === view!.league.id ? "border-brand bg-brand-soft" : "border-border text-muted-foreground hover:text-foreground"}`}>{l.name}</Link>
-          ))}
-        </nav>
+        <div className="mt-5">
+          <NavSelect label="League" value={`/leagues?l=${view.league.id}`} options={leagues.map((l) => ({ href: `/leagues?l=${l.id}`, label: `${l.name} (${l.members})` }))} />
+        </div>
       ) : null}
 
       <section className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -111,10 +114,10 @@ export default async function LeaguesPage({ searchParams }: { searchParams: Prom
       {access && view.route ? <RivalRoute r={view.route} rows={view.rows} leagueId={view.league.id} nextGw={view.nextGw} gwsLeft={view.gwsLeft} /> : null}
 
       <section className="mt-6 overflow-x-auto rounded-2xl border border-border">
-        <table className="w-full min-w-[640px] text-sm">
+        <table className="w-full min-w-[760px] text-sm">
           <thead>
             <tr className="bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
-              <th className="px-3 py-2">#</th><th className="px-3 py-2">Team</th><th className="px-3 py-2 text-right">Total</th><th className="px-3 py-2 text-right">Gap</th>
+              <th className="px-3 py-2">#</th><th className="px-3 py-2">Team</th><th className="px-3 py-2 text-right">GW{view.nextGw} proj.</th><th className="px-3 py-2 text-right" title={`League rank now → after GW${view.nextGw}`}>Proj. rank</th><th className="px-3 py-2 text-right">Total</th><th className="px-3 py-2 text-right">Gap</th>
               <th className="px-3 py-2 text-right">GW{view.gw}</th><th className="px-3 py-2">Captain</th><th className="px-3 py-2">Chips left</th>{access ? <><th className="px-3 py-2 text-right" title="Your chance to finish above them">You pass</th><th className="px-3 py-2 text-right">Win</th></> : null}
             </tr>
           </thead>
@@ -123,10 +126,12 @@ export default async function LeaguesPage({ searchParams }: { searchParams: Prom
               <tr key={r.entry} className={`border-t border-border/60 ${r.me ? "bg-brand-soft" : ""}`}>
                 <td className="px-3 py-2 tabular-nums text-muted-foreground">{r.rank}</td>
                 <td className="px-3 py-2"><div className="font-medium">{r.team}</div><div className="text-xs text-muted-foreground">{r.manager}</div></td>
+                <td className="px-3 py-2 text-right tabular-nums"><b>{r.projNext == null ? "—" : r.projNext.toFixed(1)}</b>{r.projGwRank != null ? <div className="whitespace-nowrap text-xs text-muted-foreground">#{r.projGwRank} this GW</div> : null}</td>
+                <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{r.projRank == null ? "—" : <>{r.rank} → <b className={r.projRank < r.rank ? "text-emerald-300" : r.projRank > r.rank ? "text-rose-300" : ""}>{r.projRank}</b></>}</td>
                 <td className="px-3 py-2 text-right font-mono tabular-nums">{r.total}</td>
                 <td className={`px-3 py-2 text-right font-mono tabular-nums ${r.me ? "text-muted-foreground" : r.gap > 0 ? "text-rose-300" : "text-emerald-300"}`}>{r.me ? "—" : `${r.gap > 0 ? "+" : ""}${r.gap}`}</td>
                 <td className="px-3 py-2 text-right font-mono tabular-nums">{r.lastGw}</td>
-                <td className="px-3 py-2">{r.captain ?? "—"}{r.chipPlayed ? <span className="ml-1 rounded bg-amber-400/15 px-1 text-[10px] text-amber-200">{r.chipPlayed}</span> : null}</td>
+                <td className="px-3 py-2">{r.captain ?? "—"}{r.chipPlayed ? <span className="ml-1 rounded bg-amber-400/15 px-1 text-[10px] text-amber-800 dark:text-amber-200">{r.chipPlayed}</span> : null}</td>
                 <td className="px-3 py-2"><div className="flex gap-1">{r.chipsLeft.length ? r.chipsLeft.map((c) => <span key={c} className="rounded border border-border px-1 text-[10px]">{c}</span>) : <span className="text-xs text-muted-foreground">none</span>}</div></td>
                 {access ? <><td className="px-3 py-2 text-right font-mono tabular-nums">{r.beatPct == null ? "—" : `${Math.round(r.beatPct)}%`}</td><td className="px-3 py-2 text-right font-mono tabular-nums">{r.winPct < 1 && r.winPct > 0 ? "<1" : Math.round(r.winPct)}%</td></> : null}
               </tr>
@@ -134,6 +139,17 @@ export default async function LeaguesPage({ searchParams }: { searchParams: Prom
           </tbody>
         </table>
       </section>
+      <p className="mt-2 text-xs text-muted-foreground">
+        Assumes rivals keep the 15 they had at the GW{view.gw} deadline and pick their best XI and captain; no transfers, hits or chips. You: {view.planned ? "your plan for the week, transfers included" : "your last team, picked the same way"}.
+      </p>
+      <Notes label="How the projections work" className="mt-1">
+        <ul>
+          <li>• GW{view.nextGw} proj.: our projected points for the XI, with the captain counted twice; points hits aren&apos;t taken off</li>
+          <li>• Proj. rank: league rank now → after adding those points to each season total</li>
+          <li>• FPL hides rivals&apos; transfers and chips until the deadline, so a rival who makes good moves will do better than shown</li>
+          <li>• A rival who played a Free Hit last week goes back to the squad they had before it</li>
+        </ul>
+      </Notes>
 
       {access ? (
       <section className="mt-6 grid gap-4 md:grid-cols-2">

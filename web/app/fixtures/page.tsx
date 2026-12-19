@@ -15,7 +15,7 @@ export default async function FixturesPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const view = (["overall", "attack", "defence"] as View[]).find((v) => v === sp.view) ?? "overall";
   const h = [1, 3, 5, 8].includes(Number(sp.h)) ? Number(sp.h) : 5;
-  const { teams, gws } = await loadTicker(createSupabaseServerClient());
+  const { teams, gws, xgGws } = await loadTicker(createSupabaseServerClient());
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6 sm:py-8">
       <PageHeader title="Fixture Ticker">
@@ -23,10 +23,11 @@ export default async function FixturesPage({ searchParams }: { searchParams: Pro
           <li>• How easy each club&apos;s next fixtures are, from the opponent&apos;s current form ({Math.round(FORM_W * 100)}%) and the model ({100 - Math.round(FORM_W * 100)}%)</li>
           <li>• Attack view for forwards and midfielders, Defence for clean sheets, Overall for both</li>
           <li>• Colours are relative: each fixture is ranked against all the others shown, in five equal bands</li>
-          <li>• Clubs with the easiest run over your horizon are at the top; tap a fixture for the numbers</li>
+          <li>• xG and xGC: expected goals for and against, totalled over the last 3 gameweeks (played) and the next 3 (our model)</li>
+          <li>• Clubs with the easiest run over your horizon are at the top; tap an xG heading to sort by it, or a fixture for the numbers</li>
         </ul>
       </PageHeader>
-      <FixtureTicker teams={teams} gws={gws} formGames={FORM_GAMES} formWeight={FORM_W} initialView={view} initialH={h} />
+      <FixtureTicker teams={teams} gws={gws} xgGws={xgGws} formGames={FORM_GAMES} formWeight={FORM_W} initialView={view} initialH={h} />
     </main>
   );
 }

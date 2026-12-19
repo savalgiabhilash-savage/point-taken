@@ -49,7 +49,7 @@ export function PageHeader({ title, right, children }: { title: React.ReactNode;
                 <span className="inline-block skew-x-12 text-[11px] font-bold uppercase tracking-[0.16em] text-[#06132a]">{s.label}</span>
               </span>
             )}
-            <h1 className="mt-1 font-display text-[30px] leading-tight sm:mt-2 sm:text-[40px]">
+            <h1 className="mt-1 font-display text-[26px] leading-tight min-[380px]:text-[30px] sm:mt-2 sm:text-[40px]">
               {title}
               {children && (
                 <button
@@ -92,8 +92,14 @@ export function SectionPills() {
 function SubTabs({ pages, path, className }: { pages: { href: string; label: string }[]; path: string; className: string }) {
   // The longest matching page is the active one (/lab/decisions is Decisions, not also My model at /lab).
   const current = pages.filter((p) => path === p.href || path.startsWith(p.href + "/")).sort((a, b) => b.href.length - a.href.length)[0]?.href;
+  // Bring the active page's pill fully into view (it could sit half hidden at the edge).
+  const nav = React.useRef<HTMLElement>(null);
+  React.useEffect(() => {
+    const on = nav.current?.querySelector<HTMLElement>("[aria-current]");
+    if (nav.current && on) nav.current.scrollLeft = on.offsetLeft - nav.current.offsetLeft - (nav.current.clientWidth - on.offsetWidth) / 2;
+  }, [current, pages.length]);
   return (
-    <nav aria-label="Section" className={`fade-right -mx-1 gap-2 overflow-x-auto px-1 pb-1 pr-8 [scrollbar-width:none] ${className}`}>
+    <nav ref={nav} aria-label="Section" className={`fade-right -mx-1 gap-2 overflow-x-auto px-1 pb-1 pr-8 [scrollbar-width:none] ${className}`}>
       {pages.map((p) => {
         const active = p.href === current;
         return (

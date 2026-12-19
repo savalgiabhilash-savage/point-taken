@@ -48,8 +48,7 @@ function EmptySlot({ onClick }: { onClick: () => void }) {
       <button
         type="button"
         onClick={onClick}
-        className="flex aspect-[0.72] w-full max-w-[230px] flex-col items-center justify-center gap-2 border-2 border-dashed border-border text-muted-foreground hover:border-brand/60 hover:text-foreground"
-        style={{ clipPath: "polygon(0 7%, 14% 0, 86% 0, 100% 7%, 100% 87%, 50% 100%, 0 87%)" }}
+        className="flex aspect-[0.72] w-full max-w-[230px] flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border text-muted-foreground hover:border-brand/60 hover:text-foreground"
       >
         <Plus className="size-6" aria-hidden />
         <span className="font-display text-sm">Add player</span>

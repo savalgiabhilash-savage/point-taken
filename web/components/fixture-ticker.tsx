@@ -17,19 +17,28 @@ const HORIZONS = [1, 3, 5, 8] as const;
 const BANDS = [
   { label: "Very hard", cls: "bg-rose-500 text-rose-950" },
   { label: "Hard", cls: "bg-orange-400 text-orange-950" },
-  { label: "Medium", cls: "bg-slate-500/70 text-slate-50" },
+  { label: "Medium", cls: "bg-slate-300 text-slate-900 dark:bg-slate-500/70 dark:text-slate-50" },
   { label: "Easy", cls: "bg-lime-300 text-lime-950" },
   { label: "Very easy", cls: "bg-emerald-500 text-emerald-950" },
 ];
 
+// xG columns: totals over 3 GWs. `low` = a low number is the good one (goals conceded), so it sorts up.
+type XgKey = keyof TickerTeam["xg"];
+const XG_COLS: { key: XgKey; label: string; low?: boolean }[] = [
+  { key: "lastFor", label: "xG" }, { key: "lastAgainst", label: "xGC", low: true },
+  { key: "nextFor", label: "xG" }, { key: "nextAgainst", label: "xGC", low: true },
+];
+const span = (g: number[]) => (g.length > 1 ? `GW${g[0]}–${g[g.length - 1]}` : g.length ? `GW${g[0]}` : "");
+
 const ease = (f: TickerFixture, v: View) => (v === "attack" ? f.gf : v === "defence" ? -f.ga : f.gf - f.ga);
 
-export function FixtureTicker({ teams, gws, formGames, formWeight, initialView = "overall", initialH = 5 }: {
-  teams: TickerTeam[]; gws: number[]; formGames: number; formWeight: number; initialView?: View; initialH?: number;
+export function FixtureTicker({ teams, gws, xgGws, formGames, formWeight, initialView = "overall", initialH = 5 }: {
+  teams: TickerTeam[]; gws: number[]; xgGws: number[]; formGames: number; formWeight: number; initialView?: View; initialH?: number;
 }) {
   const [view, setView] = React.useState<View>(initialView);
   const [h, setH] = React.useState<number>(initialH);
   const [sel, setSel] = React.useState<{ team: TickerTeam; f: TickerFixture } | null>(null);
+  const [sort, setSort] = React.useState<XgKey | null>(null); // null = easiest run first
   const shown = gws.slice(0, Math.min(h, gws.length));
 
   // Percentile of every fixture in view (0 = hardest, 1 = easiest), then its band.
@@ -56,6 +65,8 @@ export function FixtureTicker({ teams, gws, formGames, formWeight, initialView =
       .sort((a, b) => b.run - a.run);
     return { pct: pctOf, rows };
   }, [teams, shown, view]);
+  const col = XG_COLS.find((c) => c.key === sort);
+  const list = col ? [...rows].sort((a, b) => ((a.t.xg[col.key] ?? 0) - (b.t.xg[col.key] ?? 0)) * (col.low ? 1 : -1)) : rows;
   const band = (f: TickerFixture) => BANDS[Math.min(4, Math.floor(pct(ease(f, view)) * 5))];
   const v = VIEWS.find((x) => x.key === view)!;
 
@@ -85,30 +96,41 @@ export function FixtureTicker({ teams, gws, formGames, formWeight, initialView =
       </div>
 
       {/* ticker */}
-      {/* Fixed columns: team and run keep their size, the GWs share the rest. Only as wide as the GWs shown need, so 1 and 3 GWs
-          fit a phone without sideways scrolling, and a single GW doesn't stretch across a desktop. */}
-      <div className={`overflow-x-auto rounded-2xl border border-border bg-card ${shown.length === 1 ? "max-w-lg" : ""}`}>
-        <table className="w-full table-fixed border-separate border-spacing-0 text-sm" style={{ minWidth: 148 + shown.length * 60 }}>
+      {/* Fixed columns: team and run keep their size, the GWs share the rest. Only as wide as the GWs shown need, so the
+          next few GWs fit a phone (the xG columns are a swipe away), and a single GW doesn't stretch across a desktop. */}
+      <div className={`overflow-x-auto rounded-2xl border border-border bg-card ${shown.length === 1 ? "max-w-2xl" : ""}`}>
+        <table className="w-full table-fixed border-separate border-spacing-0 text-sm" style={{ minWidth: 148 + shown.length * 60 + XG_COLS.length * 46 }}>
           <colgroup>
             <col className="w-[100px]" />
             <col className="w-[48px] sm:w-[120px]" />
             {shown.map((g) => <col key={g} />)}
+            {XG_COLS.map((c) => <col key={c.key} className="w-[46px] sm:w-[60px]" />)}
           </colgroup>
           <thead>
             <tr className="text-[11px] uppercase tracking-wide text-muted-foreground">
-              <th className="sticky left-0 z-10 bg-card px-3 py-2 text-left font-medium">Team</th>
-              <th className="px-2 py-2 text-left font-medium" title="0–10: average ease of the run (a double gameweek counts both games, a blank counts 0)">
-                Run
+              <th rowSpan={2} className="sticky left-0 z-10 bg-card px-3 py-2 text-left font-medium">Team</th>
+              <th rowSpan={2} className="px-2 py-2 text-left font-medium" title="0–10: average ease of the run (a double gameweek counts both games, a blank counts 0)">
+                <button type="button" onClick={() => setSort(null)} className={`uppercase ${sort ? "" : "font-bold text-foreground"}`}>Run</button>
               </th>
               {shown.map((g) => (
-                <th key={g} className="px-1 py-2 text-center font-medium">
+                <th key={g} rowSpan={2} className="px-1 py-2 text-center font-medium">
                   GW{g}
+                </th>
+              ))}
+              {[["Last 3", xgGws], ["Next 3", gws.slice(0, 3)]].map(([l, g]) => (
+                <th key={l as string} colSpan={2} title={span(g as number[])} className="border-l border-border px-1 pt-2 text-center font-medium">{l as string}</th>
+              ))}
+            </tr>
+            <tr className="text-[11px] text-muted-foreground">
+              {XG_COLS.map((c, i) => (
+                <th key={c.key} aria-sort={sort === c.key ? (c.low ? "ascending" : "descending") : undefined} className={`pb-2 text-center font-medium ${i % 2 ? "" : "border-l border-border"}`}>
+                  <button type="button" onClick={() => setSort(sort === c.key ? null : c.key)} className={`px-1 underline decoration-dotted underline-offset-2 ${sort === c.key ? "font-bold text-foreground" : ""}`}>{c.label}</button>
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ t, run }, i) => (
+            {list.map(({ t, run }, i) => (
               <tr key={t.id}>
                 <td className="sticky left-0 z-10 border-t border-border/40 bg-card px-3 py-1.5">
                   <Link href={`/form/${t.short.toLowerCase()}`} className="flex items-center gap-2 hover:underline">
@@ -145,8 +167,8 @@ export function FixtureTicker({ teams, gws, formGames, formWeight, initialView =
                                 title={`${t.short} ${f.home ? "v" : "@"} ${f.opp} · ${b.label}`}
                                 className={`flex min-h-8 min-w-0 items-center justify-center gap-1 rounded-md px-1.5 text-xs font-bold transition-transform hover:scale-[1.04] ${b.cls} ${on ? "ring-2 ring-sky-300 ring-offset-1 ring-offset-card" : ""}`}
                               >
-                                {shown.length === 1 ? <span className="truncate">{f.oppName}</span> : f.opp}
-                                <span className="text-[9px] font-semibold opacity-70">{f.home ? "H" : "A"}</span>
+                                {shown.length === 1 ? <><span className="sm:hidden">{f.opp}</span><span className="hidden truncate sm:inline">{f.oppName}</span></> : f.opp}
+                                <span className="text-[9px] font-semibold">{f.home ? "H" : "A"}</span>
                               </button>
                             );
                           })}
@@ -155,6 +177,11 @@ export function FixtureTicker({ teams, gws, formGames, formWeight, initialView =
                     </td>
                   );
                 })}
+                {XG_COLS.map((c, i) => (
+                  <td key={c.key} className={`border-t border-t-border/40 px-1 py-1.5 text-center tabular-nums ${i % 2 ? "" : "border-l border-l-border"} ${sort === c.key ? "font-bold" : ""}`}>
+                    {t.xg[c.key]?.toFixed(1) ?? "—"}
+                  </td>
+                ))}
               </tr>
             ))}
           </tbody>
@@ -166,6 +193,9 @@ export function FixtureTicker({ teams, gws, formGames, formWeight, initialView =
       ) : (
         <p className="text-xs text-muted-foreground">• Tap any fixture to see the numbers behind its colour</p>
       )}
+      <p className="text-xs text-muted-foreground">
+        • xG = expected goals for, xGC = conceded. Totals for the last 3 gameweeks played{xgGws.length ? ` (${span(xgGws)})` : ""} and our model&apos;s next 3 ({span(gws.slice(0, 3))}). Tap a heading to sort<span className="sm:hidden">; swipe the table to see them</span>
+      </p>
     </div>
   );
 }
@@ -180,7 +210,7 @@ function Seg({ options, value, onChange }: { options: { key: string; label: stri
           role="radio"
           aria-checked={value === o.key}
           onClick={() => onChange(o.key)}
-          className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${value === o.key ? "bg-sky-500/20 text-sky-200" : "text-muted-foreground hover:text-foreground"}`}
+          className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${value === o.key ? "bg-sky-500/20 text-sky-800 dark:text-sky-200" : "text-muted-foreground hover:text-foreground"}`}
         >
           {o.label}
         </button>

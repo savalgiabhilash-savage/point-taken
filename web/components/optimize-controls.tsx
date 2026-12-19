@@ -8,7 +8,7 @@ import { toast } from "@/components/toast";
 import { Loader2 } from "lucide-react";
 import { RECOMMENDED_HORIZON, furthestSkill, replayFor } from "@/lib/horizon";
 import { RiskSwitch } from "@/components/play-style";
-import { RISK, type Style } from "@/lib/play-style";
+import { styleLabel, type Dials, type Style } from "@/lib/play-style";
 import { LockBan, type Pinned } from "@/components/lock-ban";
 
 // Horizon slider (1..gameweeks left) + "Optimize my squad" button. The optimizer is a Python MILP
@@ -20,6 +20,7 @@ export function OptimizeControls({
   userId,
   lastComputedAt,
   style = "balanced",
+  customStyle = null,
   lock = [],
   ban = [],
   chips = [],
@@ -31,6 +32,7 @@ export function OptimizeControls({
   userId: string;
   lastComputedAt: string | null;
   style?: Style;
+  customStyle?: Dials | null;
   lock?: Pinned[];
   ban?: Pinned[];
   chips?: string[]; // chips still available (user_team_state.chips_available)
@@ -109,11 +111,12 @@ export function OptimizeControls({
         <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Style</span>
         <RiskSwitch
           value={style}
+          custom={customStyle}
           disabled={busy}
           onChanged={(r) => {
             setBusy(true);
-            setMsg(`Re-planning as ${RISK[r].label} — runs in the cloud, ~1–2 min.`);
-            toast(`Re-planning as ${RISK[r].label} · ~1–2 min`, "loading", "optimize");
+            setMsg(`Re-planning as ${styleLabel(r)} — runs in the cloud, ~1–2 min.`);
+            toast(`Re-planning as ${styleLabel(r)} · ~1–2 min`, "loading", "optimize");
             follow();
           }}
         />
@@ -142,7 +145,7 @@ export function OptimizeControls({
             value={horizon}
             onChange={(e) => setHorizon(Number(e.target.value))}
             disabled={busy}
-            className="h-1.5 min-w-[140px] flex-1 cursor-pointer accent-emerald-500 disabled:opacity-40"
+            className="h-1.5 min-w-[140px] flex-1 cursor-pointer accent-emerald-500 disabled:opacity-60"
             aria-label="Number of upcoming gameweeks to plan over"
           />
           <span className="w-24 shrink-0 text-sm font-semibold tabular-nums">
@@ -152,7 +155,7 @@ export function OptimizeControls({
         <button
           onClick={optimize}
           disabled={busy}
-          className="inline-flex h-11 items-center gap-2 press rounded-md bg-grad glow px-4 text-sm font-bold uppercase tracking-wide hover:brightness-110 disabled:opacity-40"
+          className="inline-flex h-11 items-center gap-2 press rounded-md bg-grad glow px-4 text-sm font-bold uppercase tracking-wide hover:brightness-110 disabled:opacity-60"
         >
           {busy && <Loader2 className="size-4 animate-spin" />}
           {busy ? "Optimizing…" : "Optimize my squad"}
@@ -168,7 +171,7 @@ export function OptimizeControls({
           follow();
         }}
       />
-      {msg ? <p className="mt-1 text-xs text-amber-500">{msg}</p> : null}
+      {msg ? <p className="mt-1 text-xs text-amber-600 dark:text-amber-500">{msg}</p> : null}
       <div className="mt-3 rounded-lg border border-border/60 px-3 py-2 text-xs">
         <div className="flex items-center justify-between gap-2">
           <span>
@@ -179,7 +182,7 @@ export function OptimizeControls({
               type="button"
               onClick={() => setHorizon(rec)}
               disabled={busy}
-              className="rounded-md border border-emerald-500/40 px-2 py-0.5 text-emerald-300 hover:bg-emerald-500/10 disabled:opacity-40"
+              className="rounded-md border border-emerald-500/40 px-2 py-0.5 text-emerald-300 hover:bg-emerald-500/10 disabled:opacity-60"
             >
               Use {rec}
             </button>
@@ -255,7 +258,7 @@ function ChipPlayed({
               disabled={disabled}
               aria-pressed={cur === k}
               onClick={() => save(k)}
-              className={`rounded-full border px-3 py-1 text-xs disabled:opacity-40 ${
+              className={`rounded-full border px-3 py-1 text-xs disabled:opacity-60 ${
                 cur === k ? "border-emerald-500 bg-emerald-500/15 text-emerald-300" : "border-border hover:bg-muted"
               }`}
             >
@@ -267,7 +270,7 @@ function ChipPlayed({
       <p className="mt-1 text-xs text-muted-foreground">
         Activated a chip in FPL? Pick it here so the plan follows.
       </p>
-      {err ? <p className="mt-1 text-xs text-amber-500">{err}</p> : null}
+      {err ? <p className="mt-1 text-xs text-amber-600 dark:text-amber-500">{err}</p> : null}
     </div>
   );
 }

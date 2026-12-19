@@ -256,7 +256,7 @@ function OptionView({
       {squad.length ? (
         <div className="mt-5">
           <div className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Resulting squad</div>
-          <SquadPitch gk={byPos("GK")} def={byPos("DEF")} mid={byPos("MID")} fwd={byPos("FWD")} bench={squad.filter((p) => !p.is_start).map(toSP)} opponents={opponents} />
+          <SquadPitch gk={byPos("GK")} def={byPos("DEF")} mid={byPos("MID")} fwd={byPos("FWD")} bench={squad.filter((p) => !p.is_start).map(toSP)} opponents={opponents} gw={opt.gw} />
         </div>
       ) : null}
     </Panel>

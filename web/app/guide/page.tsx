@@ -42,16 +42,18 @@ const B = ({ children }: { children: React.ReactNode }) => <li>• {children}</l
 
 // One line per page, keyed by href (pages come from lib/sections.ts, so new pages show up with a fallback).
 const WHAT: Record<string, string> = {
-  "/team": "Your squad on a pitch, live points and league ranks",
+  "/team": "Your squad on a pitch with its total for last week and next, live points and league ranks",
+  "/news": "Every injury, return and article about your players, with what each article says",
   "/optimizer": "Your transfer plan: who to buy and sell, when to take a hit (Pro: several weeks ahead, the Planner, lock / ban)",
   "/chips": "The best week for each chip, and the moves it needs",
-  "/leagues": "Your mini-leagues: how to move up past any manager, gaps, rivals' captains and chips, your chance to win",
+  "/leagues": "Your mini-leagues: how to move up past any manager, projected points and rank this week, rivals' captains and chips, your chance to win",
   "/rate": "A score out of 100 for any team, its 3 weakest spots, and why each suggested move helps",
   "/review": "After each gameweek: your choices against the app's plan, in real points",
   "/players": "Every player ranked by projected points; tap one for why",
+  "/ceiling": "Who can score the most: any gameweek, or the next 3, 5, 7 or 8, highest first",
   "/form": "Who's in form, club by club",
   "/differentials": "Low-owned players we rate highly",
-  "/fixtures": "How easy each club's next 1–8 games are",
+  "/fixtures": "How easy each club's next 1–8 games are, and xG scored and conceded over the last and next 3",
   "/compare": "2 or 3 players side by side",
   "/lineups": "Every club's likely starting XI",
   "/set-pieces": "Who takes penalties, corners and free kicks",

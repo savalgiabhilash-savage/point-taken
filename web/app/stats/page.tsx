@@ -94,7 +94,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
         <section className="mt-6 space-y-4">
           <div className="flex items-center gap-3">
             <h2 className="font-display text-2xl">GW{ev.id}</h2>
-            <div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]">
+            <div className="fade-right flex gap-1.5 overflow-x-auto pb-1 pr-8 [scrollbar-width:none]">
               {[...finished].reverse().map((e) => <Link key={e.id} href={href({ gw: String(e.id) })} className={pill(e.id === ev.id)}>GW{e.id}</Link>)}
             </div>
           </div>
@@ -102,7 +102,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
             {tiles.map((t) => (
               <div key={t.h} className="rounded-xl border border-border bg-card p-3">
                 <p className="text-xs text-muted-foreground">{t.h}</p>
-                <p className="truncate font-display text-2xl">{t.v}</p>
+                <p className="break-words font-display text-2xl">{t.v}</p>
                 {t.s ? <p className="text-xs text-muted-foreground">{t.s}</p> : null}
               </div>
             ))}
@@ -143,7 +143,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
 
       <section className="mt-10">
         <h2 className="font-display text-2xl">Season leaders</h2>
-        <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]">
+        <div className="mt-3 fade-right flex gap-1.5 overflow-x-auto pb-1 pr-8 [scrollbar-width:none]">
           {STATS.map((s) => <Link key={s.key} href={href({ sort: s.key === "points" ? undefined : s.key })} className={pill(s.key === stat.key)}>{s.label}</Link>)}
         </div>
         <div className="mt-2 flex gap-1.5">

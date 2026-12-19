@@ -133,7 +133,7 @@ export function ModelLab({ gw, rows, models: models0, past }: { gw: number | nul
   const overlap = scored.xiMine.filter((p) => scored.xiPt.some((q) => q.id === p.id)).length;
   const sumT = track.reduce((s, t) => ({ m: s.m + t.mineXi, p: s.p + t.ptXi }), { m: 0, p: 0 });
 
-  const btn = "inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-sm disabled:opacity-40";
+  const btn = "inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-sm disabled:opacity-60";
   return (
     <div className="mt-4 space-y-4">
       {/* Models + presets */}

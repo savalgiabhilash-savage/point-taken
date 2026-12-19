@@ -194,11 +194,12 @@ export async function runTool(name: string, input: unknown, userId = "me", clien
     const since = new Date(Date.now() - 14 * 864e5).toISOString();
     const [{ data: news }, { data: compRow }] = await Promise.all([
       sb
-        .from("news_sentiment")
-        .select("source, url, published_at, sentiment, summary")
+        .from("player_news")
+        .select("source, url, published_at:at, sentiment, headline:detail, summary:title")
         .eq("player_id", p.fpl_id)
-        .gte("published_at", since)
-        .order("published_at", { ascending: false })
+        .eq("kind", "article")
+        .gte("at", since)
+        .order("at", { ascending: false })
         .limit(3),
       gw != null
         ? sb.from("projections").select("components").eq("model_version", MODEL_VERSION).eq("player_id", p.fpl_id).eq("gw", gw).limit(1)

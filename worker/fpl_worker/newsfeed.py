@@ -1,7 +1,7 @@
 """The saved news feed (migration 0042): every player news event kept for good, and who it matters to.
 
   record_flags     FPL status changes -> player_news. Run after players are written (flags.py, refresh.py).
-  record_articles  the news job's reads (news_sentiment, replaced each run) -> player_news.
+  record_articles  the articles the news job read (articles.py): what each reports, with its headline and link.
   record_effect    his projection after the event, once the model has run with it (model.py).
   link             events about players a user watches -> user_news, marked `sent` when push_log says it was pushed.
 
@@ -112,17 +112,14 @@ def record_flags(sb, bootstrap: dict | None = None) -> None:
 
 
 @_safe
-def record_articles(sb) -> None:
-    rows = sb.table("news_sentiment").select("player_id, source, url, published_at, sentiment, summary").execute().data
+def record_articles(sb, found: list[dict]) -> None:
     now, deadlines, out = datetime.now(timezone.utc), _deadlines(sb), []
-    for r in rows:
-        if not r.get("url") or not r.get("summary"):
-            continue
-        at = min(_t(r["published_at"]), now) if r.get("published_at") else now
+    for r in found:
+        at = _t(r["published_at"])
         out.append({"ref": f"news:{r['player_id']}:{r['url']}", "player_id": r["player_id"], "gw": _event_gw(deadlines, at, now),
-                    "kind": "article", "title": r["summary"], "sentiment": r.get("sentiment"),
-                    "source": r.get("source") or "Google News", "url": r["url"], "at": at.isoformat()})
-    print(f"  news feed: {_store(sb, out)} article(s) checked")
+                    "kind": "article", "title": r["title"], "detail": r["detail"], "sentiment": r["sentiment"],
+                    "source": r["source"], "url": r["url"], "at": at.isoformat()})
+    print(f"  news feed: {_store(sb, out)} article(s) saved")
 
 
 @_safe

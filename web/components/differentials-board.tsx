@@ -62,7 +62,7 @@ export function DifferentialsBoard({ picks, horizon, nextGw }: { picks: Differen
         {answers.map(({ icon: Icon, label, d, text }) => (
           <PlayerLink key={label} id={d.card.id} name={d.card.name} className="min-w-0 rounded-2xl border border-border bg-card p-3 text-left transition-colors hover:border-brand">
             <span className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground"><Icon className="size-3.5 shrink-0 text-brand" />{label}</span>
-            <span className="mt-1 block truncate font-display text-xl">{d.card.name}</span>
+            <span className="mt-1 block break-words font-display text-xl">{d.card.name}</span>
             <span className="block truncate text-xs text-muted-foreground">{d.card.team} · {d.card.pos} · {d.own.toFixed(1)}% own</span>
             <span className="mt-1 block text-sm font-semibold">{text(d)}</span>
           </PlayerLink>
@@ -70,10 +70,10 @@ export function DifferentialsBoard({ picks, horizon, nextGw }: { picks: Differen
       </section>
 
       <div className="mt-6 space-y-2">
-        <div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]" role="group" aria-label="Position">
+        <div className="flex flex-wrap gap-1.5 pb-1" role="group" aria-label="Position">
           {POS.map((p) => <button key={p} type="button" aria-pressed={pos === p} onClick={() => setPos(p)} className={chip(pos === p)}>{p}</button>)}
         </div>
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]" role="group" aria-label="Sort by">
+        <div className="flex flex-wrap items-center gap-1.5 pb-1" role="group" aria-label="Sort by">
           <span className="shrink-0 text-xs text-muted-foreground">Sort</span>
           {SORTS.map((s) => <button key={s.key} type="button" aria-pressed={sort === s.key} onClick={() => setSort(s.key)} className={chip(sort === s.key)}>{s.label}</button>)}
         </div>
@@ -122,7 +122,7 @@ function Pick({ d, horizon }: { d: Differential; horizon: number }) {
       <div className="mt-3 grid auto-cols-fr grid-flow-col gap-1" aria-label="Fixtures">
         {card.fixtures.map((f, i) => (
           <span key={i} title={`GW${f.gw}${f.fdr != null ? ` · difficulty ${f.fdr.toFixed(1)}` : ""}`} className={`min-w-0 rounded-md py-1 text-center text-[11px] font-semibold leading-tight ${fdrCls(f.fdr)}`}>
-            <span className="block text-[9px] font-medium opacity-70">GW{f.gw}</span>{f.opp}
+            <span className="block text-[9px] font-medium">GW{f.gw}</span>{f.opp}
           </span>
         ))}
       </div>

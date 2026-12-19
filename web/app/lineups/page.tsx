@@ -85,8 +85,8 @@ export default async function LineupsPage() {
           </nav>
           <div className="mt-5 grid gap-4 md:grid-cols-2">
             {clubs.map(({ t, xi, ins, outs, conf, url }) => (
-              <section key={t.fpl_id} id={t.short_name} className="scroll-mt-20 rounded-xl border border-border bg-card p-4">
-                <div className="flex items-baseline gap-2">
+              <section key={t.fpl_id} id={t.short_name} className="min-w-0 scroll-mt-20 rounded-xl border border-border bg-card p-4">
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                   <h2 className="font-display text-xl">{t.name}</h2>
                   {conf != null ? <span className="text-xs text-muted-foreground">{Math.round(conf * 100)}% confident</span> : null}
                   {url ? <a href={url} target="_blank" rel="noopener noreferrer nofollow" className="ml-auto text-xs text-brand hover:underline">{host(url)}</a> : null}
@@ -98,7 +98,7 @@ export default async function LineupsPage() {
                       return row.length ? (
                         <div key={pos} className="flex items-start gap-2">
                           <span className="w-9 shrink-0 pt-1 text-[11px] font-semibold text-muted-foreground">{pos}</span>
-                          <div className="flex flex-wrap gap-1.5">{row.map((p) => chip(p, ins.includes(p)))}</div>
+                          <div className="flex min-w-0 flex-wrap gap-1.5">{row.map((p) => chip(p, ins.includes(p)))}</div>
                         </div>
                       ) : null;
                     })}

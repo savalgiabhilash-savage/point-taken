@@ -15,7 +15,7 @@ export const RISK: Record<Risk, { label: string; blurb: string }> = {
 export const GOALS: Record<Goal, { label: string; links: { href: string; label: string }[] }> = {
   this_gw: { label: "Best score this gameweek", links: [{ href: "/best", label: "Best XI" }, { href: "/team", label: "Captain & bench" }] },
   long_term: { label: "Plan transfers for the coming weeks", links: [{ href: "/optimizer", label: "Transfer plan" }, { href: "/fixtures", label: "Fixtures" }] },
-  mini_league: { label: "Beat my mini-league", links: [{ href: "/team", label: "League gaps" }, { href: "/differentials", label: "Differentials" }] },
+  mini_league: { label: "Beat my mini-league", links: [{ href: "/leagues", label: "Rivals" }, { href: "/differentials", label: "Differentials" }] },
   rank: { label: "Climb my overall rank", links: [{ href: "/optimizer", label: "Transfer plan" }, { href: "/form", label: "In-form picks" }] },
   chips: { label: "Get the most from my chips", links: [{ href: "/chips", label: "Chips" }, { href: "/optimizer", label: "Plan" }] },
 };
@@ -93,6 +93,23 @@ export function asDials(v: unknown, risk: Risk): Dials {
   const o = v as Record<string, unknown>;
   const one = (k: Dial): DialValue => (o[k] === -1 || o[k] === 1 ? (o[k] as DialValue) : 0);
   return { captain: one("captain"), hits: one("hits"), rotation: one("rotation"), template: one("template") };
+}
+
+/** The user's own mix, kept in style_dials.custom while a preset is in use; null if they never made one. */
+export function savedCustom(styleDials: unknown, risk: Risk): Dials | null {
+  const now = asDials(styleDials, risk);
+  if (styleOf(now) === "custom") return now;
+  const kept = (styleDials as { custom?: unknown } | null)?.custom;
+  return kept ? asDials(kept, risk) : null;
+}
+
+// Choosing leagues is off until the season replays show the tie-break doesn't lose points (worker: leagues.LIVE).
+export const LEAGUE_GOAL = false;
+
+/** The mini-leagues chosen for the goal "Beat my mini-league" (style_dials.leagues; worker leagues.py). */
+export function asLeagues(v: unknown): number[] {
+  const l = Array.isArray(v) ? v : (v as { leagues?: unknown } | null)?.leagues;
+  return Array.isArray(l) ? [...new Set(l.filter((x): x is number => Number.isInteger(x) && x > 0))].sort((a, b) => a - b).slice(0, 10) : [];
 }
 
 /** Safe / Balanced / Bold when the dials match a preset, else custom. */

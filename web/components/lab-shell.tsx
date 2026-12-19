@@ -74,5 +74,5 @@ export function LabGate({ signedIn, title }: { signedIn: boolean; title: string 
 }
 
 export function NeedsMigration() {
-  return <p className="mt-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">Saving needs the latest database migration. You can still try everything below.</p>;
+  return <p className="mt-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-800 dark:text-amber-200">Saving needs the latest database migration. You can still try everything below.</p>;
 }

@@ -43,7 +43,7 @@ export function DeleteAccount() {
             aria-label="Type DELETE to confirm"
             className="h-9 w-36 rounded-md border border-border bg-background px-3 text-sm"
           />
-          <button type="button" onClick={del} disabled={typed !== "DELETE" || busy} className="press rounded-md bg-rose-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-40">
+          <button type="button" onClick={del} disabled={typed !== "DELETE" || busy} className="press rounded-md bg-rose-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-60">
             {busy ? <Loader2 className="size-4 animate-spin" /> : "Delete for good"}
           </button>
           <button type="button" onClick={() => { setOpen(false); setTyped(""); }} className="text-xs text-muted-foreground">Cancel</button>
