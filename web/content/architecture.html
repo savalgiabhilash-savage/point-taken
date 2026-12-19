@@ -150,7 +150,7 @@ ul.lede{font-size:16px;color:var(--muted);max-width:66ch;padding-left:20px}
     <li>It describes what the code does today, including where that differs from what it was meant to do</li>
   </ul>
   <div class="meta">
-    <span>doc rev 125</span>
+    <span>doc rev 126</span>
     <span>updated 2026-12-19</span>
     <span>code @ all fixed except H7</span>
     <span>model rules-v9</span>
@@ -436,7 +436,7 @@ ul.lede{font-size:16px;color:var(--muted);max-width:66ch;padding-left:20px}
     <li>Blank gameweeks write no row</li>
     <li>The next GW is FPL's <code>is_next</code> event (the next deadline), and the pipeline writes every GW from there to GW38</li>
     <li>Each run also deletes projections for GWs that have started, so "lowest GW in <code>projections</code>" is always the next deadline</li>
-    <li>Write order (PT-11, 2026-12-17): the new rows are upserted first; only then are players no longer projected deleted, per GW, then past GWs and other model versions. A failed write leaves the previous projections in place instead of an empty GW Upserts retry after 5, 20 and 60 s on a statement timeout, deadlock, lock timeout or dropped connection (<code>db._with_retry</code>, 2026-12-19); any other error fails at once.</li>
+    <li>Write order (PT-11, 2026-12-17): the new rows are upserted first; only then are players no longer projected deleted, per GW, then past GWs and other model versions. A failed write leaves the previous projections in place instead of an empty GW Every worker read and write (<code>db.get_client</code>, rev 126) retries after 5, 20 and 60 s on a statement timeout, deadlock, lock timeout or dropped connection; plain inserts and function calls are not repeated after a dropped connection, since they could run twice. Upserts no longer send the saved rows back (about 17 MB a refresh), and projections are written 200 rows at a time.</li>
   </ul>
   <figure>
     <div class="fig">
@@ -1423,6 +1423,7 @@ blend:   xG = 0.75·odds + 0.25·fitted where odds are published, else fitted</c
     <li><span class="d">2026-10-18</span><br>rules-v7: crowd signal (ownership + net transfers) added to every projection, shown as its own breakdown line; better RMSE, ranking and top-20 points in all three out-of-sample seasons. Player-level xG cap tested and left off.</li>
     <li><span class="d">2026-10-18</span><br>Optimizer: Wildcard valued with the free transfers you'd keep making after the rebuild (+94 pts over three replayed seasons); solver pinned to one thread so plans are reproducible; bench weight split GK / outfield (both kept at 0.1 after testing).</li>
     <li><span class="d">2026-10-18</span><br>Team form re-tested (faster half-life, goals blended with xG) on next-GW and 1–3-GW-ahead projections over four seasons: no gain, current setting kept. Match scores now flow into the team model data (switch <code>GOALS_WEIGHT</code>, off).</li>
+    <li><span class="d">2026-12-19</span><br><b>Database timeouts</b>: an on-demand plan failed at 10:21 UTC because it read the projections while a refresh was rewriting them, and reads had no retry. Every worker database call now retries, upserts stop returning the saved rows, and projections are written in smaller batches.</li>
     <li><span class="d">2026-12-19</span><br><b>Article insights, Ceiling page, team totals, light mode</b>: each news item is written from its own article. New <code>/ceiling</code>. Every pitch shows the team&apos;s projected total, and My Team last week&apos;s points. Rivals gains projected points and rank, and dropdowns. Fixtures gains xG and xGC for the last and next 3 gameweeks. The custom style survives switching to a preset. Light mode and cut-off buttons fixed on every screen, the logged-out phone header included.</li>
     <li><span class="d">2026-12-19</span><br><b>Gameweek review, plan-change alerts after every run, folded notes</b>: new <code>/review</code> compares your choices with the app&apos;s saved plan in real points. Plan-change alerts lose the 48 h limit, cover the Free Hit team and line-up, run after on-demand plans too, and compare with the latest plan (a plan that changed and changed back used to stay silent). Database writes retry on timeouts (a statement timeout failed the 08:20 UTC refresh on 19 Dec). Changing play style asks first, and the dials save together. Page intros and method notes fold behind an i; the phone model chip no longer cuts the name. Fixed: under Bench Boost, live projections now pass the armband to the vice-captain if the captain doesn&apos;t play.</li>
     <li><span class="d">2026-12-19</span><br><b>One-screen pitch, player pages everywhere, How to move up</b>: pitch rebuilt so XI and bench fit one phone screen with equal cards and club shirts; tapping a card or name opens the player page (the i stays Why this pick; Planner has a Sell button); Rivals gains How to move up for any manager you pick and a You pass column; Differentials reorganised around player cards; Form next-3 chips in capitals with H / A; fixture ticker fits phones at 1 and 3 GWs; every time shown in the viewer&apos;s time zone. Display only: projections and plans unchanged.</li>

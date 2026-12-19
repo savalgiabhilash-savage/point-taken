@@ -916,7 +916,7 @@ def run(sb, horizon: int = 5, dry_run: bool = False) -> None:
     # (e.g. an on-demand optimize) always sees a complete set - old or new per row, never a half-deleted window.
     # Then drop rows the new run doesn't have: players no longer projected in the window, gameweeks that have
     # started (every reader's "lowest GW in projections" is the real next gameweek), and older model versions.
-    db.upsert(sb, "projections", payload, on_conflict="player_id,gw,model_version")
+    db.upsert(sb, "projections", payload, on_conflict="player_id,gw,model_version", chunk_size=200)  # big rows: short statements
     for g in gws:  # per GW: a player can have a row in one GW and none in another (a blank)
         kept = sorted({r["player_id"] for r in payload if r["gw"] == g})
         q = sb.table("projections").delete().eq("model_version", MODEL_VERSION).eq("gw", g)
