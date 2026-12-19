@@ -20,6 +20,15 @@ export const ONBOARDING: Step[] = [
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-19f",
+    date: "19 Dec 2026",
+    title: "All your mini-leagues in one place",
+    steps: [
+      { icon: "Users", title: "Pick your leagues", body: "Set your goal to Beat my mini-league and tick the leagues you want to win. Your plan stays on the most expected points, which wins leagues most often.", href: "/settings#play-style", cta: "Pick leagues" },
+      { icon: "Gauge", title: "My leagues on Rivals", body: "Rank, gap, projected rank and chance to win for each, plus the players who help or hurt you most.", href: "/leagues", cta: "Open Rivals" },
+    ],
+  },
+  {
     id: "2026-12-19e",
     date: "19 Dec 2026",
     title: "Ceilings, team totals and richer rivals",

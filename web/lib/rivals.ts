@@ -29,10 +29,18 @@ const CHIP_HALF_END = 19;
 const ALL_CHIPS = ["wildcard", "freehit", "bboost", "3xc"] as const;
 export const CHIP_LABEL: Record<string, string> = { wildcard: "WC", freehit: "FH", bboost: "BB", "3xc": "TC" };
 
+// Three tries, 6 s each: one dropped call used to leave a manager without a history and skew the chance to win.
 async function fpl<T>(path: string, revalidate = 600): Promise<T> {
-  const res = await fetch(`${FPL}/${path}`, { headers: { "User-Agent": UA, Accept: "application/json" }, next: { revalidate } });
-  if (!res.ok) throw new Error(`FPL ${path} → ${res.status}`);
-  return res.json() as Promise<T>;
+  for (let go = 1; ; go++) {
+    try {
+      const res = await fetch(`${FPL}/${path}`, { headers: { "User-Agent": UA, Accept: "application/json" }, next: { revalidate }, signal: AbortSignal.timeout(6000) });
+      if (res.ok) return (await res.json()) as T;
+      if (go === 3 || res.status === 404) throw new Error(`FPL ${path} → ${res.status}`);
+    } catch (e) {
+      if (go === 3 || (e instanceof Error && e.message.endsWith("404"))) throw e;
+    }
+    await new Promise((r) => setTimeout(r, 400 * go));
+  }
 }
 
 async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Promise<R[]> {
@@ -52,13 +60,13 @@ type Picks = { active_chip: string | null; picks: { element: number; multiplier:
 export type LeagueChoice = { id: number; name: string; members: number; rank: number | null };
 export type RivalRow = {
   entry: number; team: string; manager: string; me: boolean; rank: number; total: number; gap: number; beatPct: number | null; // beatPct: your chance to finish above them
-  lastGw: number; captain: string | null; chipsLeft: string[]; chipPlayed: string | null; winPct: number;
+  lastGw: number; captain: string | null; chipsLeft: string[]; chipPlayed: string | null; winPct: number | null; // null: a history is missing
   projNext: number | null; projGwRank: number | null; projRank: number | null; // next GW: points, rank that week, league rank after it
 };
 export type KeyPlayer = { id: number; name: string; team: string; eo: number; mine: number; xp: number; impact: number };
 export type RivalView = {
   league: LeagueChoice; gw: number; gwsLeft: number; rows: RivalRow[];
-  threats: KeyPlayer[]; edges: KeyPlayer[];
+  threats: KeyPlayer[]; edges: KeyPlayer[]; swings: KeyPlayer[]; // swings: every player past ±0.3
   captains: { name: string; count: number; mine: boolean }[];
   nextGw: number; planned: boolean; route: Route | null;
 };
@@ -89,7 +97,7 @@ function normCdf(x: number): number {
   return x > 0 ? 1 - tail : tail;
 }
 
-export async function rivalView(sb: SupabaseClient, entryId: number, league: LeagueChoice, gw: number, plan: MyPlan | null, targetEntry: number | null): Promise<RivalView> {
+export async function rivalView(sb: SupabaseClient, entryId: number, league: LeagueChoice, gw: number, plan: MyPlan | null, targetEntry: number | null, withRoute = true): Promise<RivalView> {
   const st = await fpl<{ standings: { results: Member[] } }>(`leagues-classic/${league.id}/standings/`, 600);
   const members = st.standings.results;
   const [hist, picks] = await Promise.all([
@@ -129,6 +137,7 @@ export async function rivalView(sb: SupabaseClient, entryId: number, league: Lea
     const sd = xs.length > 1 ? Math.sqrt(xs.reduce((s, x) => s + (x - mean) ** 2, 0) / (xs.length - 1)) : 15;
     return { mu: mean * SKILL_SHRINK, sd: Math.max(MIN_SD, sd), total: m.total };
   });
+  const known = hist.every(Boolean); // every history read, so the chances can be trusted
   const wins = new Array(members.length).fill(0);
   const rand = rng(league.id);
   const normal = () => Math.sqrt(-2 * Math.log(rand() || 1e-12)) * Math.cos(2 * Math.PI * rand());
@@ -169,11 +178,11 @@ export async function rivalView(sb: SupabaseClient, entryId: number, league: Lea
     const last = hist[i]?.current.find((c) => c.event === lastPlayed);
     return {
       entry: m.entry, team: m.entry_name, manager: m.player_name, me: m.entry === entryId, rank: m.rank, total: m.total,
-      gap: m.total - myTotal, beatPct: meIdx < 0 || i === meIdx ? null : 100 * beat(i), lastGw: last ? last.points - last.event_transfers_cost : 0,
+      gap: m.total - myTotal, beatPct: !known || meIdx < 0 || i === meIdx ? null : 100 * beat(i), lastGw: last ? last.points - last.event_transfers_cost : 0,
       captain: cap ? (info.get(cap.element)?.name ?? null) : null,
       chipsLeft: ALL_CHIPS.filter((c) => !used.has(c)).map((c) => CHIP_LABEL[c]),
       chipPlayed: picks[i]?.active_chip ? (CHIP_LABEL[picks[i]!.active_chip!] ?? picks[i]!.active_chip) : null,
-      winPct: (100 * wins[i]) / SIMS,
+      winPct: known ? (100 * wins[i]) / SIMS : null,
       projNext: projNext[i], projGwRank: rankIn(projNext, i), projRank: rankIn(projTotal, i),
     };
   });
@@ -193,8 +202,9 @@ export async function rivalView(sb: SupabaseClient, entryId: number, league: Lea
     // impact: expected points this player moves you against the average rival next GW (+ helps you, − hurts you)
     return { id, name: info.get(id)?.name ?? `#${id}`, team: info.get(id)?.team ?? "", eo: e, mine: m, xp: x, impact: (m - e) * x };
   });
-  const threats = all.filter((p) => p.impact < -0.3).sort((a, b) => a.impact - b.impact).slice(0, 6);
-  const edges = all.filter((p) => p.impact > 0.3).sort((a, b) => b.impact - a.impact).slice(0, 6);
+  const swings = all.filter((p) => Math.abs(p.impact) > 0.3);
+  const threats = swings.filter((p) => p.impact < 0).sort((a, b) => a.impact - b.impact).slice(0, 6);
+  const edges = swings.filter((p) => p.impact > 0).sort((a, b) => b.impact - a.impact).slice(0, 6);
 
   const capCount = new Map<string, number>();
   for (const r of rows) if (r.captain) capCount.set(r.captain, (capCount.get(r.captain) ?? 0) + 1);
@@ -205,7 +215,7 @@ export async function rivalView(sb: SupabaseClient, entryId: number, league: Lea
   let route: Route | null = null;
   const picked = members.findIndex((m) => m.entry === targetEntry);
   const targetIdx = picked >= 0 && picked !== meIdx ? picked : meIdx > 0 ? meIdx - 1 : meIdx === 0 && members.length > 1 ? 1 : -1;
-  if (targetIdx >= 0 && squads[targetIdx]) {
+  if (withRoute && known && targetIdx >= 0 && squads[targetIdx]) {
     const { players } = await loadCompare();
     route = planRoute({
       players, nextGw, gwsLeft, plan, rows, me: rows[meIdx], target: rows[targetIdx],
@@ -215,5 +225,5 @@ export async function rivalView(sb: SupabaseClient, entryId: number, league: Lea
       beat: beat(targetIdx), beatPlus1: beat(targetIdx, 1),
     });
   }
-  return { league, gw, gwsLeft, rows, threats, edges, captains, nextGw, planned: !!planned, route };
+  return { league, gw, gwsLeft, rows, threats, edges, swings, captains, nextGw, planned: !!planned, route };
 }

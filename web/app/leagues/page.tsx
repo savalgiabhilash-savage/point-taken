@@ -2,8 +2,9 @@ import { Notes } from "@/components/notes";
 import Link from "next/link";
 import { PageHeader } from "@/components/shell";
 import { createServerSupabase } from "@/lib/supabase/server";
-import { myLeagues, rivalView, type KeyPlayer, type RivalView } from "@/lib/rivals";
-import { asLeagues } from "@/lib/play-style";
+import { myLeagues, rivalView, type KeyPlayer, type LeagueChoice, type RivalView } from "@/lib/rivals";
+import { asGoal, asLeagues } from "@/lib/play-style";
+import { MyLeagues, pct } from "@/components/my-leagues";
 import { playerHref } from "@/lib/player-slug";
 import { planOf } from "@/lib/rival-route";
 import { RivalRoute } from "@/components/rival-route";
@@ -65,18 +66,29 @@ export default async function LeaguesPage({ searchParams }: { searchParams: Prom
 
   let view: RivalView | null = null;
   let error = "";
-  let leagues: Awaited<ReturnType<typeof myLeagues>>["leagues"] = [];
+  let leagues: LeagueChoice[] = [];
+  const mineNow: { league: LeagueChoice; view: Promise<RivalView | null> }[] = []; // the chosen leagues, for the summary
   try {
     const [mine, { data: runs }, { data: prof }] = await Promise.all([
       myLeagues(entryId),
       sb.from("optimizer_runs").select("gw, suggested_squad, transfers").eq("user_id", auth.user.id).order("created_at", { ascending: false }).limit(1),
-      sb.from("profiles").select("style_dials").eq("id", auth.user.id).maybeSingle(),
+      sb.from("profiles").select("style_dials, goal").eq("id", auth.user.id).maybeSingle(),
     ]);
     // The leagues chosen for the mini-league goal come first.
-    const chosen = asLeagues(prof?.style_dials);
+    const chosen = asGoal(prof?.goal) === "mini_league" ? asLeagues(prof?.style_dials) : [];
     leagues = [...mine.leagues].sort((a, b) => Number(chosen.includes(b.id)) - Number(chosen.includes(a.id)));
     const pick = leagues.find((l) => String(l.id) === sp.l) ?? leagues[0];
-    if (pick && mine.gw) view = await rivalView(sb, entryId, pick, mine.gw, planOf(runs?.[0] as Parameters<typeof planOf>[0], (st?.[0]?.bank as number | null) ?? null), Number(sp.t) || null);
+    const gw = mine.gw;
+    const plan = planOf(runs?.[0] as Parameters<typeof planOf>[0], (st?.[0]?.bank as number | null) ?? null);
+    if (pick && gw) view = await rivalView(sb, entryId, pick, gw, plan, Number(sp.t) || null);
+    // The other chosen leagues load one after another (FPL is asked for every manager) and stream in below the header.
+    let queue: Promise<unknown> = Promise.resolve();
+    if (view && gw) for (const league of leagues.filter((l) => chosen.includes(l.id))) {
+      const v = league.id === view.league.id ? Promise.resolve(view)
+        : queue.then(() => rivalView(sb, entryId, league, gw, plan, null, false)).catch(() => null);
+      queue = v;
+      mineNow.push({ league, view: v });
+    }
   } catch (e) {
     error = e instanceof Error ? e.message : "FPL didn't answer";
   }
@@ -91,6 +103,8 @@ export default async function LeaguesPage({ searchParams }: { searchParams: Prom
 
   return wrap(
     <>
+      {leagues.length > 1 || mineNow.length ? <MyLeagues items={mineNow} access={access} openId={view.league.id} /> : null}
+
       {leagues.length > 1 ? (
         <div className="mt-5">
           <NavSelect label="League" value={`/leagues?l=${view.league.id}`} options={leagues.map((l) => ({ href: `/leagues?l=${l.id}`, label: `${l.name} (${l.members})` }))} />
@@ -101,7 +115,7 @@ export default async function LeaguesPage({ searchParams }: { searchParams: Prom
         {[
           ["Your rank", me ? `${me.rank} of ${view.rows.length}` : "—"],
           ["Gap to 1st", me ? (me.rank === 1 ? `+${me.total - (view.rows[1]?.total ?? me.total)} ahead` : `${me.total - leader.total} pts`) : "—"],
-          ["Chance to win", !access ? "Pro" : me ? `${me.winPct < 1 && me.winPct > 0 ? "<1" : Math.round(me.winPct)}%` : "—"],
+          ["Chance to win", !access ? "Pro" : me ? pct(me.winPct) : "—"],
           ["GWs left", String(view.gwsLeft)],
         ].map(([l, v]) => (
           <div key={l} className="rounded-lg border border-border bg-card p-3">
@@ -133,7 +147,7 @@ export default async function LeaguesPage({ searchParams }: { searchParams: Prom
                 <td className="px-3 py-2 text-right font-mono tabular-nums">{r.lastGw}</td>
                 <td className="px-3 py-2">{r.captain ?? "—"}{r.chipPlayed ? <span className="ml-1 rounded bg-amber-400/15 px-1 text-[10px] text-amber-800 dark:text-amber-200">{r.chipPlayed}</span> : null}</td>
                 <td className="px-3 py-2"><div className="flex gap-1">{r.chipsLeft.length ? r.chipsLeft.map((c) => <span key={c} className="rounded border border-border px-1 text-[10px]">{c}</span>) : <span className="text-xs text-muted-foreground">none</span>}</div></td>
-                {access ? <><td className="px-3 py-2 text-right font-mono tabular-nums">{r.beatPct == null ? "—" : `${Math.round(r.beatPct)}%`}</td><td className="px-3 py-2 text-right font-mono tabular-nums">{r.winPct < 1 && r.winPct > 0 ? "<1" : Math.round(r.winPct)}%</td></> : null}
+                {access ? <><td className="px-3 py-2 text-right font-mono tabular-nums">{r.beatPct == null ? "—" : `${Math.round(r.beatPct)}%`}</td><td className="px-3 py-2 text-right font-mono tabular-nums">{pct(r.winPct)}</td></> : null}
               </tr>
             ))}
           </tbody>

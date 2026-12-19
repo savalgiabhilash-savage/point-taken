@@ -103,10 +103,7 @@ export function savedCustom(styleDials: unknown, risk: Risk): Dials | null {
   return kept ? asDials(kept, risk) : null;
 }
 
-// Choosing leagues is off until the season replays show the tie-break doesn't lose points (worker: leagues.LIVE).
-export const LEAGUE_GOAL = false;
-
-/** The mini-leagues chosen for the goal "Beat my mini-league" (style_dials.leagues; worker leagues.py). */
+/** The mini-leagues chosen for the goal "Beat my mini-league" (style_dials.leagues): Rivals compares them; the plan doesn't use them. */
 export function asLeagues(v: unknown): number[] {
   const l = Array.isArray(v) ? v : (v as { leagues?: unknown } | null)?.leagues;
   return Array.isArray(l) ? [...new Set(l.filter((x): x is number => Number.isInteger(x) && x > 0))].sort((a, b) => a - b).slice(0, 10) : [];

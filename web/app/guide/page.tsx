@@ -46,7 +46,7 @@ const WHAT: Record<string, string> = {
   "/news": "Every injury, return and article about your players, with what each article says",
   "/optimizer": "Your transfer plan: who to buy and sell, when to take a hit (Pro: several weeks ahead, the Planner, lock / ban)",
   "/chips": "The best week for each chip, and the moves it needs",
-  "/leagues": "Your mini-leagues: how to move up past any manager, projected points and rank this week, rivals' captains and chips, your chance to win",
+  "/leagues": "Your mini-leagues side by side (tick them in Settings, goal Beat my mini-league) and who helps or hurts you; how to move up past any manager, projected points and rank this week, rivals' captains and chips, your chance to win",
   "/rate": "A score out of 100 for any team, its 3 weakest spots, and why each suggested move helps",
   "/review": "After each gameweek: your choices against the app's plan, in real points",
   "/players": "Every player ranked by projected points; tap one for why",

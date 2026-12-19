@@ -8,7 +8,9 @@ import { X } from "lucide-react";
 import { LeaguePicker } from "@/components/league-picker";
 import { toast } from "@/components/toast";
 import { createBrowserSupabase } from "@/lib/supabase/client";
-import { DIALS, GOALS, LEAGUE_GOAL, QUIZ, RISK, STYLE_REPLAY, asDials, asGoal, asLeagues, asRisk, dialsKey, recommendStyle, savedCustom, scoreQuiz, styleBlurb, styleLabel, styleOf, type Dial, type DialValue, type Dials, type Goal, type Risk, type Style } from "@/lib/play-style";
+import { DIALS, GOALS, QUIZ, RISK, STYLE_REPLAY, asDials, asGoal, asLeagues, asRisk, dialsKey, recommendStyle, savedCustom, scoreQuiz, styleBlurb, styleLabel, styleOf, type Dial, type DialValue, type Dials, type Goal, type Risk, type Style } from "@/lib/play-style";
+
+const LEAGUES_DO = "Your plan stays on the most expected points, which wins mini-leagues most often. Your leagues decide what Rivals shows you.";
 
 export async function savePlayStyle(body: { risk?: Style; dials?: Dials; goal?: Goal | null; quiz?: boolean; leagues?: number[] }) {
   const res = await fetch("/api/play-style", {
@@ -199,7 +201,7 @@ export function PlayStyleQuiz({ style, goal, leagues, done, onSaved }: { style: 
     return (
       <div>
         <p className="text-sm font-semibold">Which mini-leagues do you want to win?</p>
-        <p className="mb-2 mt-0.5 text-xs text-muted-foreground">Pick one or more. You can change them later without the quiz.</p>
+        <p className="mb-2 mt-0.5 text-xs text-muted-foreground">Pick one or more; change them any time in Settings. {LEAGUES_DO}</p>
         <LeaguePicker value={chosen} onChange={setChosen} />
         <div className="mt-3 flex gap-2">
           <button type="button" onClick={() => { setPicking(false); setStep(1); }} className="press rounded-md bg-grad px-3 py-2 text-xs font-bold uppercase tracking-wide">
@@ -228,7 +230,7 @@ export function PlayStyleQuiz({ style, goal, leagues, done, onSaved }: { style: 
             onClick={() => {
               const next = [...answers.slice(0, step), i];
               setAnswers(next);
-              if (LEAGUE_GOAL && o.goal === "mini_league") setPicking(true);
+              if (o.goal === "mini_league") setPicking(true);
               else if (step < QUIZ.length - 1) setStep(step + 1);
             }}
             className="rounded-lg border border-border/70 px-3 py-2 text-left text-sm hover:border-sky-400/60 hover:bg-sky-400/5"
@@ -433,9 +435,9 @@ function GoalEditor({ goal, leagues, onSaved }: { goal: Goal | null; leagues: nu
         <option value="">Not set</option>
         {(Object.keys(GOALS) as Goal[]).map((g) => <option key={g} value={g}>{GOALS[g].label}</option>)}
       </select>
-      {LEAGUE_GOAL && cur === "mini_league" ? (
+      {cur === "mini_league" ? (
         <div className="mt-3">
-          <p className="mb-1.5 text-xs text-muted-foreground">Which leagues? Your plan is tailored to the rivals in the ones you tick.</p>
+          <p className="mb-1.5 text-xs text-muted-foreground">Which leagues do you want to win? {LEAGUES_DO}</p>
           <LeaguePicker value={chosen} onChange={setChosen} disabled={busy} />
         </div>
       ) : null}
