@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 // Screenshot → team import. Posts the image to /api/team-upload (Claude Haiku 4.5 vision reads the
 // 15 players + captain/bench and matches them to real players), then refreshes the page so a server
 // component (e.g. My Team) re-renders with the freshly loaded squad. Shared by Settings and My Team.
-export function TeamUpload({ title, note }: { title?: string; note?: string }) {
+export function TeamUpload({ title, note, onLoaded }: { title?: string; note?: string; onLoaded?: () => void }) {
   const router = useRouter();
   const [busy, setBusy] = React.useState(false);
   const [msg, setMsg] = React.useState<string | null>(null);
@@ -39,6 +39,7 @@ export function TeamUpload({ title, note }: { title?: string; note?: string }) {
           ? ` Couldn't match: ${(data.unmatched as string[]).join(", ")} — check the squad below and fix if needed.`
           : "";
         setMsg(`Loaded ${data.count} players into your team.${miss}`);
+        onLoaded?.();
         router.refresh(); // re-render the server component so the new squad shows immediately
       } else {
         setMsg(data.error ?? "Couldn't read that screenshot — try a clearer one.");

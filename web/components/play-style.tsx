@@ -120,9 +120,9 @@ export function StyleRecommendation({ dials, compact, onSwitched }: { dials: Dia
 }
 
 /** The 5-question quiz, one question at a time, then the result. */
-export function PlayStyleQuiz({ style, goal, leagues, done, onSaved }: { style: Style; goal: Goal | null; leagues: number[]; done: boolean; onSaved?: () => void }) {
+export function PlayStyleQuiz({ style, goal, leagues, done, autoStart, onSaved }: { style: Style; goal: Goal | null; leagues: number[]; done: boolean; autoStart?: boolean; onSaved?: () => void }) {
   const router = useRouter();
-  const [step, setStep] = React.useState<number | null>(null); // null = not started
+  const [step, setStep] = React.useState<number | null>(autoStart ? 0 : null); // null = not started
   const [answers, setAnswers] = React.useState<number[]>([]);
   const [busy, setBusy] = React.useState(false);
   const [picking, setPicking] = React.useState(false); // after Q1 = beat my mini-league: which ones

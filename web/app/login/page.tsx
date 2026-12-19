@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { PageHeader } from "@/components/shell";
 import { REF_COOKIE, REFERRAL_CREDITS } from "@/lib/referral";
+import { afterSignIn } from "@/lib/walkthrough";
 import { isNativeApp, nativePlatform, toNative } from "@/lib/native";
 
 export default function LoginPage() {
@@ -70,10 +71,10 @@ export default function LoginPage() {
         setMsg(`Check your inbox: we've sent a link to ${email}. Open it to confirm your email (look in spam too). Already have an account? Log in here.`);
         setMode("signin");
       } else {
-        const { error } = await sb.auth.signInWithPassword({ email, password });
+        const { data, error } = await sb.auth.signInWithPassword({ email, password });
         if (error) throw error;
         await fetch("/api/referral/claim", { method: "POST" }).catch(() => {}); // a friend's invite, if any
-        router.push("/team");
+        router.push(afterSignIn(data.user));
         router.refresh();
       }
     } catch (err) {

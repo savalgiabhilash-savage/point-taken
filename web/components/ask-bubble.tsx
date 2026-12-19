@@ -35,7 +35,7 @@ export function AskBubble() {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading, open]);
 
-  if (!signedIn || path === "/welcome") return null; // the landing page has its own calls to action
+  if (!signedIn || path === "/welcome" || path === "/setup") return null; // these have their own calls to action
 
   const send = async (text?: string) => {
     const q = (text ?? input).trim();

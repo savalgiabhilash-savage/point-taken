@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { afterSignIn } from "@/lib/walkthrough";
 import { usePathname, useRouter } from "next/navigation";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { toast } from "@/components/toast";
@@ -22,10 +23,10 @@ export function NativeBridge() {
       receive: async (m) => {
         window.dispatchEvent(new CustomEvent<FromNative>(NATIVE_EVENT, { detail: m }));
         if (m.type === "session") {
-          const { error } = await sb.auth.setSession({ access_token: m.access_token, refresh_token: m.refresh_token });
+          const { data, error } = await sb.auth.setSession({ access_token: m.access_token, refresh_token: m.refresh_token });
           if (error) toast(`Sign-in didn't finish: ${error.message}`, "error", "native-signin");
           else {
-            router.push(window.location.pathname === "/login" ? "/team" : window.location.pathname);
+            router.push(afterSignIn(data.user, window.location.pathname === "/login" ? "/team" : window.location.pathname));
             router.refresh();
           }
         } else if (m.type === "navigate" && m.path.startsWith("/")) {

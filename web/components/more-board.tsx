@@ -6,7 +6,7 @@ import { ArrowRight, BookOpen, ChevronDown, FlaskConical, Play, Search, Settings
 import { FEATURES, searchFeatures, type Feature } from "@/lib/command";
 import { SECTIONS, inkMix, tint } from "@/lib/sections";
 import { useOwner } from "@/lib/use-owner";
-import { openWalkthrough as tour } from "@/lib/walkthrough";
+import { openWalkthrough } from "@/lib/walkthrough";
 
 // The More page: search, the Model Lab, quick links, then every feature in the app grouped by tab. The list is the
 // app search index (lib/command.ts), so a new feature shows up here by itself.
@@ -91,11 +91,11 @@ export function MoreBoard() {
                 <span className="min-w-0"><span className="block text-sm font-semibold">{label}</span><span className="block text-xs text-muted-foreground">{desc}</span></span>
               </Link>
             ))}
-            <button type="button" onClick={() => tour("onboarding")} className={tile}>
+            <Link href="/setup?step=tour" className={tile}>
               <Play aria-hidden className="size-5 shrink-0 text-brand" />
-              <span className="min-w-0"><span className="block text-sm font-semibold">Take the tour</span><span className="block text-xs text-muted-foreground">The app in a minute</span></span>
-            </button>
-            <button type="button" onClick={() => tour("new")} className={tile}>
+              <span className="min-w-0"><span className="block text-sm font-semibold">Take the tour</span><span className="block text-xs text-muted-foreground">Where everything is, on one screen</span></span>
+            </Link>
+            <button type="button" onClick={() => openWalkthrough("new")} className={tile}>
               <Sparkles aria-hidden className="size-5 shrink-0 text-brand" />
               <span className="min-w-0"><span className="block text-sm font-semibold">What&apos;s new</span><span className="block text-xs text-muted-foreground">The latest changes</span></span>
             </button>
