@@ -5,8 +5,7 @@
 name: fpl-news
 
 on:
-  schedule:
-    - cron: "30 6,18 * * *" # 06:30 & 18:30 UTC — after overnight and around midday team news
+  # No GitHub schedule: it started runs up to 7 hours late. Supabase pg_cron starts this at 06:30 & 18:30 UTC (migration 0043).
   workflow_dispatch: {}
 
 concurrency:
