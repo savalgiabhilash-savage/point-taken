@@ -1,5 +1,6 @@
 "use client";
 
+import { PlayerLink } from "@/components/player-link";
 import * as React from "react";
 import { ChevronLeft, ChevronRight, RotateCcw, Search, Undo2, X } from "lucide-react";
 import { SquadPitch, type SquadPlayer } from "@/components/squad-pitch";
@@ -111,10 +112,10 @@ export function PlanWeeks({
       <div className="rounded-2xl border border-border bg-card px-4 py-3 text-sm">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">GW{w.gw} transfers</span>
-          {w.moves.length === 0 ? <span className="text-muted-foreground">{editable ? "None yet: tap a player on the pitch to sell" : "None: roll the free transfer"}</span> : null}
+          {w.moves.length === 0 ? <span className="text-muted-foreground">{editable ? "None yet: tap Sell under a player on the pitch" : "None: roll the free transfer"}</span> : null}
           {w.moves.map((m) => (
             <span key={`${m.out}-${m.in}`} className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs">
-              <span className="text-rose-300">{byId.get(m.out)?.name}</span>→<span className="text-emerald-300">{byId.get(m.in)?.name}</span>
+              <span className="text-rose-300"><PlayerLink id={m.out} name={byId.get(m.out)?.name ?? ""} /></span>→<span className="text-emerald-300"><PlayerLink id={m.in} name={byId.get(m.in)?.name ?? ""} /></span>
               {editable ? (
                 <button type="button" aria-label="Undo this transfer" onClick={() => setWeek(w.gw, (wp) => ({ ...wp, moves: wp.moves.filter((x) => !(x.out === m.out && x.in === m.in)) }))} className="ml-0.5 text-muted-foreground hover:text-foreground">
                   <Undo2 className="size-3" />
@@ -232,7 +233,7 @@ function Picker({ w, outId, data, byId, onClose, onPick }: {
       <div role="dialog" aria-label={`Replace ${o.name}`} className="rise flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden rounded-t-2xl border border-border bg-card shadow-2xl sm:rounded-2xl">
         <div className="flex items-start gap-3 border-b border-border px-4 py-3">
           <div className="flex-1">
-            <div className="font-semibold">Sell {o.name} <span className="text-muted-foreground">({o.team}, {o.pos})</span></div>
+            <div className="font-semibold">Sell <PlayerLink id={o.id} name={o.name} /> <span className="text-muted-foreground">({o.team}, {o.pos})</span></div>
             <div className="text-xs text-muted-foreground">
               Sells for {money(sale)} · bank {money(w.bank)} · you can spend up to {money(w.bank + sale)} · GW{w.gw}
             </div>

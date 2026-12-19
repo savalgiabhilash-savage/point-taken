@@ -1,3 +1,4 @@
+import { PlayerLink } from "@/components/player-link";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Crown } from "lucide-react";
@@ -40,7 +41,7 @@ function Row({ p, cap }: { p: RatedPlayer; cap?: boolean }) {
   return (
     <div className="flex items-center gap-2 rounded-md border border-border bg-background/50 px-3 py-2 text-sm">
       <span className="w-9 rounded bg-muted px-1 py-0.5 text-center text-[10px] font-semibold">{p.pos}</span>
-      <span className="flex-1 truncate">{p.name} <span className="text-muted-foreground">· {p.team}</span></span>
+      <span className="flex-1 truncate"><PlayerLink id={p.id} name={p.name} /> <span className="text-muted-foreground">· {p.team}</span></span>
       {cap ? <Crown className="size-3.5 text-brand" aria-label="Captain" /> : null}
       <span className="font-mono text-xs text-muted-foreground">£{p.price.toFixed(1)}m</span>
       <span className="w-10 text-right font-mono">{p.xp5.toFixed(1)}</span>
@@ -129,10 +130,10 @@ export default async function RateResult({ params }: Props) {
               <div key={u.out.id} className="rounded-lg border border-border bg-card p-3 text-sm">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-muted-foreground">{u.out.pos}</span>
-                <span className="font-medium">{u.out.name}</span>
+                <span className="font-medium"><PlayerLink id={u.out.id} name={u.out.name} /></span>
                 <span className="font-mono text-xs text-muted-foreground">{u.out.xp5.toFixed(1)}</span>
                 <ArrowRight className="size-3.5 text-muted-foreground" />
-                <span className="font-medium">{u.in.name}</span>
+                <span className="font-medium"><PlayerLink id={u.in.id} name={u.in.name} /></span>
                 <span className="text-muted-foreground">· {u.in.team} · £{u.in.price.toFixed(1)}m</span>
                 <span className="font-mono text-xs text-muted-foreground">{u.in.xp5.toFixed(1)}</span>
                 <span className="ml-auto font-display text-xl text-grad">+{u.gain.toFixed(1)}</span>

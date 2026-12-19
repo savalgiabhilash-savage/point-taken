@@ -1,6 +1,7 @@
 import { createSupabaseServerClient } from "@/lib/supabase";
 import { createServerSupabase } from "@/lib/supabase/server";
 import Link from "next/link";
+import { LocalTime } from "@/components/local-time";
 import { ArrowRight, ChevronDown, Ruler, Target, Trophy, Crosshair } from "lucide-react";
 import { PageHeader } from "@/components/shell";
 import { isOwner } from "@/lib/current-user";
@@ -280,7 +281,7 @@ export default async function AccuracyPage() {
               })}
               <li className={newsCount === 0 ? "text-amber-500" : ""}>• News items stored: {newsCount}{newsCount === 0 ? " (empty: check Anthropic credits and the fpl-news workflow)" : ""}</li>
               <li>• Predicted line-ups: latest for GW{lineups.data?.[0]?.gw ?? "—"}</li>
-              <li>• Next deadline: {nextDl.data?.[0] ? `GW${nextDl.data[0].gw}, ${new Date(nextDl.data[0].deadline).toUTCString().slice(0, 22)} UTC (pre-deadline run ~100 min before)` : "unknown"}</li>
+              <li>• Next deadline: {nextDl.data?.[0] ? <>GW{nextDl.data[0].gw}, <LocalTime at={nextDl.data[0].deadline as string} weekday /> (pre-deadline run ~100 min before)</> : "unknown"}</li>
               <li>• Last pre-deadline run requested: {lastDl.data?.[0] ? `GW${lastDl.data[0].gw}, ${fmtAgo(ago(lastDl.data[0].dispatched_at))}` : "none yet"}</li>
             </ul>
           </details>

@@ -1,5 +1,6 @@
 "use client";
 
+import { PlayerLink } from "@/components/player-link";
 import * as React from "react";
 import { PlayerInfo } from "@/components/player-info";
 import { PlayerNews } from "@/components/player-news";
@@ -136,7 +137,7 @@ const columns: ColumnDef<PlayerRow>[] = [
       return (
         <div className="flex flex-col leading-tight">
           <span className="flex items-center gap-1.5">
-            <span className="font-medium">{r.web_name}</span>
+            <PlayerLink id={r.fpl_id} name={r.web_name} className="font-medium hover:text-brand hover:underline" />
             <PlayerInfo playerId={r.fpl_id} name={r.web_name} />
             {r.news ? <NewsChip news={r.news} status={r.status} /> : null}
           </span>
@@ -271,7 +272,7 @@ function PlayerDrawer({
         <div className="flex items-start justify-between">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-lg font-semibold">{player.web_name}</span>
+              <span className="text-lg font-semibold"><PlayerLink id={player.fpl_id} name={player.web_name} /></span>
               <PlayerInfo playerId={player.fpl_id} name={player.web_name} />
               <PosPill pos={player.position} />
             </div>

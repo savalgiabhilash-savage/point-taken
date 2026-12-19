@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LocalTime } from "@/components/local-time";
 import { notFound } from "next/navigation";
 import { isOwner } from "@/lib/current-user";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -146,7 +147,7 @@ export default async function ControlPage() {
                         <td className="whitespace-nowrap px-3 py-2">
                           {u.team_id ? <a className="text-brand hover:underline" href={`https://fantasy.premierleague.com/entry/${u.team_id}/history`} target="_blank" rel="noreferrer">{u.team_id}</a> : <span className="text-muted-foreground">not connected</span>}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">{new Date(u.joined).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</td>
+                        <td className="whitespace-nowrap px-3 py-2 text-muted-foreground"><LocalTime at={u.joined} show="date" /></td>
                         <td className={`whitespace-nowrap px-3 py-2 ${live ? "text-emerald-400" : "text-muted-foreground"}`}>{ago(u.last_active)}</td>
                       </tr>
                     );
@@ -169,7 +170,7 @@ export default async function ControlPage() {
                 <div key={k.code}>
                   <p className="mb-1 text-sm">
                     <span className="font-mono font-semibold">{k.code}</span>
-                    <span className="text-muted-foreground"> · {k.uses.length} of {k.max_uses} used · Pro until {new Date(k.pro_until).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}{k.note ? ` · ${k.note}` : ""}{k.active ? "" : " · switched off"}</span>
+                    <span className="text-muted-foreground"> · {k.uses.length} of {k.max_uses} used · Pro until <LocalTime at={k.pro_until} show="date" year />{k.note ? ` · ${k.note}` : ""}{k.active ? "" : " · switched off"}</span>
                   </p>
                   {k.uses.length ? (
                     <Table

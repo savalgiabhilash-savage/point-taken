@@ -1,3 +1,4 @@
+import { PlayerLink } from "@/components/player-link";
 import { MODEL_VERSION, type Position } from "@/lib/supabase";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { SquadPitch, type SquadPlayer } from "@/components/squad-pitch";
@@ -201,6 +202,10 @@ export default async function TeamPage() {
       </PageHeader>
       <DataFreshness />
 
+      <div className="mt-4">
+        <SquadPitch gk={byPos("GK")} def={byPos("DEF")} mid={byPos("MID")} fwd={byPos("FWD")} bench={bench} opponents={opponents} liveGw={state.fpl_entry_id != null ? state.gw : undefined} nextGw={nextGw ?? undefined} />
+      </div>
+
       <GoalStrip goal={asGoal(prof?.goal)} quizDone={!!prof?.quiz_done_at} />
       {thisWeek && <ThisWeekCard w={thisWeek} />}
       {state.fpl_entry_id != null && <LiveGw />}
@@ -247,10 +252,6 @@ export default async function TeamPage() {
         </p>
       )}
 
-      <div className="mt-6">
-        <SquadPitch gk={byPos("GK")} def={byPos("DEF")} mid={byPos("MID")} fwd={byPos("FWD")} bench={bench} opponents={opponents} liveGw={state.fpl_entry_id != null ? state.gw : undefined} />
-      </div>
-
       {nextGw != null && best.length === 11 && (
         <section
           className={`mt-8 rounded-xl border p-4 shadow-sm ${checks.length ? "border-amber-500/40 bg-amber-500/10" : "border-border/60 bg-card"}`}
@@ -295,7 +296,7 @@ export default async function TeamPage() {
                   return (
                     <tr key={p.fpl_id} className="border-t border-border/40">
                       <td className="py-1.5 pr-3">
-                        {p.web_name} <span className="text-xs text-muted-foreground">{p.team_short}</span>
+                        <PlayerLink id={p.fpl_id} name={p.web_name} /> <span className="text-xs text-muted-foreground">{p.team_short}</span>
                         {i === 0 && <span className="ml-2 rounded bg-emerald-500/15 px-1.5 py-0.5 text-xs text-emerald-500">best</span>}
                         {p.is_captain && <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs">your C</span>}
                       </td>

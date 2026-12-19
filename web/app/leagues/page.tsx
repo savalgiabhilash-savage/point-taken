@@ -3,6 +3,8 @@ import { PageHeader } from "@/components/shell";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { myLeagues, rivalView, type KeyPlayer, type RivalView } from "@/lib/rivals";
 import { playerHref } from "@/lib/player-slug";
+import { planOf } from "@/lib/rival-route";
+import { RivalRoute } from "@/components/rival-route";
 import { Paywall } from "@/components/paywall";
 import { proAccess } from "@/lib/billing";
 
@@ -37,7 +39,7 @@ function Players({ title, sub, list }: { title: string; sub: string; list: KeyPl
   );
 }
 
-export default async function LeaguesPage({ searchParams }: { searchParams: Promise<{ l?: string }> }) {
+export default async function LeaguesPage({ searchParams }: { searchParams: Promise<{ l?: string; t?: string }> }) {
   const sp = await searchParams;
   const sb = await createServerSupabase();
   const { data: auth } = await sb.auth.getUser();
@@ -45,6 +47,7 @@ export default async function LeaguesPage({ searchParams }: { searchParams: Prom
     <PageHeader title="Rivals">
       <ul>
         <li>• Your mini-league up to 50 managers: who&apos;s chasing, their captains and chips left, and the players that decide it</li>
+        <li>• How to move up: pick any manager to see your chance to pass them, this week&apos;s captain, transfers and chips, and where your squads differ</li>
         <li>• Chance to win: thousands of simulated finishes from each manager&apos;s points per gameweek against the league average so far</li>
         <li>• Rivals&apos; squads are from the last deadline; FPL hides the next ones until the deadline passes</li>
       </ul>
@@ -53,7 +56,7 @@ export default async function LeaguesPage({ searchParams }: { searchParams: Prom
   const wrap = (body: React.ReactNode) => <main className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-8">{header}{body}</main>;
 
   if (!auth.user) return wrap(<p className="mt-4 text-sm text-muted-foreground"><Link href="/login" className="text-brand hover:underline">Log in</Link> and connect your FPL team to see your rivals.</p>);
-  const { data: st } = await sb.from("user_team_state").select("fpl_entry_id").eq("user_id", auth.user.id).order("gw", { ascending: false }).limit(1);
+  const { data: st } = await sb.from("user_team_state").select("fpl_entry_id, bank").eq("user_id", auth.user.id).order("gw", { ascending: false }).limit(1);
   const entryId = (st?.[0]?.fpl_entry_id as number | null) ?? null;
   if (!entryId) return wrap(<p className="mt-4 text-sm text-muted-foreground">Connect your FPL team in <Link href="/settings#team" className="text-brand hover:underline">Settings</Link> to see your rivals.</p>);
 
@@ -61,10 +64,13 @@ export default async function LeaguesPage({ searchParams }: { searchParams: Prom
   let error = "";
   let leagues: Awaited<ReturnType<typeof myLeagues>>["leagues"] = [];
   try {
-    const mine = await myLeagues(entryId);
+    const [mine, { data: runs }] = await Promise.all([
+      myLeagues(entryId),
+      sb.from("optimizer_runs").select("gw, suggested_squad, transfers").eq("user_id", auth.user.id).order("created_at", { ascending: false }).limit(1),
+    ]);
     leagues = mine.leagues;
     const pick = leagues.find((l) => String(l.id) === sp.l) ?? leagues[0];
-    if (pick && mine.gw) view = await rivalView(sb, entryId, pick, mine.gw);
+    if (pick && mine.gw) view = await rivalView(sb, entryId, pick, mine.gw, planOf(runs?.[0] as Parameters<typeof planOf>[0], (st?.[0]?.bank as number | null) ?? null), Number(sp.t) || null);
   } catch (e) {
     error = e instanceof Error ? e.message : "FPL didn't answer";
   }
@@ -101,12 +107,14 @@ export default async function LeaguesPage({ searchParams }: { searchParams: Prom
         ))}
       </section>
 
+      {access && view.route ? <RivalRoute r={view.route} rows={view.rows} leagueId={view.league.id} nextGw={view.nextGw} gwsLeft={view.gwsLeft} /> : null}
+
       <section className="mt-6 overflow-x-auto rounded-2xl border border-border">
         <table className="w-full min-w-[640px] text-sm">
           <thead>
             <tr className="bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
               <th className="px-3 py-2">#</th><th className="px-3 py-2">Team</th><th className="px-3 py-2 text-right">Total</th><th className="px-3 py-2 text-right">Gap</th>
-              <th className="px-3 py-2 text-right">GW{view.gw}</th><th className="px-3 py-2">Captain</th><th className="px-3 py-2">Chips left</th>{access ? <th className="px-3 py-2 text-right">Win</th> : null}
+              <th className="px-3 py-2 text-right">GW{view.gw}</th><th className="px-3 py-2">Captain</th><th className="px-3 py-2">Chips left</th>{access ? <><th className="px-3 py-2 text-right" title="Your chance to finish above them">You pass</th><th className="px-3 py-2 text-right">Win</th></> : null}
             </tr>
           </thead>
           <tbody>
@@ -119,7 +127,7 @@ export default async function LeaguesPage({ searchParams }: { searchParams: Prom
                 <td className="px-3 py-2 text-right font-mono tabular-nums">{r.lastGw}</td>
                 <td className="px-3 py-2">{r.captain ?? "—"}{r.chipPlayed ? <span className="ml-1 rounded bg-amber-400/15 px-1 text-[10px] text-amber-200">{r.chipPlayed}</span> : null}</td>
                 <td className="px-3 py-2"><div className="flex gap-1">{r.chipsLeft.length ? r.chipsLeft.map((c) => <span key={c} className="rounded border border-border px-1 text-[10px]">{c}</span>) : <span className="text-xs text-muted-foreground">none</span>}</div></td>
-                {access ? <td className="px-3 py-2 text-right font-mono tabular-nums">{r.winPct < 1 && r.winPct > 0 ? "<1" : Math.round(r.winPct)}%</td> : null}
+                {access ? <><td className="px-3 py-2 text-right font-mono tabular-nums">{r.beatPct == null ? "—" : `${Math.round(r.beatPct)}%`}</td><td className="px-3 py-2 text-right font-mono tabular-nums">{r.winPct < 1 && r.winPct > 0 ? "<1" : Math.round(r.winPct)}%</td></> : null}
               </tr>
             ))}
           </tbody>
@@ -129,10 +137,10 @@ export default async function LeaguesPage({ searchParams }: { searchParams: Prom
       {access ? (
       <section className="mt-6 grid gap-4 md:grid-cols-2">
         <Players title="Threats" sub={`Players your rivals have that you don't start; swing = next-GW xPts × (your share − theirs)`} list={view.threats} />
-        <Players title="Your edges" sub="Players you start that few rivals have" list={view.edges} />
+        <Players title="Your edges" sub="Players in your planned team that few rivals have" list={view.edges} />
       </section>
       ) : (
-        <Paywall title="How to catch your rivals" preview={false} lines={["Threats: the players your rivals have that you don't, and what each could swing", "Your edges: the players that can win you the league", "Every manager's chance to win, from thousands of simulated finishes"]} />
+        <Paywall title="How to catch your rivals" preview={false} lines={["How to move up: what to do this week to pass any manager you pick, and your chance of doing it", "Threats: the players your rivals have that you don't, and what each could swing", "Your edges: the players that can win you the league", "Every manager's chance to win, from thousands of simulated finishes"]} />
       )}
 
       {view.captains.length ? (

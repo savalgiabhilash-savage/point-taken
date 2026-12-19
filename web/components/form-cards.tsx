@@ -1,3 +1,4 @@
+import { PlayerLink } from "@/components/player-link";
 import Link from "next/link";
 import type { ComparePlayer } from "@/lib/compare";
 import type { FormPlayer, TeamForm } from "@/lib/form";
@@ -12,13 +13,13 @@ export function Crest({ t, size = 28 }: { t: Pick<TeamForm, "crest" | "short">; 
   );
 }
 
-/** A card plus its form line; tapping opens Compare with this player (Compare adds a like-for-like rival). */
+/** A card plus its form line; tapping opens his full player page (which has a Compare button). */
 export function CardTile({ p, f, wide = false }: { p: ComparePlayer; f?: FormPlayer; wide?: boolean }) {
   return (
-    <Link
-      href={`/compare?p=${p.id}`}
+    <PlayerLink
+      id={p.id}
+      name={p.name}
       className={`group flex shrink-0 snap-start flex-col items-center gap-1.5 ${wide ? "w-full" : "w-[148px] sm:w-[168px]"}`}
-      aria-label={`Compare ${p.name}`}
     >
       <div className="w-full transition-transform duration-200 group-hover:-translate-y-1 group-focus-visible:-translate-y-1">
         <FutCard p={p} />
@@ -34,9 +35,9 @@ export function CardTile({ p, f, wide = false }: { p: ComparePlayer; f?: FormPla
       </div>
       <div className="text-[11px] font-semibold tabular-nums">
         {f ? `${f.xp.toFixed(1)} xPts next 3` : `${p.xp5.toFixed(1)} xPts next 5`}
-        <span className="ml-1 font-normal text-sky-300 opacity-0 transition-opacity group-hover:opacity-100">Compare →</span>
+        <span className="ml-1 font-normal text-sky-300 opacity-0 transition-opacity group-hover:opacity-100">Player page →</span>
       </div>
-    </Link>
+    </PlayerLink>
   );
 }
 

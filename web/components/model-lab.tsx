@@ -1,5 +1,6 @@
 "use client";
 
+import { PlayerLink } from "@/components/player-link";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
@@ -301,7 +302,7 @@ function XiList({ title, xi, cap, other }: { title: string; xi: { id: number; na
         {xi.map((p) => (
           <li key={p.id} className="flex items-center gap-2">
             <span className="w-8 text-[10px] text-muted-foreground">{p.pos}</span>
-            <span className={`flex-1 truncate ${other.some((o) => o.id === p.id) ? "" : "text-brand"}`}>{p.name}{p.id === cap ? " (C)" : ""}</span>
+            <span className={`flex-1 truncate ${other.some((o) => o.id === p.id) ? "" : "text-brand"}`}><PlayerLink id={p.id} name={p.name} />{p.id === cap ? " (C)" : ""}</span>
             <span className="text-[11px] text-muted-foreground">{p.club}</span>
             <span className="w-9 text-right tabular-nums">{f1(p.xp)}</span>
           </li>
@@ -319,7 +320,7 @@ function Movers({ title, list, tone }: { title: string; list: { id: number; name
         <ul className="mt-1.5 space-y-0.5 text-sm">
           {list.map((p) => (
             <li key={p.id} className="flex items-center gap-2">
-              <span className="flex-1 truncate">{p.name} <span className="text-[11px] text-muted-foreground">{p.club}</span></span>
+              <span className="flex-1 truncate"><PlayerLink id={p.id} name={p.name} /> <span className="text-[11px] text-muted-foreground">{p.club}</span></span>
               <span className="text-[11px] text-muted-foreground">#{p.ptRank > 900 ? "–" : p.ptRank} → #{p.rank}</span>
               <span className={`w-10 text-right tabular-nums ${tone}`}>{p.move > 0 ? "↑" : "↓"}{Math.abs(p.move)}</span>
             </li>
@@ -364,7 +365,7 @@ function ProjTable({ rows, open, setOpen, ptParts }: { rows: ProjRow[]; open: nu
             <React.Fragment key={p.id}>
               <tr className="cursor-pointer border-t border-border/40 hover:bg-muted/40" onClick={() => setOpen(open === p.id ? null : p.id)}>
                 <td className="px-3 py-1.5 tabular-nums text-muted-foreground">{p.rank}</td>
-                <td><span className="font-medium">{p.name}</span> <span className="text-[11px] text-muted-foreground">{p.pos} · {p.club} · £{(p.cost / 10).toFixed(1)}m</span></td>
+                <td><span className="font-medium"><PlayerLink id={p.id} name={p.name} /></span> <span className="text-[11px] text-muted-foreground">{p.pos} · {p.club} · £{(p.cost / 10).toFixed(1)}m</span></td>
                 <td className="text-right tabular-nums text-muted-foreground">{f1(p.pt)}</td>
                 <td className="text-right font-semibold tabular-nums">{f1(p.xp)}</td>
                 <td className={`px-3 text-right tabular-nums ${Math.abs(d) < 0.05 ? "text-muted-foreground" : d > 0 ? "text-emerald-300" : "text-rose-300"}`}>{d > 0 ? "+" : ""}{f1(d)}</td>

@@ -85,8 +85,15 @@ export function FixtureTicker({ teams, gws, formGames, formWeight, initialView =
       </div>
 
       {/* ticker */}
-      <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-        <table className="w-full min-w-[520px] border-separate border-spacing-0 text-sm">
+      {/* Fixed columns: team and run keep their size, the GWs share the rest. Only as wide as the GWs shown need, so 1 and 3 GWs
+          fit a phone without sideways scrolling, and a single GW doesn't stretch across a desktop. */}
+      <div className={`overflow-x-auto rounded-2xl border border-border bg-card ${shown.length === 1 ? "max-w-lg" : ""}`}>
+        <table className="w-full table-fixed border-separate border-spacing-0 text-sm" style={{ minWidth: 148 + shown.length * 60 }}>
+          <colgroup>
+            <col className="w-[100px]" />
+            <col className="w-[48px] sm:w-[120px]" />
+            {shown.map((g) => <col key={g} />)}
+          </colgroup>
           <thead>
             <tr className="text-[11px] uppercase tracking-wide text-muted-foreground">
               <th className="sticky left-0 z-10 bg-card px-3 py-2 text-left font-medium">Team</th>
@@ -136,9 +143,9 @@ export function FixtureTicker({ teams, gws, formGames, formWeight, initialView =
                                 type="button"
                                 onClick={() => setSel(on ? null : { team: t, f })}
                                 title={`${t.short} ${f.home ? "v" : "@"} ${f.opp} · ${b.label}`}
-                                className={`flex min-h-8 items-center justify-center gap-1 rounded-md px-1.5 text-xs font-bold transition-transform hover:scale-[1.04] ${b.cls} ${on ? "ring-2 ring-sky-300 ring-offset-1 ring-offset-card" : ""}`}
+                                className={`flex min-h-8 min-w-0 items-center justify-center gap-1 rounded-md px-1.5 text-xs font-bold transition-transform hover:scale-[1.04] ${b.cls} ${on ? "ring-2 ring-sky-300 ring-offset-1 ring-offset-card" : ""}`}
                               >
-                                {f.opp}
+                                {shown.length === 1 ? <span className="truncate">{f.oppName}</span> : f.opp}
                                 <span className="text-[9px] font-semibold opacity-70">{f.home ? "H" : "A"}</span>
                               </button>
                             );

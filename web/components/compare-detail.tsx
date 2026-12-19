@@ -1,5 +1,6 @@
 "use client";
 
+import { PlayerLink } from "@/components/player-link";
 import * as React from "react";
 import type { ComparePlayer } from "@/lib/compare";
 import type { CompareDetail } from "@/lib/compare-detail";
@@ -51,7 +52,7 @@ function Name({ x }: { x: P }) {
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5">
       <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: x.color }} />
-      <span className="truncate">{x.p.name}</span>
+      <span className="truncate"><PlayerLink id={x.p.id} name={x.p.name} /></span>
     </span>
   );
 }

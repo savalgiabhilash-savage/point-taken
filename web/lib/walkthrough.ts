@@ -20,6 +20,16 @@ export const ONBOARDING: Step[] = [
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-19c",
+    date: "19 Dec 2026",
+    title: "Your whole team on one screen, and how to move up",
+    steps: [
+      { icon: "Shirt", title: "A new pitch", body: "Your XI and bench now fit one phone screen, with club shirts, opponents, points scored and points projected. Tap a card for the full player page; tap the i for why he's picked.", href: "/team", cta: "Open My Team" },
+      { icon: "Gauge", title: "How to move up your league", body: "Rivals: pick any manager to see your chance to pass them and what to do this week: captain, transfers, chips, and where your squads differ.", href: "/leagues", cta: "Open Rivals" },
+      { icon: "Search", title: "Differentials, tidied up", body: "The best overall, safest, most explosive and best-value picks first, then every pick as a player card. All the numbers are under All details.", href: "/differentials", cta: "See differentials" },
+    ],
+  },
+  {
     id: "2026-12-19b",
     date: "19 Dec 2026",
     title: "Why each move on Rate my team",

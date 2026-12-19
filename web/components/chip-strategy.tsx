@@ -1,5 +1,6 @@
 "use client";
 
+import { PlayerLink } from "@/components/player-link";
 import * as React from "react";
 import { PlayerInfo } from "@/components/player-info";
 import { SquadPitch, type SquadPlayer } from "@/components/squad-pitch";
@@ -290,7 +291,7 @@ function CardList({
           <li key={p.fpl_id} className="flex items-center gap-2 rounded-lg border border-border/50 px-3 py-1.5 text-sm">
             <span className="w-8 text-[10px] font-bold text-muted-foreground">{p.position}</span>
             <span className="flex-1 truncate font-medium">
-              {p.web_name} <span className="text-xs font-normal text-muted-foreground">{p.team_short}</span>
+              <PlayerLink id={p.fpl_id} name={p.web_name} /> <span className="text-xs font-normal text-muted-foreground">{p.team_short}</span>
             </span>
             {own != null && own < 10 ? (
               <span className="rounded bg-violet-600 px-1 text-[9px] font-bold text-white" title={`${own.toFixed(1)}% owned`}>

@@ -1,3 +1,4 @@
+import { PlayerLink } from "@/components/player-link";
 import { createSupabaseServerClient } from "@/lib/supabase";
 import { PageHeader } from "@/components/shell";
 import { pageMeta } from "@/lib/seo";
@@ -38,7 +39,7 @@ export default async function SetPiecesPage() {
     if (!p) return null;
     return (
       <span key={id} className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs ${mine.has(id) ? "border-brand bg-brand-soft font-semibold" : "border-border bg-background/50"} ${p.status && p.status !== "a" ? "text-amber-300" : ""}`}>
-        {order ? <span className="font-mono text-[10px] text-muted-foreground">{order}</span> : null}{p.web_name}
+        {order ? <span className="font-mono text-[10px] text-muted-foreground">{order}</span> : null}<PlayerLink id={id} name={p.web_name} />
       </span>
     );
   };

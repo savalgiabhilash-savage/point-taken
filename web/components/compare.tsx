@@ -1,5 +1,6 @@
 "use client";
 
+import { PlayerLink } from "@/components/player-link";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Search, X, Plus } from "lucide-react";
@@ -23,7 +24,7 @@ const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCa
 function PlayerCard({ p, color, onRemove }: { p: ComparePlayer; color: string; onRemove: () => void }) {
   return (
     <div className="rise flex flex-col items-center gap-2">
-      <FutCard p={p} />
+      <PlayerLink id={p.id} name={p.name} className="block w-full"><FutCard p={p} /></PlayerLink>
 
       <div className="flex flex-wrap items-center justify-center gap-x-1.5 text-xs">
         <span aria-hidden className="size-2.5 rounded-full" style={{ backgroundColor: color }} />
@@ -163,7 +164,7 @@ export function Compare({ players, initial, gws, details, horizon }: { players: 
                     <div className="mt-1 space-y-1">
                       {chosen.map((p, i) => (
                         <div key={p.id} className="flex items-center gap-2">
-                          <span className="w-20 truncate text-xs text-muted-foreground sm:w-28">{p.name}</span>
+                          <span className="w-20 truncate text-xs text-muted-foreground sm:w-28"><PlayerLink id={p.id} name={p.name} /></span>
                           <div className="h-2.5 flex-1 overflow-hidden rounded-sm bg-muted">
                             <div className="h-full rounded-sm transition-[width] duration-500" style={{ width: `${vals[i]}%`, backgroundColor: SLOT_COLORS[i] }} />
                           </div>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LocalTime } from "@/components/local-time";
 import type { Metadata } from "next";
 import { Loader2 } from "lucide-react";
 import { LabGate, LabHeader, NeedsMigration, loadLab } from "@/components/lab-shell";
@@ -57,7 +58,7 @@ function ReplayCard({ r }: { r: Replay }) {
   const head = (
     <div className="flex flex-wrap items-baseline gap-2">
       <p className="font-medium">{r.name}</p>
-      <p className="text-xs text-muted-foreground">{r.season.replace("-", "/")} · {r.horizon} weeks ahead · {new Date(r.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</p>
+      <p className="text-xs text-muted-foreground">{r.season.replace("-", "/")} · {r.horizon} weeks ahead · <LocalTime at={r.created_at} show="date" /></p>
     </div>
   );
   const sub = <p className="mt-0.5 text-xs text-muted-foreground">{rules.length ? rules.join(" · ") : "Point Taken's usual settings"}</p>;

@@ -1,3 +1,4 @@
+import { PlayerLink } from "@/components/player-link";
 import { createSupabaseServerClient, MODEL_VERSION, type Calibration, type GwPrediction } from "@/lib/supabase";
 import type { OutcomeRange } from "@/lib/insight";
 import { BestSquadTabs } from "@/components/best-squad-tabs";
@@ -106,7 +107,7 @@ export default async function BestPage() {
                 <div key={p.fpl_id} className={`rounded-xl border p-3 ${p.is_captain ? "border-brand/50 bg-brand-soft" : "border-border"}`}>
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="font-semibold">
-                      {p.web_name} <span className="text-xs font-normal text-muted-foreground">{p.team_short}</span>
+                      <PlayerLink id={p.fpl_id} name={p.web_name} /> <span className="text-xs font-normal text-muted-foreground">{p.team_short}</span>
                     </span>
                     {p.is_captain && <span className="rounded bg-brand px-1.5 py-0.5 text-[10px] font-bold text-[var(--on-brand)]">C</span>}
                   </div>

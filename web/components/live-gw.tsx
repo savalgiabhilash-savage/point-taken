@@ -1,7 +1,9 @@
 "use client";
 
+import { PlayerLink } from "@/components/player-link";
 import * as React from "react";
 import type { LiveData, LiveLeague } from "@/lib/live";
+import { LocalTime } from "@/components/local-time";
 import { X, RefreshCw } from "lucide-react";
 
 const STATE: Record<string, string> = { done: "FT", playing: "live", todo: "to play", dnp: "didn't play", blank: "no game" };
@@ -50,21 +52,20 @@ export function useLiveReload() {
   return React.useContext(LiveCtx)?.reload;
 }
 
-const STATE_SHORT: Record<string, string> = { done: "FT", playing: "live", todo: "to play", dnp: "DNP", blank: "no game" };
-
-// Live points line on a pitch card: only inside LiveProvider (My Team), only for the GW whose squad the pitch shows.
+// Points-scored cell of a pitch card: only inside LiveProvider (My Team), only for the GW whose squad the pitch shows.
+// Always the same size: "–" until his game starts. Dark = counts for you, grey = on your bench.
 export function LiveBadge({ playerId, gw }: { playerId: number; gw: number }) {
   const ctx = React.useContext(LiveCtx);
   const p = ctx?.data?.gw === gw ? ctx.data.players.find((x) => x.id === playerId) : undefined;
-  if (!p || p.state === "todo" || p.state === "blank") return null;
-  const pts = p.live * Math.max(p.mult, 1);
+  const waiting = !p || p.state === "todo" || p.state === "blank";
+  const pts = p ? p.live * Math.max(p.mult, 1) : 0;
   return (
     <span
-      className={`flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${p.mult === 0 ? "bg-zinc-200 text-zinc-500" : "bg-zinc-900 text-white"}`}
-      title={`GW${gw} live: ${pts} pts (${STATE[p.state]}${p.mult > 1 ? `, ×${p.mult}` : ""})`}
+      className={`flex items-center justify-center gap-0.5 ${p && p.mult === 0 ? "bg-zinc-400 text-zinc-900" : "bg-zinc-900 text-white"}`}
+      title={p ? `GW${gw}: ${waiting ? STATE[p.state] : `${pts} pts (${STATE[p.state]}${p.mult > 1 ? `, ×${p.mult}` : ""})`}` : `GW${gw} points`}
     >
-      {p.state === "playing" && <span className="size-1.5 animate-pulse rounded-full bg-emerald-400" />}
-      GW{gw} {pts} · {STATE_SHORT[p.state]}
+      {p?.state === "playing" && <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-emerald-400" />}
+      {waiting ? "–" : p.state === "dnp" ? <span className="text-[9px]">DNP</span> : pts}
     </span>
   );
 }
@@ -114,7 +115,7 @@ export function LiveGw() {
           className="-mr-2 flex min-h-11 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground hover:text-foreground disabled:opacity-60"
           aria-label="Refresh live points"
         >
-          Updated {new Date(data.updatedAt).toLocaleTimeString()}
+          Updated <LocalTime at={data.updatedAt} show="time" />
           <RefreshCw className={`size-3.5 ${ctx?.loading ? "animate-spin" : ""}`} />
         </button>
       </div>
@@ -147,7 +148,7 @@ export function LiveGw() {
             {[...xi, ...bench].map((p, i) => (
               <tr key={p.id} className={`border-t border-border/40 ${i === xi.length ? "border-t-2" : ""} ${p.mult === 0 ? "text-muted-foreground" : ""}`}>
                 <td className="py-1.5 pr-3">
-                  {p.name} <span className="text-xs text-muted-foreground">{p.team} · {p.pos}</span>
+                  <PlayerLink id={p.id} name={p.name} /> <span className="text-xs text-muted-foreground">{p.team} · {p.pos}</span>
                   {p.mult > 1 && <span className="ml-1.5 rounded bg-emerald-500/15 px-1.5 py-0.5 text-xs text-emerald-500">{p.mult === 3 ? "TC" : "C"}</span>}
                   {p.subbedIn && <span className="ml-1.5 text-xs text-emerald-500">sub on</span>}
                   {p.subbedOut && <span className="ml-1.5 text-xs text-amber-500">subbed off</span>}

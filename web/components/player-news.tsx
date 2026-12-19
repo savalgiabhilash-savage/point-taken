@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { ExternalLink } from "lucide-react";
+import { LocalTime } from "@/components/local-time";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { splitNews, type NewsEvent, type PlayerNewsData } from "@/lib/player-news";
 
@@ -10,9 +11,6 @@ const KIND: Record<NewsEvent["kind"], { label: string; cls: string }> = {
   return: { label: "Back", cls: "bg-emerald-400/15 text-emerald-700 dark:text-emerald-300" },
   article: { label: "Article", cls: "bg-sky-400/15 text-sky-700 dark:text-sky-300" },
 };
-
-// The viewer's own time zone in the browser; the server renders the same text in UTC first, hence suppressHydrationWarning.
-const when = (at: string) => new Date(at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /** One news event: what happened, FPL's note, his projection before and after, and who says so and when. */
 export function NewsLine({ n }: { n: NewsEvent }) {
@@ -39,7 +37,7 @@ export function NewsLine({ n }: { n: NewsEvent }) {
             {n.source} <ExternalLink aria-hidden className="size-3" />
           </a>
         ) : n.source}
-        {" · "}<time dateTime={n.at} suppressHydrationWarning>{when(n.at)}</time>
+        {" · "}<LocalTime at={n.at} />
       </p>
     </div>
   );

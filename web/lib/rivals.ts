@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { MODEL_VERSION } from "@/lib/supabase";
+import { loadCompare } from "@/lib/compare";
+import { planRoute, type MyPlan, type Route } from "@/lib/rival-route";
 
 // Mini-league rival view: for one of your private classic leagues (≤ 50 managers), every rival's season,
 // captain, chips left and squad, the players that decide the league (league ownership × next-GW xPts), and
@@ -46,7 +48,7 @@ type Picks = { active_chip: string | null; picks: { element: number; multiplier:
 
 export type LeagueChoice = { id: number; name: string; members: number; rank: number | null };
 export type RivalRow = {
-  entry: number; team: string; manager: string; me: boolean; rank: number; total: number; gap: number;
+  entry: number; team: string; manager: string; me: boolean; rank: number; total: number; gap: number; beatPct: number | null; // beatPct: your chance to finish above them
   lastGw: number; captain: string | null; chipsLeft: string[]; chipPlayed: string | null; winPct: number;
 };
 export type KeyPlayer = { id: number; name: string; team: string; eo: number; mine: number; xp: number; impact: number };
@@ -54,6 +56,7 @@ export type RivalView = {
   league: LeagueChoice; gw: number; gwsLeft: number; rows: RivalRow[];
   threats: KeyPlayer[]; edges: KeyPlayer[];
   captains: { name: string; count: number; mine: boolean }[];
+  nextGw: number; route: Route | null;
 };
 
 /** Your private classic leagues small enough to analyse. */
@@ -75,7 +78,14 @@ function rng(seed: number) {
   };
 }
 
-export async function rivalView(sb: SupabaseClient, entryId: number, league: LeagueChoice, gw: number): Promise<RivalView> {
+/** Normal CDF (Zelen & Severo approximation, error < 1e-7). */
+function normCdf(x: number): number {
+  const t = 1 / (1 + 0.2316419 * Math.abs(x));
+  const tail = 0.3989422804 * Math.exp(-x * x / 2) * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+  return x > 0 ? 1 - tail : tail;
+}
+
+export async function rivalView(sb: SupabaseClient, entryId: number, league: LeagueChoice, gw: number, plan: MyPlan | null, targetEntry: number | null): Promise<RivalView> {
   const st = await fpl<{ standings: { results: Member[] } }>(`leagues-classic/${league.id}/standings/`, 600);
   const members = st.standings.results;
   const [hist, picks] = await Promise.all([
@@ -83,8 +93,12 @@ export async function rivalView(sb: SupabaseClient, entryId: number, league: Lea
     pool(members, 8, (m) => fpl<Picks>(`entry/${m.entry}/event/${gw}/picks/`, 1800).catch(() => null)),
   ]);
 
+  // The 15 each manager actually holds: a Free Hit team goes back after its gameweek, so read the week before.
+  const squads = await pool(members.map((m, i) => ({ m, p: picks[i] })), 8, ({ m, p }) =>
+    p?.active_chip === "freehit" && gw > 1 ? fpl<Picks>(`entry/${m.entry}/event/${gw - 1}/picks/`, 1800).catch(() => p) : Promise.resolve(p));
+
   // Players: names and next-GW projections.
-  const ids = [...new Set(picks.flatMap((p) => p?.picks.map((k) => k.element) ?? []))];
+  const ids = [...new Set([...picks, ...squads].flatMap((p) => p?.picks.map((k) => k.element) ?? []))];
   const { data: first } = await sb.from("projections").select("gw").eq("model_version", MODEL_VERSION).order("gw").limit(1);
   const nextGw = (first?.[0]?.gw as number | undefined) ?? gw + 1;
   const [{ data: pl }, { data: proj }, { data: teams }] = await Promise.all([
@@ -123,6 +137,14 @@ export async function rivalView(sb: SupabaseClient, entryId: number, league: Lea
   }
 
   const meIdx = members.findIndex((m) => m.entry === entryId);
+  // Your chance to finish above manager i: the two season totals differ by a Normal with both means and spreads.
+  // `extra` = points a gameweek you'd score on top of your usual.
+  const beat = (i: number, extra = 0) => {
+    if (meIdx < 0) return 0;
+    const a = params[meIdx], b = params[i];
+    const mean = a.total - b.total + gwsLeft * (a.mu + extra - b.mu), sd = Math.sqrt(gwsLeft * (a.sd ** 2 + b.sd ** 2));
+    return sd > 0 ? normCdf(mean / sd) : mean > 0 ? 1 : 0;
+  };
   const myTotal = meIdx >= 0 ? members[meIdx].total : 0;
   const half = (gw + 1) <= CHIP_HALF_END ? [1, CHIP_HALF_END] : [CHIP_HALF_END + 1, 38];
   const rows: RivalRow[] = members.map((m, i) => {
@@ -131,7 +153,7 @@ export async function rivalView(sb: SupabaseClient, entryId: number, league: Lea
     const last = hist[i]?.current.find((c) => c.event === lastPlayed);
     return {
       entry: m.entry, team: m.entry_name, manager: m.player_name, me: m.entry === entryId, rank: m.rank, total: m.total,
-      gap: m.total - myTotal, lastGw: last ? last.points - last.event_transfers_cost : 0,
+      gap: m.total - myTotal, beatPct: meIdx < 0 || i === meIdx ? null : 100 * beat(i), lastGw: last ? last.points - last.event_transfers_cost : 0,
       captain: cap ? (info.get(cap.element)?.name ?? null) : null,
       chipsLeft: ALL_CHIPS.filter((c) => !used.has(c)).map((c) => CHIP_LABEL[c]),
       chipPlayed: picks[i]?.active_chip ? (CHIP_LABEL[picks[i]!.active_chip!] ?? picks[i]!.active_chip) : null,
@@ -140,11 +162,16 @@ export async function rivalView(sb: SupabaseClient, entryId: number, league: Lea
   });
 
   // League ownership (effective: captain counts twice, bench zero) among your rivals, vs your own multiplier.
-  const rivalsIdx = members.map((_, i) => i).filter((i) => i !== meIdx && picks[i]);
+  // Next GW has no Bench Boost or Triple Captain carried over: starters count once, the captain twice, the bench zero.
+  const rivalsIdx = members.map((_, i) => i).filter((i) => i !== meIdx && squads[i]);
+  const mult = (k: Picks["picks"][number]) => (k.position > 11 ? 0 : k.is_captain ? 2 : 1);
   const eo = new Map<number, number>();
-  for (const i of rivalsIdx) for (const k of picks[i]!.picks) eo.set(k.element, (eo.get(k.element) ?? 0) + k.multiplier);
+  for (const i of rivalsIdx) for (const k of squads[i]!.picks) eo.set(k.element, (eo.get(k.element) ?? 0) + mult(k));
   const n = Math.max(1, rivalsIdx.length);
-  const mine = new Map((meIdx >= 0 ? picks[meIdx]?.picks ?? [] : []).map((k) => [k.element, k.multiplier]));
+  // You: your planned team for the next GW (Free Hit included) when there is one, else your last team.
+  const planned = plan?.gw === nextGw ? plan.squad : null;
+  const mine = new Map(planned ? planned.map((p) => [p.id, !p.start ? 0 : p.cap ? 2 : 1])
+    : (meIdx >= 0 ? squads[meIdx]?.picks ?? [] : []).map((k) => [k.element, mult(k)]));
   const all = [...new Set([...eo.keys(), ...mine.keys()])].map((id) => {
     const e = (eo.get(id) ?? 0) / n, m = mine.get(id) ?? 0, x = xp.get(id) ?? 0;
     // impact: expected points this player moves you against the average rival next GW (+ helps you, − hurts you)
@@ -158,5 +185,19 @@ export async function rivalView(sb: SupabaseClient, entryId: number, league: Lea
   const myCap = rows.find((r) => r.me)?.captain ?? null;
   const captains = [...capCount].map(([name, count]) => ({ name, count, mine: name === myCap })).sort((a, b) => b.count - a.count);
 
-  return { league, gw, gwsLeft, rows, threats, edges, captains };
+  // How to move up: against the manager you picked, else the one directly above (or the closest chaser when you lead).
+  let route: Route | null = null;
+  const picked = members.findIndex((m) => m.entry === targetEntry);
+  const targetIdx = picked >= 0 && picked !== meIdx ? picked : meIdx > 0 ? meIdx - 1 : meIdx === 0 && members.length > 1 ? 1 : -1;
+  if (targetIdx >= 0 && squads[targetIdx]) {
+    const { players } = await loadCompare();
+    route = planRoute({
+      players, nextGw, gwsLeft, plan, rows, me: rows[meIdx], target: rows[targetIdx],
+      mySquad: squads[meIdx]?.picks.map((k) => k.element) ?? [],
+      targetSquad: squads[targetIdx]!.picks.map((k) => k.element),
+      rivalSquads: rivalsIdx.map((i) => squads[i]!.picks.map((k) => k.element)),
+      beat: beat(targetIdx), beatPlus1: beat(targetIdx, 1),
+    });
+  }
+  return { league, gw, gwsLeft, rows, threats, edges, captains, nextGw, route };
 }

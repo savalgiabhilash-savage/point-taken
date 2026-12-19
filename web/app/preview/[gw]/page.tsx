@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PlayerLink } from "@/components/player-link";
+import { LocalTime } from "@/components/local-time";
 import { notFound } from "next/navigation";
 import { ArrowRightLeft, CalendarDays, Crown, Gem, HeartPulse, type LucideIcon } from "lucide-react";
 import { loadPreview, previewGws, type Card, type Flagged, type Preview, type Section, type SectionKey } from "@/lib/preview";
@@ -75,7 +77,7 @@ function CaptainBars({ rows }: { rows: Card[] }) {
       {rows.map((r, i) => (
         <div key={r.name}>
           <div className="flex items-baseline justify-between text-sm">
-            <span className="flex items-center gap-1.5 font-medium">{i === 0 ? <Crown className="size-3.5 text-amber-300" /> : null}{r.name} <span className="text-xs text-muted-foreground">{r.opponent}</span></span>
+            <span className="flex items-center gap-1.5 font-medium">{i === 0 ? <Crown className="size-3.5 text-amber-300" /> : null}<Name p={r} /> <span className="text-xs text-muted-foreground">{r.opponent}</span></span>
             <span className="font-mono tabular-nums">{r.projected.toFixed(1)}</span>
           </div>
           <div className="mt-1 h-2 overflow-hidden rounded-full bg-muted">
@@ -96,7 +98,7 @@ function PositionPicks({ by }: { by: Record<string, Card[]> }) {
           <div className="text-[10px] font-bold uppercase tracking-widest text-brand">{pos}</div>
           {(by[pos] ?? []).map((c) => (
             <div key={c.name} className="mt-1.5 flex items-baseline justify-between gap-2 text-sm">
-              <span className="truncate">{c.name} <span className="text-[11px] text-muted-foreground">{c.price}</span></span>
+              <span className="truncate"><Name p={c} /> <span className="text-[11px] text-muted-foreground">{c.price}</span></span>
               <span className="font-mono text-xs tabular-nums text-foreground">{c.projected.toFixed(1)}</span>
             </div>
           ))}
@@ -112,7 +114,7 @@ function DiffMeters({ rows }: { rows: Card[] }) {
     <div className="space-y-2.5">
       {rows.map((r) => (
         <div key={r.name} className="flex items-center gap-3 text-sm">
-          <span className="w-28 shrink-0 truncate font-medium">{r.name}</span>
+          <span className="w-28 shrink-0 truncate font-medium"><Name p={r} /></span>
           <div className="flex-1">
             <div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-violet-400/80" style={{ width: `${Math.min(100, pct(r.owned) * 10)}%` }} /></div>
             <div className="mt-0.5 text-[11px] text-muted-foreground">{r.owned} owned · {r.opponent}</div>
@@ -163,7 +165,7 @@ function InjuryList({ rows }: { rows: Flagged[] }) {
         <div key={r.name} className="flex items-start gap-3 rounded-xl border border-border/70 bg-background/40 p-2.5">
           <span className={`grid size-11 shrink-0 place-items-center rounded-full border text-xs font-bold tabular-nums ${chanceTone(r.chance_of_playing)}`}>{r.chance_of_playing ?? "?"}</span>
           <div className="min-w-0 text-sm">
-            <div className="font-medium">{r.name} <span className="text-xs text-muted-foreground">{r.team} · {r.owned} owned</span></div>
+            <div className="font-medium"><Name p={r} /> <span className="text-xs text-muted-foreground">{r.team} · {r.owned} owned</span></div>
             <div className="text-xs text-muted-foreground">{r.news || "Flagged by FPL"}</div>
           </div>
         </div>
@@ -172,6 +174,8 @@ function InjuryList({ rows }: { rows: Flagged[] }) {
     </div>
   );
 }
+
+const Name = ({ p }: { p: { id?: number; name: string } }) => (p.id ? <PlayerLink id={p.id} name={p.name} /> : <>{p.name}</>);
 
 export default async function PreviewPage({ params }: Props) {
   const { gw: raw } = await params;
@@ -225,7 +229,7 @@ export default async function PreviewPage({ params }: Props) {
       )}
 
       <p className="mt-5 text-xs text-muted-foreground">
-        Written by Claude from Point Taken&apos;s projections at {new Date(p.created_at).toUTCString().slice(0, 22)} UTC and checked: every number in the text
+        Written by Claude from Point Taken&apos;s projections at <LocalTime at={p.created_at} weekday /> and checked: every number in the text
         matches the charts. Projections update every 2 hours, so the <Link href="/players" className="text-brand hover:underline">Players</Link> page may differ by the deadline. Injury news is from the official FPL data.
       </p>
       <div className="mt-5 flex flex-wrap gap-2">

@@ -1,3 +1,4 @@
+import { PlayerLink } from "@/components/player-link";
 import Link from "next/link";
 import type { Result, TeamForm, Upcoming, FormPlayer } from "@/lib/form";
 import { PlayerInfo } from "@/components/player-info";
@@ -41,10 +42,10 @@ export function NextChips({ next }: { next: Upcoming[] }) {
       {next.map((n, i) => (
         <span
           key={i}
-          title={`GW${n.gw}${n.fdr != null ? ` · difficulty ${n.fdr.toFixed(1)}` : ""}`}
+          title={`GW${n.gw} ${n.home ? "home" : "away"}${n.fdr != null ? ` · difficulty ${n.fdr.toFixed(1)}` : ""}`}
           className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-medium ${fdrCls(n.fdr)}`}
         >
-          {n.home ? n.opp : n.opp.toLowerCase()}
+          {n.opp} <span className="text-[9px] opacity-70">{n.home ? "H" : "A"}</span>
         </span>
       ))}
     </span>
@@ -92,9 +93,7 @@ export function PlayerRows({ players, gws, showTeam = true }: { players: FormPla
             <tr key={p.id} className="border-b border-border/50 last:border-0">
               <td className="px-3 py-1.5">
                 <span className="mr-1.5 inline-block w-8 text-[10px] font-bold text-muted-foreground">{p.pos}</span>
-                <Link href={`/compare?p=${p.id}`} className="font-medium hover:text-sky-300 hover:underline">
-                  {p.name}
-                </Link>
+                <PlayerLink id={p.id} name={p.name} className="font-medium hover:text-sky-300 hover:underline" />
                 {showTeam ? <span className="ml-1 text-xs text-muted-foreground">{p.team}</span> : null}
                 <span className="ml-1 text-xs text-muted-foreground">£{p.price.toFixed(1)}</span>
                 {p.hot ? <span className="ml-1.5 rounded bg-orange-500/20 px-1 text-[10px] font-bold text-orange-300">HOT</span> : null}

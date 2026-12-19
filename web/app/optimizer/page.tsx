@@ -1,4 +1,6 @@
+import { PlayerLink } from "@/components/player-link";
 import Link from "next/link";
+import { LocalTime } from "@/components/local-time";
 import { MODEL_VERSION, type Position } from "@/lib/supabase";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { SquadPitch, type SquadPlayer } from "@/components/squad-pitch";
@@ -125,7 +127,7 @@ function MovePill({ p, dir, why }: { p: Move; dir: "out" | "in"; why?: string[] 
       }`}
     >
       <span className={`text-[9px] font-bold ${POS_ACCENT[p.position]}`}>{p.position}</span>
-      {p.web_name}
+      <PlayerLink id={p.fpl_id} name={p.web_name} />
       <PlayerInfo playerId={p.fpl_id} name={p.web_name} why={why} />
     </span>
   );
@@ -467,7 +469,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
       {billing?.trial && billing.trial_until ? (
         <p className="mt-3 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs">
           Pro trial: every feature is unlocked until{" "}
-          <b>{new Date(billing.trial_until).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}</b>.{" "}
+          <b><LocalTime at={billing.trial_until} show="date" weekday /></b>.{" "}
           <Link href="/pricing" className="text-brand hover:underline">Keep Pro</Link>
         </p>
       ) : null}
@@ -511,6 +513,40 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
           </ul>
         </div>
       )}
+
+      <div className="mt-5">
+        <div className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          Your squad week by week (the optimizer&apos;s transfers applied)
+        </div>
+        {planData && path ? (
+          <PlanWeeks
+            data={planData}
+            initial={pathPlan(path, [], planData.gws[0])}
+            week0={stale ? null : {
+              start: starters.map((p) => p.fpl_id),
+              bench: bench.map((p) => p.fpl_id),
+              cap: captain?.fpl_id ?? null,
+              vice: vice?.fpl_id ?? null,
+              pts: 0,
+            }}
+            chipNotes={Object.fromEntries(
+              (chips ?? []).filter((c) => ["now", "planned"].includes(chipStatus(c)) && c.plan_gw != null).map((c) => [c.plan_gw as number, `${c.chip} planned`]),
+            )}
+          />
+        ) : (
+          <SquadPitch gk={byPos("GK")} def={byPos("DEF")} mid={byPos("MID")} fwd={byPos("FWD")} bench={bench.map(toSP)} opponents={opponents} />
+        )}
+      </div>
+      {styleSwaps.length > 0 && transfers?.risk ? (
+        <ul className="mt-3 space-y-0.5 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-700 dark:text-amber-300">
+          {styleSwaps.map(([b, s]) => (
+            <li key={b.fpl_id}>
+              • <PlayerLink id={b.fpl_id} name={b.web_name} /> ({b.xpn.toFixed(1)} xPts) is benched for <PlayerLink id={s.fpl_id} name={s.web_name} /> ({s.xpn.toFixed(1)}) by your {styleLabel(planStyle(transfers.risk!.profile))} play style
+              (safer floor or lower ownership): −{(b.xpn - s.xpn).toFixed(1)} xPts this GW. Start {b.web_name} in FPL to go by xPts alone.
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
       {gain != null && (
         <div className="mt-5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3">
@@ -690,40 +726,6 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
           )}
         </section>
       </div>
-
-      <div className="mt-8">
-        <div className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          Your squad week by week (the optimizer&apos;s transfers applied)
-        </div>
-        {planData && path ? (
-          <PlanWeeks
-            data={planData}
-            initial={pathPlan(path, [], planData.gws[0])}
-            week0={stale ? null : {
-              start: starters.map((p) => p.fpl_id),
-              bench: bench.map((p) => p.fpl_id),
-              cap: captain?.fpl_id ?? null,
-              vice: vice?.fpl_id ?? null,
-              pts: 0,
-            }}
-            chipNotes={Object.fromEntries(
-              (chips ?? []).filter((c) => ["now", "planned"].includes(chipStatus(c)) && c.plan_gw != null).map((c) => [c.plan_gw as number, `${c.chip} planned`]),
-            )}
-          />
-        ) : (
-          <SquadPitch gk={byPos("GK")} def={byPos("DEF")} mid={byPos("MID")} fwd={byPos("FWD")} bench={bench.map(toSP)} opponents={opponents} />
-        )}
-      </div>
-      {styleSwaps.length > 0 && transfers?.risk ? (
-        <ul className="mt-3 space-y-0.5 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-700 dark:text-amber-300">
-          {styleSwaps.map(([b, s]) => (
-            <li key={b.fpl_id}>
-              • {b.web_name} ({b.xpn.toFixed(1)} xPts) is benched for {s.web_name} ({s.xpn.toFixed(1)}) by your {styleLabel(planStyle(transfers.risk!.profile))} play style
-              (safer floor or lower ownership): −{(b.xpn - s.xpn).toFixed(1)} xPts this GW. Start {b.web_name} in FPL to go by xPts alone.
-            </li>
-          ))}
-        </ul>
-      ) : null}
 
       <ul className="mt-4 space-y-0.5 text-xs text-muted-foreground">
         <li>• Projections span the next {horizon} GWs</li>

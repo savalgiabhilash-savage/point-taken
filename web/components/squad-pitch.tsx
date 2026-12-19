@@ -1,5 +1,9 @@
-import type * as React from "react";
+"use client";
+
+import { PlayerLink } from "@/components/player-link";
+import * as React from "react";
 import type { Position } from "@/lib/supabase";
+import { createBrowserSupabase } from "@/lib/supabase/client";
 import { PlayerInfo } from "@/components/player-info";
 import { LiveBadge } from "@/components/live-gw";
 
@@ -22,22 +26,6 @@ export type SquadPlayer = {
 
 const DIFFERENTIAL_OWNERSHIP = 10;
 
-const POS_ACCENT: Record<Position, string> = {
-  GK: "bg-amber-400",
-  DEF: "bg-emerald-400",
-  MID: "bg-sky-400",
-  FWD: "bg-rose-400",
-};
-
-const STATUS_DOT: Record<string, string> = {
-  a: "bg-emerald-500",
-  d: "bg-amber-500",
-  i: "bg-red-500",
-  s: "bg-red-500",
-  u: "bg-zinc-400",
-  n: "bg-zinc-400",
-};
-
 const STATUS_LABEL: Record<string, string> = {
   a: "Available",
   d: "Doubtful",
@@ -50,9 +38,9 @@ const STATUS_LABEL: Record<string, string> = {
 function xpChip(v: number | null): string {
   if (v == null) return "bg-muted text-muted-foreground";
   if (v >= 6) return "bg-emerald-600 text-white";
-  if (v >= 4.5) return "bg-emerald-500/85 text-white";
-  if (v >= 3) return "bg-emerald-500/45 text-emerald-950";
-  if (v >= 1.5) return "bg-emerald-500/25 text-emerald-950";
+  if (v >= 4.5) return "bg-emerald-500 text-emerald-950";
+  if (v >= 3) return "bg-emerald-300 text-emerald-950";
+  if (v >= 1.5) return "bg-emerald-100 text-emerald-950";
   return "bg-zinc-200 text-zinc-700";
 }
 
@@ -67,84 +55,125 @@ function cardWhy(p: SquadPlayer): string[] {
   return out;
 }
 
-function PlayerCard({ p, opp, liveGw, onPick }: { p: SquadPlayer; opp?: string | null; liveGw?: number; onPick?: (id: number) => void }) {
-  const dot = STATUS_DOT[p.status ?? "a"] ?? STATUS_DOT.a;
+// Club shirts need FPL's club code; cards only carry the short name, so read the list once per page load.
+let codes: Promise<Record<string, number>> | null = null;
+function useClubCodes(): Record<string, number> {
+  const [map, setMap] = React.useState<Record<string, number>>({});
+  React.useEffect(() => {
+    let on = true, tries = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = () => {
+      codes ??= Promise.resolve(createBrowserSupabase().from("teams").select("short_name, code")).then(({ data }) => {
+        if (!data?.length) throw new Error("no clubs");
+        return Object.fromEntries(data.map((t) => [t.short_name as string, t.code as number]));
+      });
+      // A dropped connection must not leave the pitch without shirts: try again a few times.
+      codes.then((m) => on && setMap(m)).catch(() => {
+        codes = null;
+        if (on && ++tries < 5) timer = setTimeout(load, 2000 * tries);
+      });
+    };
+    load();
+    return () => { on = false; clearTimeout(timer); };
+  }, []);
+  return map;
+}
+
+// Name bar colour, like the FPL app: white = available, amber = doubtful, red = out.
+const NAME_BAR: Record<string, string> = { d: "bg-amber-300 text-zinc-950", i: "bg-red-600 text-white", s: "bg-red-600 text-white", u: "bg-zinc-400 text-zinc-950", n: "bg-zinc-400 text-zinc-950" };
+
+type Shared = { opponents?: Record<string, string>; liveGw?: number; nextGw?: number; onPick?: (id: number) => void; codes: Record<string, number> };
+
+// One player: shirt with price and club, then name, opponent and points bars. Every card is the same size (~80px tall on
+// a phone), so the XI and bench fit one screen. Tapping it opens the full player page; the "i" explains the pick.
+function PlayerCard({ p, opponents, liveGw, nextGw, onPick, codes }: Shared & { p: SquadPlayer }) {
+  const opp = opponents ? (opponents[p.team_short] ?? null) : undefined;
   const price = p.now_cost == null ? null : (p.now_cost / 10).toFixed(1);
+  const code = codes[p.team_short];
+  const shirt = (px: number) => `https://fantasy.premierleague.com/dist/img/shirts/standard/shirt_${code}${p.position === "GK" ? "_1" : ""}-${px}.webp`;
+  const status = STATUS_LABEL[p.status ?? "a"] ?? STATUS_LABEL.a;
+  const tag = "rounded-sm px-0.5 text-[8px] font-bold leading-[11px] text-white";
   return (
     // Outer wrapper is NOT clipped, so the corner badges can sit on the card edge.
-    <div className="group/card relative w-[72px] sm:w-[84px]">
-      <div
-        {...(onPick
-          ? { role: "button", tabIndex: 0, title: `Transfer ${p.web_name} out`, onClick: () => onPick(p.fpl_id), onKeyDown: (e: React.KeyboardEvent) => (e.key === "Enter" || e.key === " ") && onPick(p.fpl_id) }
-          : {})}
-        className={`flex w-full flex-col items-center overflow-hidden rounded-lg bg-white/95 shadow-md ring-1 ${p.isNew ? "ring-2 ring-emerald-500" : "ring-black/10"} ${onPick ? "cursor-pointer transition-transform hover:scale-[1.04]" : ""}`}
-      >
-        <div className={`h-1 w-full ${p.position ? POS_ACCENT[p.position] : "bg-zinc-300"}`} />
-        {(p.is_captain || p.is_vice_captain) && (
-          <span
-            className={`absolute -right-1.5 -top-1.5 z-10 flex size-5 items-center justify-center rounded-full text-[10px] font-bold text-white ring-2 ring-white ${
-              p.is_captain ? "bg-zinc-900" : "bg-zinc-500"
-            }`}
-            title={p.is_captain ? "Captain" : "Vice-captain"}
-          >
-            {p.is_captain ? "C" : "V"}
+    <div className="group/card relative w-[calc((100%-1rem)/5)] max-w-[76px] sm:max-w-[104px]">
+      <div className={`w-full overflow-hidden rounded-md text-center shadow-md transition-transform hover:scale-[1.04] ${p.isNew ? "ring-2 ring-emerald-300" : ""}`}>
+        <PlayerLink id={p.fpl_id} name={p.web_name} className="block">
+        <div className="relative h-[40px] overflow-hidden bg-emerald-950/45 sm:h-[62px]">
+          <div className="text-[9px] font-semibold leading-[11px] text-white sm:text-[11px] sm:leading-[15px]">{price == null ? "\u00a0" : `£${price}`}</div>
+          {code ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={shirt(66)} srcSet={`${shirt(66)} 1x, ${shirt(110)} 2x`} alt="" className="mx-auto h-[36px] w-auto sm:h-[56px]" />
+          ) : null}
+          <span className="absolute bottom-0.5 left-0.5 text-[8px] font-bold leading-none text-white sm:text-[10px]">{p.team_short}</span>
+          <span className="absolute bottom-0.5 right-0.5 flex flex-col items-end gap-px">
+            {p.isNew ? <span className={`${tag} bg-emerald-600`} title="Bought this week">IN</span> : null}
+            {p.ownership != null && p.ownership < DIFFERENTIAL_OWNERSHIP ? <span className={`${tag} bg-violet-600`} title={`Differential: ${p.ownership.toFixed(1)}% owned`}>D</span> : null}
           </span>
-        )}
-        <div className="flex w-full flex-col items-center gap-0.5 px-1 py-1.5">
-          <div className="flex items-center gap-1">
-            <span className={`size-1.5 rounded-full ${dot}`} />
-            <span className="max-w-[64px] truncate text-[11px] font-semibold text-zinc-900">
-              {p.web_name}
-            </span>
-          </div>
-          <span className="text-[10px] font-semibold uppercase tracking-wide text-zinc-700">{p.team_short}</span>
-          {opp !== undefined && (
-            <span className="max-w-[80px] truncate text-[10px] text-zinc-500" title={opp ?? "No game this gameweek"}>
-              {opp ?? "no game"}
-            </span>
-          )}
-          <span className={`mt-0.5 rounded px-1.5 py-0.5 text-xs font-bold tabular-nums ${xpChip(p.xp_next)}`}>
-            {p.xp_next == null ? "—" : p.xp_next.toFixed(1)}
-          </span>
-          {liveGw != null && <LiveBadge playerId={p.fpl_id} gw={liveGw} />}
-          <span className="text-[10px] text-zinc-500">{price == null ? "" : `£${price}`}</span>
         </div>
+        <div className={`truncate px-0.5 text-[11px] font-semibold leading-[15px] sm:text-xs sm:leading-5 ${NAME_BAR[p.status ?? "a"] ?? "bg-white text-zinc-900"}`} title={`${p.web_name}: ${status}`}>
+          {p.web_name}
+          {p.status && p.status !== "a" ? <span className="sr-only"> ({status})</span> : null}
+        </div>
+        {opp !== undefined && (
+          <div className="truncate bg-zinc-200 px-0.5 text-[9px] font-medium leading-[13px] text-zinc-800 sm:text-[11px] sm:leading-[17px]" title={opp ?? "No game this gameweek"}>
+            {opp?.replace(/^v /, "") ?? "no game"}
+          </div>
+        )}
+        {/* My Team: points scored and points projected side by side; elsewhere just the projection. */}
+        <div className={`grid text-[11px] font-bold leading-4 tabular-nums sm:text-xs sm:leading-5 ${liveGw != null ? "grid-cols-2" : ""}`}>
+          {liveGw != null ? <LiveBadge playerId={p.fpl_id} gw={liveGw} /> : null}
+          <span className={xpChip(p.xp_next)} title={nextGw != null ? `Projected GW${nextGw}` : "Projected points"}>{p.xp_next == null ? "—" : p.xp_next.toFixed(1)}</span>
+        </div>
+        </PlayerLink>
+        {onPick ? (
+          <button type="button" onClick={() => onPick(p.fpl_id)} aria-label={`Sell ${p.web_name}`} className="block w-full cursor-pointer bg-zinc-800 text-[10px] font-bold leading-4 text-rose-200 hover:bg-rose-700 hover:text-white">
+            Sell
+          </button>
+        ) : null}
       </div>
 
+      {(p.is_captain || p.is_vice_captain) && (
+        <span
+          className={`absolute -right-1 -top-1 z-10 flex size-[18px] items-center justify-center rounded-full text-[10px] font-bold text-white ring-1 ring-white ${p.is_captain ? "bg-zinc-900" : "bg-zinc-500"}`}
+          title={p.is_captain ? "Captain" : "Vice-captain"}
+        >
+          {p.is_captain ? "C" : "V"}
+        </span>
+      )}
       {/* "i": click for the full factor-by-factor reasoning (works on tap and keyboard too). */}
-      <div className="absolute -left-1.5 -top-1.5 z-10">
+      <div className="absolute -left-1 -top-1 z-10">
         <PlayerInfo
           playerId={p.fpl_id}
           name={p.web_name}
           why={cardWhy(p)}
-          className="relative flex size-5 cursor-pointer items-center justify-center rounded-full bg-zinc-900/80 font-sans text-[11px] font-bold italic leading-none text-white ring-2 ring-white before:absolute before:-inset-2 before:content-[''] hover:bg-emerald-600"
+          className="relative flex size-[18px] cursor-pointer items-center justify-center rounded-full bg-zinc-900/80 font-sans text-[10px] font-bold italic leading-none text-white ring-1 ring-white before:absolute before:-inset-2 before:content-[''] hover:bg-emerald-600"
         />
       </div>
-      {p.isNew ? (
-        <span className="absolute bottom-1 left-1 z-10 rounded bg-emerald-600 px-1 text-[8px] font-bold text-white" title="Bought this week">
-          IN
-        </span>
-      ) : null}
-      {p.ownership != null && p.ownership < DIFFERENTIAL_OWNERSHIP ? (
-        <span
-          className="absolute bottom-1 right-1 z-10 rounded bg-violet-600 px-1 text-[8px] font-bold text-white"
-          title={`Differential: ${p.ownership.toFixed(1)}% owned`}
-        >
-          D
-        </span>
-      ) : null}
     </div>
   );
 }
 
 // opponents: { teamShort: "v BOU (H)" | "v AVL (A)" } for the GW shown (lib/fixtures.ts); omitted = no opponent line.
-function Row({ players, opponents, liveGw, onPick }: { players: SquadPlayer[]; opponents?: Record<string, string>; liveGw?: number; onPick?: (id: number) => void }) {
+function Row({ players, ...shared }: Shared & { players: SquadPlayer[] }) {
   return (
-    <div className="flex justify-center gap-2 sm:gap-4">
-      {players.map((p) => (
-        <PlayerCard key={p.fpl_id} p={p} opp={opponents ? (opponents[p.team_short] ?? null) : undefined} liveGw={liveGw} onPick={onPick} />
-      ))}
+    <div className="relative flex justify-center gap-1 sm:gap-3">
+      {players.map((p) => <PlayerCard key={p.fpl_id} p={p} {...shared} />)}
     </div>
+  );
+}
+
+// Pitch markings seen from behind the goal, stretched to the pitch's size.
+function Markings() {
+  return (
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full" fill="none" stroke="white" strokeOpacity="0.45" aria-hidden>
+      <g vectorEffect="non-scaling-stroke" strokeWidth="0.5">
+        <path d="M10 2 H90 L106 100 M10 2 L-6 100" />
+        <path d="M28 2 L23 18 H77 L72 2" />
+        <path d="M40 2 L38.5 8 H61.5 L60 2" />
+        <path d="M0 62 H100" />
+        <ellipse cx="50" cy="62" rx="18" ry="10" />
+      </g>
+    </svg>
   );
 }
 
@@ -156,6 +185,7 @@ export function SquadPitch({
   bench,
   opponents,
   liveGw,
+  nextGw,
   onPick,
 }: {
   gk: SquadPlayer[];
@@ -165,34 +195,33 @@ export function SquadPitch({
   bench: SquadPlayer[];
   opponents?: Record<string, string>; // each club's opponent(s) in the GW this pitch shows
   liveGw?: number; // My Team: the GW of this squad, for live points (needs LiveProvider)
-  onPick?: (id: number) => void; // Planner: tap a card to transfer that player out
+  nextGw?: number; // with liveGw: the GW the projections are for
+  onPick?: (id: number) => void; // Planner: a Sell button on each card
 }) {
+  const shared = { opponents, liveGw, nextGw, onPick, codes: useClubCodes() };
   return (
-    <div className="space-y-4">
+    <div className="overflow-hidden rounded-2xl border border-emerald-900/20 shadow-inner">
+      {liveGw != null ? (
+        <div className="flex items-center justify-center gap-4 bg-emerald-950 py-1 text-[10px] font-medium text-white">
+          <span className="flex items-center gap-1"><span className="size-2 rounded-sm bg-zinc-900 ring-1 ring-white/50" />GW{liveGw} points</span>
+          <span className="flex items-center gap-1"><span className="size-2 rounded-sm bg-emerald-500" />GW{nextGw ?? liveGw + 1} projected</span>
+        </div>
+      ) : null}
       {/* pitch */}
-      <div
-        className="rounded-2xl border border-emerald-900/20 p-4 shadow-inner sm:p-6"
-        style={{
-          background:
-            "repeating-linear-gradient(180deg, oklch(0.62 0.13 152) 0 44px, oklch(0.59 0.13 152) 44px 88px)",
-        }}
-      >
-        <div className="flex flex-col justify-between gap-5 sm:gap-7 [min-height:26rem]">
-          <Row players={gk} opponents={opponents} liveGw={liveGw} onPick={onPick} />
-          <Row players={def} opponents={opponents} liveGw={liveGw} onPick={onPick} />
-          <Row players={mid} opponents={opponents} liveGw={liveGw} onPick={onPick} />
-          <Row players={fwd} opponents={opponents} liveGw={liveGw} onPick={onPick} />
+      <div className="relative" style={{ background: "repeating-linear-gradient(180deg, oklch(0.6 0.15 150) 0 44px, oklch(0.57 0.15 150) 44px 88px)" }}>
+        <Markings />
+        <div className="flex flex-col gap-1.5 px-2 py-2.5 sm:gap-4 sm:p-5">
+          <Row players={gk} {...shared} />
+          <Row players={def} {...shared} />
+          <Row players={mid} {...shared} />
+          <Row players={fwd} {...shared} />
         </div>
       </div>
 
-      {/* bench */}
-      <div>
-        <div className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          Bench
-        </div>
-        <div className="rounded-xl border border-border/60 bg-muted/30 p-3">
-          <Row players={bench} opponents={opponents} liveGw={liveGw} onPick={onPick} />
-        </div>
+      {/* bench, in order */}
+      <div className="bg-emerald-950 px-2 pb-2.5 pt-1 sm:px-5 sm:pb-4">
+        <div className="mb-1.5 text-center text-[10px] font-semibold uppercase leading-3 tracking-wide text-white/80">Bench</div>
+        <Row players={bench} {...shared} />
       </div>
     </div>
   );

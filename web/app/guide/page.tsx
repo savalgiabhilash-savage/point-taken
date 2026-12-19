@@ -45,7 +45,7 @@ const WHAT: Record<string, string> = {
   "/team": "Your squad on a pitch, live points and league ranks",
   "/optimizer": "Your transfer plan: who to buy and sell, when to take a hit (Pro: several weeks ahead, the Planner, lock / ban)",
   "/chips": "The best week for each chip, and the moves it needs",
-  "/leagues": "Your mini-leagues: gaps, rivals' captains and chips, your chance to win",
+  "/leagues": "Your mini-leagues: how to move up past any manager, gaps, rivals' captains and chips, your chance to win",
   "/rate": "A score out of 100 for any team, its 3 weakest spots, and why each suggested move helps",
   "/players": "Every player ranked by projected points; tap one for why",
   "/form": "Who's in form, club by club",
@@ -259,6 +259,11 @@ export default function GuidePage() {
               <B><b>iPhone</b>: Share → <b>Add to Home Screen</b> → Add (log in once inside the installed app)</B>
               <B><b>Android</b>: tap <b>Install</b> when offered, or ⋮ → <b>Add to Home screen</b></B>
               <B><b>Computer</b>: the install icon in the address bar (Chrome or Edge); Safari on a Mac: File → Add to Dock</B>
+            </More>
+            <More title="Finding your way around a player">
+              <B>Tap any player&apos;s card or name to open his full page; tap the i for why he&apos;s picked</B>
+              <B>On the pitch: amber name = doubtful, red = out, D = owned by under 10%, dark box = points scored, green = projected</B>
+              <B>All times are in your own time zone</B>
             </More>
             <More title="Already played a chip in FPL?">
               <B>My Team → Transfers → Chip played: pick the chip you&apos;ve activated for this deadline and the plan, pitch and captain are built around it (Pro)</B>

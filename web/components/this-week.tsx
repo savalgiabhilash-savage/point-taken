@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { LocalTime } from "@/components/local-time";
 import Link from "next/link";
 import { Check, ExternalLink, AlertTriangle } from "lucide-react";
 import type { ThisWeek } from "@/lib/this-week";
@@ -86,7 +87,7 @@ export function ThisWeekCard({ w }: { w: ThisWeek }) {
         <div className="text-right text-sm">
           {w.deadline && (
             <div>
-              Deadline {new Date(w.deadline).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+              Deadline <LocalTime at={w.deadline} weekday />
               {now != null && <span className="ml-1 font-semibold text-brand">{countdown(w.deadline, now)}</span>}
             </div>
           )}

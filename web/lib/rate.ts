@@ -42,7 +42,7 @@ export function tierFor(score: number): string {
 }
 
 /** Best legal XI (by xp5) from a set of players, with its total incl. captain. */
-function bestXi(pool: RatedPlayer[]): { xi: RatedPlayer[]; total: number } {
+export function bestXi(pool: RatedPlayer[]): { xi: RatedPlayer[]; total: number } {
   const by = (pos: string) => pool.filter((p) => p.pos === pos).sort((a, b) => b.xp5 - a.xp5);
   let best = { xi: [] as RatedPlayer[], total: -1 };
   for (const [d, m, f] of FORMATIONS) {

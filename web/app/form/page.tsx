@@ -41,7 +41,7 @@ export default async function FormPage({ searchParams }: { searchParams: Promise
         <section className="mt-6">
           <div className="mb-3 flex items-baseline justify-between gap-2">
             <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Hot picks right now</h2>
-            <span className="text-[11px] text-muted-foreground">Tap a card to compare · swipe for more</span>
+            <span className="text-[11px] text-muted-foreground">Tap a card for the player page · swipe for more</span>
           </div>
           <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:thin] sm:mx-0 sm:px-0">
             {hot.map((p) => (
@@ -100,7 +100,7 @@ export default async function FormPage({ searchParams }: { searchParams: Promise
           </table>
         </div>
         <p className="mt-1.5 text-xs text-muted-foreground">
-          • ▲ / ▼: picking up more / fewer points a game than across the whole season · next fixtures: capitals = home, colour = difficulty
+          • ▲ / ▼: picking up more / fewer points a game than across the whole season · next fixtures: H = home, A = away, colour = difficulty
         </p>
       </section>
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalTime } from "@/components/local-time";
 import { BuyButton, useBilling } from "@/components/plan-credits";
 import { FREE_FEATURES, PRO_FEATURES, PRODUCTS, TRIAL_DAYS } from "@/lib/pricing";
 
@@ -20,7 +21,7 @@ export function PricingCards() {
     <div className="grid gap-3 md:grid-cols-3">
       <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm md:col-span-3">
         {st?.trial && st.trial_until
-          ? <>Your free Pro trial runs until <b>{new Date(st.trial_until).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}</b>.</>
+          ? <>Your free Pro trial runs until <b><LocalTime at={st.trial_until} show="date" weekday /></b>.</>
           : <>New here? Connect your FPL team and every Pro feature is free for {TRIAL_DAYS} days (at least until the next deadline). No card needed.</>}
       </div>
       {cards.map((c) => (

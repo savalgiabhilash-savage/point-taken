@@ -1,6 +1,7 @@
 import { createSupabaseServerClient, MODEL_VERSION, type Position } from "@/lib/supabase";
 import { DIFFERENTIAL_OWNERSHIP } from "@/lib/insight";
-import { PlayerInfo } from "@/components/player-info";
+import { loadCompare } from "@/lib/compare";
+import { DifferentialsBoard, type Differential } from "@/components/differentials-board";
 import { PageHeader } from "@/components/shell";
 
 
@@ -86,15 +87,16 @@ export default async function DifferentialsPage() {
   const byPlayer = new Map<number, Proj[]>();
   for (const r of (projRows ?? []) as Proj[]) byPlayer.set(r.player_id, [...(byPlayer.get(r.player_id) ?? []), r]);
 
+  const cards = new Map((await loadCompare()).players.map((c) => [c.id, c]));
   const { data: newsRows } = await sb.from("news_sentiment").select("player_id, summary, topics").in("player_id", candIds.length ? candIds : [0]);
   const news = new Map((newsRows ?? []).map((n) => [n.player_id as number, n]));
 
-  const sections = POSITIONS.map((pos) => {
+  const picks: Differential[] = POSITIONS.flatMap((pos) => {
     const posCount = players.filter((p) => p.position === pos).length;
-    const picks = (shortlist.get(pos) ?? [])
+    return (shortlist.get(pos) ?? [])
       .filter((p) => {
         const c = byPlayer.get(p.fpl_id)?.[0]?.components as { p_start?: number } | undefined;
-        return (c?.p_start ?? 0) >= MIN_START;
+        return (c?.p_start ?? 0) >= MIN_START && cards.has(p.fpl_id);
       })
       .slice(0, PER_POSITION)
       .map((p) => {
@@ -102,6 +104,7 @@ export default async function DifferentialsPage() {
         const c0 = (rows[0]?.components ?? {}) as {
           p_start?: number;
           why?: { recent_starts: number; recent_games: number };
+          range?: { p_haul?: number };
         };
         const opps = rows.flatMap((r) => ((r.components as { opponents?: string[] } | null)?.opponents ?? []));
         const xgFor = rows.flatMap((r) => ((r.components as { team_xg_for?: number[] } | null)?.team_xg_for ?? []));
@@ -130,9 +133,23 @@ export default async function DifferentialsPage() {
         const n = news.get(p.fpl_id);
         if (n?.summary) bullets.push(`News: ${n.summary}`);
         if (p.status === "d") bullets.push("Risk: flagged as doubtful by FPL");
-        return { p, bullets };
+        return {
+          card: cards.get(p.fpl_id)!,
+          own: own(p),
+          pts: pts(p),
+          rank: rankIn.get(p.fpl_id) ?? 0,
+          posCount,
+          start: c0.p_start ?? 0,
+          starts: c0.why?.recent_games ? `${c0.why.recent_starts}/${c0.why.recent_games}` : null,
+          haul: c0.range?.p_haul ?? null,
+          value: pts(p) / (p.now_cost / 10),
+          teamGoals: avgFor,
+          popular: template ? { id: template.fpl_id, name: template.web_name, own: own(template), price: template.now_cost / 10, diff: pts(p) - pts(template) } : null,
+          doubtful: p.status === "d",
+          news: n?.summary ? (n.summary as string) : null,
+          bullets,
+        };
       });
-    return { pos, picks };
   });
 
   return (
@@ -143,42 +160,10 @@ export default async function DifferentialsPage() {
         <li>• Only players with at least a {Math.round(MIN_START * 100)}% chance to start</li>
         <li>• A differential&apos;s haul gains you rank; a popular player&apos;s haul mostly keeps pace</li>
         <li>• Your Optimizer still picks on projected points; differentials get a D badge wherever they appear</li>
-        <li>• Tap the i for the full reasoning</li>
+        <li>• Tap a card for the full player page, &quot;All details&quot; for every number, or the i for the full reasoning</li>
       </ul>
       </PageHeader>
-
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        {sections.map(({ pos, picks }) => (
-          <section key={pos}>
-            <div className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">{pos}</div>
-            {picks.length ? (
-              <ul className="space-y-3">
-                {picks.map(({ p, bullets }) => (
-                  <li key={p.fpl_id} className="rounded-2xl border border-border bg-card px-4 py-3">
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold">{p.web_name}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {p.team?.short_name} · £{(p.now_cost / 10).toFixed(1)}m
-                      </span>
-                      <span className="ml-auto rounded bg-violet-600 px-1.5 text-[10px] font-bold text-white">
-                        {own(p).toFixed(1)}%
-                      </span>
-                      <PlayerInfo playerId={p.fpl_id} name={p.web_name} why={bullets} />
-                    </div>
-                    <ul className="mt-1.5 space-y-0.5 text-sm text-muted-foreground">
-                      {bullets.map((b, i) => (
-                        <li key={i}>• {b}</li>
-                      ))}
-                    </ul>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-sm text-muted-foreground">• No low-owned {pos} currently projects well enough</p>
-            )}
-          </section>
-        ))}
-      </div>
+      <DifferentialsBoard picks={picks} horizon={HORIZON} nextGw={nextGw} />
     </main>
   );
 }

@@ -1,3 +1,4 @@
+import { PlayerLink } from "@/components/player-link";
 import { createSupabaseServerClient } from "@/lib/supabase";
 import { PageHeader } from "@/components/shell";
 import { pageMeta } from "@/lib/seo";
@@ -58,7 +59,7 @@ export default async function LineupsPage() {
       className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs ${mine.has(p.fpl_id) ? "border-brand bg-brand-soft font-semibold" : "border-border bg-background/50"} ${p.status && p.status !== "a" ? "text-amber-300" : ""}`}
       title={p.status && p.status !== "a" ? "Flagged by FPL" : undefined}
     >
-      {p.web_name}{isNew ? <span className="text-[10px] text-emerald-400">new</span> : null}
+      <PlayerLink id={p.fpl_id} name={p.web_name} />{isNew ? <span className="text-[10px] text-emerald-400">new</span> : null}
     </span>
   );
 
@@ -103,7 +104,7 @@ export default async function LineupsPage() {
                     })}
                     {xi.length < 11 ? <p className="text-xs text-muted-foreground">Only {xi.length} of 11 names could be matched to FPL players.</p> : null}
                     {outs.length ? (
-                      <p className="text-xs text-muted-foreground">Out since last week: {outs.map((p) => p.web_name).join(", ")}</p>
+                      <p className="text-xs text-muted-foreground">Out since last week: {outs.map((p, i) => <span key={p.fpl_id}>{i ? ", " : ""}<PlayerLink id={p.fpl_id} name={p.web_name} /></span>)}</p>
                     ) : null}
                   </div>
                 ) : (
