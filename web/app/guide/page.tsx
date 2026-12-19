@@ -46,7 +46,7 @@ const WHAT: Record<string, string> = {
   "/optimizer": "Your transfer plan: who to buy and sell, when to take a hit (Pro: several weeks ahead, the Planner, lock / ban)",
   "/chips": "The best week for each chip, and the moves it needs",
   "/leagues": "Your mini-leagues: gaps, rivals' captains and chips, your chance to win",
-  "/rate": "A score out of 100 for any team, and its 3 weakest spots",
+  "/rate": "A score out of 100 for any team, its 3 weakest spots, and why each suggested move helps",
   "/players": "Every player ranked by projected points; tap one for why",
   "/form": "Who's in form, club by club",
   "/differentials": "Low-owned players we rate highly",

@@ -20,6 +20,15 @@ export const ONBOARDING: Step[] = [
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-19b",
+    date: "19 Dec 2026",
+    title: "Why each move on Rate my team",
+    steps: [
+      { icon: "Gauge", title: "The reasons behind every weak spot", body: "Each suggested move now says why the player is a weak spot, where the extra points come from, what you gain, what could go wrong, and the two players week by week.", href: "/rate", cta: "Rate my team" },
+      { icon: "Shirt", title: "A steadier Free Hit team", body: "Near-equal players no longer swap in and out every few hours. Your Free Hit team changes only for a clearly better one, or when a player in it is flagged and should go." },
+    ],
+  },
+  {
     id: "2026-12-19",
     date: "19 Dec 2026",
     title: "Your Free Hit on Best XI",

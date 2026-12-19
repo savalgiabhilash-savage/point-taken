@@ -683,6 +683,49 @@ def style_within(style_plan: dict, bal_plan: dict, xp: dict, gws: list[int], mar
     return b0 - s0 <= margin and bt - st <= margin * len(gws)
 
 
+# Steady Free Hit (2026-12-19): the plan is re-made every 2 hours, and near-equal players used to swap in and out of
+# the Free Hit team each time. The saved team is kept until another is at least this much better (steady_test.py).
+FH_KEEP_MARGIN = 0.3
+
+
+def xi_ids(squad: list[dict]) -> set[int]:
+    return {p["fpl_id"] for p in squad if p["is_start"]}
+
+
+def fielded(squad: list[dict], xp: dict[int, float]) -> float:
+    """Points of a team exactly as picked: its starters + the captain again (no re-picking of the XI)."""
+    return sum(xp.get(p["fpl_id"], 0.0) * (2 if p["is_captain"] else 1) for p in squad if p["is_start"])
+
+
+def keep_free_hit(prev: list[dict], new: list[dict], xp: dict[int, float], meta: dict[int, dict], budget: int,
+                  flagged: set[int]) -> list[dict] | None:
+    """The previous Free Hit team (starters and captain as picked, today's prices) if it should stay, else None.
+    xp: plain expected points this GW, so a play style switching on or off can't swap the team for fewer points.
+    meta: available players at what they'd cost you now. It goes when it's no longer legal or affordable, when a
+    flagged player in it isn't in the new team, or when the new team is FH_KEEP_MARGIN better."""
+    ids, new_ids = {p["fpl_id"] for p in prev}, {p["fpl_id"] for p in new}
+    if len(ids) != 15 or not ids <= meta.keys() or ids & FORCE["ban"] or (ids & flagged) - new_ids:
+        return None
+    team = [{**meta[p["fpl_id"]], "now_cost": meta[p["fpl_id"]]["cost"],
+             "is_start": p["is_start"], "is_captain": p["is_captain"]} for p in prev]
+    clubs = [p["team_id"] for p in team]
+    if sum(p["cost"] for p in team) > budget or max(clubs.count(t) for t in clubs) > 3:
+        return None
+    return team if fielded(new, xp) - fielded(team, xp) < FH_KEEP_MARGIN else None
+
+
+def _last_free_hit(sb, user_id, gw: int, dials: dict) -> list[dict] | None:
+    """The Free Hit team in the user's last saved plan, if it was made for this GW with the same choices (play style,
+    Lab model, locks and bans); a changed choice means the team is picked afresh."""
+    rows = sb.table("optimizer_runs").select("gw, suggested_squad, transfers").eq("user_id", user_id).limit(1).execute().data
+    t = (rows[0]["transfers"] or {}) if rows else {}
+    forced = t.get("forced") or {}
+    same = (rows and rows[0]["gw"] == gw and t.get("chip_played") == "Free Hit" and t.get("model") == LAB.get("name")
+            and (t.get("risk") or {}).get("dials") == dials
+            and set(forced.get("lock") or []) == FORCE["lock"] and set(forced.get("ban") or []) == FORCE["ban"])
+    return rows[0]["suggested_squad"] if same else None
+
+
 def _with_roles(squad: list[dict], xp: dict[int, float]) -> list[dict]:
     """Vice-captain = best other starter, bench ordered GK first then by projection (as squad_at)."""
     out = [dict(p) for p in squad]
@@ -955,7 +998,8 @@ def _apply_sched(chips: dict, path_res: dict, gws: list[int], xp: dict, played: 
                 o = next(o for o in c["options"] if o["gw"] == g)
                 base = path_res["all_squads"][path_res["sched_gws"].index(g)]
                 opt = _squad_option(path_res["fh_squad"], base)
-                o["gain"] = round(_plan_val_at(path_res["fh_squad"], xp, g)["xi_cap"] - _plan_val_at(base, xp, g)["xi_cap"], 2)
+                o["gain"] = round(fielded(path_res["fh_squad"], {p["fpl_id"]: xp.get(p["fpl_id"], {}).get(g, 0.0) for p in path_res["fh_squad"]})
+                                  - _plan_val_at(base, xp, g)["xi_cap"], 2)
                 o["out"] = [card(i, g) for i in opt["out"]]
                 o["in"] = [card(i, g) for i in opt["in"]]
                 o["squad"] = [card(x["id"], g, is_start=x["start"], is_captain=x["cap"]) for x in opt["squad"]]
@@ -1613,6 +1657,21 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
             path_res, xp_by_gw, plain = bal, xp_true, True
             if not RULES.get("captain"):
                 RULES.pop("capv", None)
+    if played == "Free Hit" and path_res.get("fh_squad") and not CAPTURE.get("on"):
+        prev = _last_free_hit(sb, user_id, gws[0], dials)
+        if prev:
+            xp0 = {pid: v.get(gws[0], 0.0) for pid, v in xp_true.items()}
+            meta = {p["fpl_id"]: p for p in pool}
+            meta.update({p["fpl_id"]: p for p in current if p["fpl_id"] in meta})  # yours at your selling price
+            st = sb.table("players").select("fpl_id, status").in_("fpl_id", [p["fpl_id"] for p in prev]).execute().data
+            new = path_res["fh_squad"]
+            kept = keep_free_hit(prev, new, xp0, meta, budget, {r["fpl_id"] for r in st if r["status"] != "a"})
+            if kept:
+                print(f"  Free Hit team kept from the last update (best alternative {fielded(new, xp0) - fielded(kept, xp0):+.2f})")
+                path_res["fh_squad"] = kept
+                path_res["path"][0]["xi"] = round(fielded(kept, xp0), 2)
+            else:
+                print(f"  Free Hit team changed: {len(xi_ids(new) - xi_ids(prev))} new starter(s)")
     squad = path_res["gw0_squad"]
     path = path_res["path"]
     captain = next((p for p in squad if p["is_captain"]), None)

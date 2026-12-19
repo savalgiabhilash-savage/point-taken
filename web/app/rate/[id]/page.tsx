@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Crown } from "lucide-react";
 import { rateTeam, type Rating, type RatedPlayer } from "@/lib/rate";
+import { loadMoveWhy, type MoveWhy } from "@/lib/rate-why";
 import { ShareButtons } from "@/components/share-buttons";
 import { SITE } from "@/lib/seo";
 
@@ -47,6 +48,42 @@ function Row({ p, cap }: { p: RatedPlayer; cap?: boolean }) {
   );
 }
 
+function Reasons({ title, lines }: { title: string; lines: string[] }) {
+  return (
+    <div>
+      <h3 className="text-xs font-semibold text-foreground">{title}</h3>
+      <ul className="mt-1 list-disc space-y-1 pl-4 text-sm text-muted-foreground">{lines.map((l) => <li key={l}>{l}</li>)}</ul>
+    </div>
+  );
+}
+
+/** The full reasoning behind one suggested move. */
+function Why({ w, out, inn }: { w: MoveWhy; out: string; inn: string }) {
+  return (
+    <div className="mt-3 space-y-3 border-t border-border pt-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Reasons title={`Why ${out} is a weak spot`} lines={w.weak} />
+        <Reasons title={`Why ${inn}`} lines={w.better} />
+        <Reasons title="What you gain" lines={w.gain} />
+        <Reasons title="What could go wrong" lines={w.risks} />
+      </div>
+      <table className="w-full text-xs">
+        <thead className="text-left text-muted-foreground"><tr>
+          <th className="py-1 font-medium">GW</th><th className="py-1 font-medium">{out}</th><th className="py-1 font-medium">{inn}</th><th className="py-1 text-right font-medium">Difference</th>
+        </tr></thead>
+        <tbody>{w.weeks.map((g) => (
+          <tr key={g.gw} className="border-t border-border/60">
+            <td className="py-1 font-mono">{g.gw}</td>
+            <td className="py-1">{g.out} <b className="font-mono font-medium">{g.outXp.toFixed(1)}</b></td>
+            <td className="py-1">{g.in} <b className="font-mono font-medium">{g.inXp.toFixed(1)}</b></td>
+            <td className="py-1 text-right font-mono">{g.inXp >= g.outXp ? "+" : "−"}{Math.abs(g.inXp - g.outXp).toFixed(1)}</td>
+          </tr>
+        ))}</tbody>
+      </table>
+    </div>
+  );
+}
+
 export default async function RateResult({ params }: Props) {
   const { id } = await params;
   const entry = Number(id);
@@ -65,6 +102,7 @@ export default async function RateResult({ params }: Props) {
       </main>
     );
   }
+  const why = await loadMoveWhy(r.upgrades, r.bank).catch(() => new Map<number, MoveWhy>()); // the moves still show without it
   const url = `${SITE}/rate/${r.entry}`;
   const text = `My FPL team scores ${r.score}/100 (${r.tier}) on Point Taken. Rate yours:`;
   return (
@@ -88,7 +126,8 @@ export default async function RateResult({ params }: Props) {
         {r.upgrades.length ? (
           <div className="mt-3 space-y-2">
             {r.upgrades.map((u) => (
-              <div key={u.out.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card p-3 text-sm">
+              <div key={u.out.id} className="rounded-lg border border-border bg-card p-3 text-sm">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="text-muted-foreground">{u.out.pos}</span>
                 <span className="font-medium">{u.out.name}</span>
                 <span className="font-mono text-xs text-muted-foreground">{u.out.xp5.toFixed(1)}</span>
@@ -97,6 +136,8 @@ export default async function RateResult({ params }: Props) {
                 <span className="text-muted-foreground">· {u.in.team} · £{u.in.price.toFixed(1)}m</span>
                 <span className="font-mono text-xs text-muted-foreground">{u.in.xp5.toFixed(1)}</span>
                 <span className="ml-auto font-display text-xl text-grad">+{u.gain.toFixed(1)}</span>
+              </div>
+              {why.get(u.out.id) ? <Why w={why.get(u.out.id)!} out={u.out.name} inn={u.in.name} /> : null}
               </div>
             ))}
             <p className="text-xs text-muted-foreground">Each is one transfer on its own, within your bank (£{r.bank.toFixed(1)}m) and the 3-per-club rule. Points are projected over the next {r.horizon} GWs.</p>

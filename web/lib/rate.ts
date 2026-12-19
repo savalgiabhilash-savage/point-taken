@@ -19,7 +19,15 @@ const FORMATIONS = [[3, 4, 3], [3, 5, 2], [4, 4, 2], [4, 3, 3], [4, 5, 1], [5, 3
 const POS = ["GK", "DEF", "MID", "FWD"] as const;
 
 export type RatedPlayer = { id: number; name: string; team: string; pos: string; price: number; xp5: number; photo: string | null };
-export type Upgrade = { out: RatedPlayer; in: RatedPlayer; gain: number };
+export type Upgrade = {
+  out: RatedPlayer; in: RatedPlayer; gain: number;
+  // For the explanation (lib/rate-why.ts):
+  outStarts: boolean; // the player going out is in the squad's best XI today
+  added: RatedPlayer[]; dropped: RatedPlayer[]; // other players who enter / leave the best XI because of the move
+  capGain: number; // change in the captain's extra points (part of `gain`)
+  betterAtPrice: number; // same-position players costing no more than `out` who are projected more
+  next: { p: RatedPlayer; gain: number } | null; // the second-best replacement
+};
 export type Rating = {
   entry: number; teamName: string; gw: number;
   score: number; tier: string; yours: number; best: number;
@@ -115,12 +123,22 @@ export async function rateTeam(entry: number): Promise<Rating> {
         && (p.team === out.team || (clubCount.get(p.team) ?? 0) < 3))
       .sort((a, b) => b.xp5 - a.xp5)
       .slice(0, 5);
-    let pick: Upgrade | null = null;
-    for (const c of cands) {
-      const gain = bestXi(squad.map((p) => (p.id === out.id ? c : p))).total - mine.total;
-      if (!pick || gain > pick.gain) pick = { out, in: c, gain };
-    }
-    if (pick && pick.gain > 0.5) upgrades.push(pick);
+    const tried = cands.map((c) => {
+      const after = bestXi(squad.map((p) => (p.id === out.id ? c : p)));
+      return { p: c, gain: after.total - mine.total, xi: after.xi };
+    }).sort((a, b) => b.gain - a.gain);
+    const pick = tried[0];
+    if (!pick || pick.gain <= 0.5) continue;
+    const xiAfter = new Set(pick.xi.map((p) => p.id));
+    upgrades.push({
+      out, in: pick.p, gain: pick.gain,
+      outStarts: xiIds.has(out.id),
+      added: pick.xi.filter((p) => !xiIds.has(p.id) && p.id !== pick.p.id),
+      dropped: mine.xi.filter((p) => !xiAfter.has(p.id) && p.id !== out.id),
+      capGain: Math.max(...pick.xi.map((p) => p.xp5)) - (captain?.xp5 ?? 0),
+      betterAtPrice: all.filter((p) => p.pos === out.pos && p.price <= out.price + 1e-9 && p.xp5 > out.xp5).length,
+      next: tried[1] && tried[1].gain > 0 ? { p: tried[1].p, gain: tried[1].gain } : null,
+    });
   }
   upgrades.sort((a, b) => b.gain - a.gain);
   // One suggestion per incoming player.

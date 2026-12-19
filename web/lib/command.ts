@@ -18,7 +18,7 @@ export const FEATURES: Feature[] = [
   { href: "/optimizer?view=planner", label: "Planner", where: "My Team › Transfers", desc: "Plan your own transfers week by week: bank, free transfers, hits, chips", words: "planner plan my own manual transfers budget bank free transfers ft hits sandbox" },
   { href: "/chips", label: "Chips", where: "My Team › Chips", desc: "Which chip to play when, and the exact moves for each week", words: "chip chips wildcard wc free hit freehit fh bench boost bb triple captain tc" },
   // Scout
-  { href: "/rate", label: "Rate my team", where: "My Team › Rate", desc: "A score out of 100 for any FPL team, its 3 weakest spots and an image to share", words: "rate my team rating score grade review weakest share" },
+  { href: "/rate", label: "Rate my team", where: "My Team › Rate", desc: "A score out of 100 for any FPL team, its 3 weakest spots with the reasons for each move, and an image to share", words: "rate my team rating score grade review weakest share" },
   { href: "/lineups", label: "Predicted line-ups", where: "Scout › Line-ups", desc: "Every club's predicted starting XI for the next gameweek", words: "line-ups lineups predicted xi starting eleven team news starters benched rotation" },
   { href: "/set-pieces", label: "Set pieces", where: "Scout › Set pieces", desc: "Penalty, corner and free-kick takers at every club", words: "set pieces set-pieces penalty penalties pens corners free kicks freekicks takers" },
   { href: "/market", label: "Market", where: "Scout › Market", desc: "Price rises and falls, FPL's price predictor, most transferred in and out", words: "market price prices price change rise fall predictor transfers in out most transferred bought sold value" },
