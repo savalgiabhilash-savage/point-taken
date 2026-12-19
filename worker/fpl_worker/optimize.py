@@ -25,7 +25,7 @@ from datetime import datetime, timezone
 import highspy
 from dotenv import load_dotenv
 
-from . import db
+from . import chip_case, db
 from .fpl_client import FplClient
 from .model import LAST_GW, MODEL_VERSION
 from . import risk
@@ -610,6 +610,7 @@ def _plan_chips(universe, fh_pool, budget, current_ids, ft0, gws, xp_by_gw, held
         r, v = run({**base_s, "Free Hit": gi}, fh_opts[gi])
         if v > best_v:
             best_s, best_r, best_v, fh_pick = {**base_s, "Free Hit": gi}, r, v, fh_opts[gi]
+    no_wc = run({c: gi for c, gi in best_s.items() if c != "Wildcard"}, fh_pick)[0]  # what a Wildcard is measured against
     # Wildcard: the next few transfer weeks (a later one is re-checked when it comes into range).
     for gi in [k for k in allowed["Wildcard"][0] if k <= 3 and k not in best_s.values() and played != "Wildcard"]:
         r, v = run({**best_s, "Wildcard": gi}, fh_pick)
@@ -644,6 +645,8 @@ def _plan_chips(universe, fh_pool, budget, current_ids, ft0, gws, xp_by_gw, held
     best_r["sched_gws"] = list(gws)
     best_r["fh_squad"] = fh_pick[1] if fh_pick and "Free Hit" in best_s else None
     best_r["fh_value"] = fh_pick[0] if fh_pick and "Free Hit" in best_s else None
+    best_r["no_wc"] = no_wc if "Wildcard" in best_s else None
+    best_r["no_chip"] = base if len(best_s) > len(base_s) else None
     best_r["chip_holds"] = {c: round(allowed[c][1], 2) for c in allowed}
     return best_r
 
@@ -854,13 +857,17 @@ def _chip_free_hit(plan_squads, universe, budget, xp_by_gw, gws, idxs, fh_pool=N
 
 
 def _chip_plan(plan_squads, hits_by_gw, universe, budget, xp_by_gw, gws, chips_available, gw_flags=None,
-               frees_by_gw=None, scan_gws=None, xp_show=None, fh_pool=None):
+               frees_by_gw=None, scan_gws=None, xp_show=None, fh_pool=None, wc_base=None, next_half=False):
     # Each chip comes twice: one copy for GW1-19 and one for GW20-38. Value each copy only inside its
     # own half of the horizon. chips_available describes the half of the next deadline (gws[0]); a
     # later half in the horizon starts with a fresh full set.
     # scan_gws (CHIP_SCAN): later GWs, past the transfer plan, where Triple Captain, Bench Boost and Free Hit
     # are also valued, with the last planned squad held, so a better week later in the half isn't missed.
     # The Wildcard stays inside the plan (its value depends on the planned transfers).
+    # wc_base: (squads, hits, free transfers) per GW of the plan WITHOUT its Wildcard, when it plays one; measuring the
+    # chip against a plan that already contains it would always show about 0.
+    # next_half: also value the GW20-38 set while still in GW1-19 (returned as "next", never part of the verdict).
+    wc_squads, wc_hits, wc_frees = wc_base or (plan_squads, hits_by_gw, frees_by_gw)
     ext_gws = list(gws) + list(scan_gws or [])
     ext_squads = list(plan_squads) + [plan_squads[-1]] * (len(ext_gws) - len(gws))
 
@@ -873,12 +880,12 @@ def _chip_plan(plan_squads, hits_by_gw, universe, budget, xp_by_gw, gws, chips_a
     evaluators = [
         lambda lo, hi: only(ix(ext_gws, lo, hi), lambda i: _chip_triple_captain(ext_squads, xp_by_gw, ext_gws, i)),
         lambda lo, hi: only(ix(ext_gws, lo, hi), lambda i: _chip_bench_boost(ext_squads, xp_by_gw, ext_gws, i)),
-        lambda lo, hi: only(ix(gws, lo, hi), lambda i: _chip_wildcard(plan_squads, hits_by_gw, universe, budget, xp_by_gw,
-                                                                      gws, i, frees_by_gw)),
+        lambda lo, hi: only(ix(gws, lo, hi), lambda i: _chip_wildcard(wc_squads, wc_hits, universe, budget, xp_by_gw,
+                                                                      gws, i, wc_frees)),
         lambda lo, hi: only(ix(ext_gws, lo, hi), lambda i: _chip_free_hit(ext_squads, universe, budget, xp_by_gw, ext_gws, i,
                                                                                          fh_pool)),
     ]
-    avail = set(chips_available) if chips_available else None  # None (preseason) -> all available
+    avail = None if chips_available is None else set(chips_available)  # None (preseason) = all; [] = all used
     gw_flags = gw_flags or {}
     meta = {u["fpl_id"]: u for u in list(fh_pool or []) + list(universe)}  # what-if Free Hit picks any player
 
@@ -904,6 +911,16 @@ def _chip_plan(plan_squads, hits_by_gw, universe, budget, xp_by_gw, gws, chips_a
     # Only the half of the next deadline: the other half's chips can't be played yet, and valuing them on
     # the first week or two of their half (all the horizon reaches) gave misleading "play GW20" calls.
     half, (lo, hi) = (1, (1, CHIP_HALF_END)) if gws[0] <= CHIP_HALF_END else (2, (CHIP_HALF_END + 1, LAST_GW))
+    nxt = []
+    if next_half and half == 1 and gws[-1] > CHIP_HALF_END:
+        for ev in evaluators:
+            c = ev(CHIP_HALF_END + 1, LAST_GW)
+            if c is None:
+                continue
+            fl = gw_flags.get(c["gw"], {"type": ""})
+            nxt.append({**c, "options": [expand(o) for o in c["options"]], "half": 2, "available": True,
+                        "opens": CHIP_HALF_END + 1, "threshold": CHIP_THRESHOLDS[c["chip"]], "gw_type": fl["type"],
+                        "plan_gw": None, "play_now": False})
     # Use-it-or-lose-it: once the plan (or the chip scan) reaches the end of the half, a chip still held has
     # no later window to save it for, so any positive gain clears its bar.
     expiring = ext_gws[-1] >= hi
@@ -947,9 +964,9 @@ def _chip_plan(plan_squads, hits_by_gw, universe, budget, xp_by_gw, gws, chips_a
     now = next((c for c in planned if c["play_now"]), None)
     best = now or (planned[0] if planned else None)
     later = [c for c in planned if c is not now]
-    later_txt = ", ".join(f"{c['chip']} in GW{c['plan_gw']} (+{c['gain']:.1f})" for c in later)
+    later_txt = ", ".join(f"{c['chip']} in GW{c['plan_gw']} ({c['gain']:+.1f})" for c in later)
     if now:
-        reco = f"Play {now['chip']} this GW (GW{now['gw']}, +{now['gain']:.1f} xPts) — {now['detail']}."
+        reco = f"Play {now['chip']} this GW (GW{now['gw']}, {now['gain']:+.1f} xPts) — {now['detail']}."
         if later:
             reco += f" Planned after: {later_txt}."
     elif planned:
@@ -967,7 +984,7 @@ def _chip_plan(plan_squads, hits_by_gw, universe, budget, xp_by_gw, gws, chips_a
             "(fixtures rearranged around the FA Cup, usually from late February); the app flags them "
             "automatically once the fixture list confirms it."
         )
-    return {"all": chips, "best": best, "now": now, "reco": reco}
+    return {"all": chips, "next": nxt, "best": best, "now": now, "reco": reco}
 
 
 def _apply_sched(chips: dict, path_res: dict, gws: list[int], xp: dict, played: str | None = None) -> None:
@@ -977,7 +994,7 @@ def _apply_sched(chips: dict, path_res: dict, gws: list[int], xp: dict, played: 
     shows the squad the plan actually uses."""
     sched, holds = path_res.get("sched", {}), path_res.get("chip_holds", {})
     meta = {p["fpl_id"]: p for p in path_res["fh_squad"] or []}
-    for sq in path_res["all_squads"]:
+    for sq in path_res["all_squads"] + ((path_res.get("no_wc") or {}).get("all_squads") or []):
         meta.update({p["fpl_id"]: p for p in sq})
 
     def card(pid, g, **extra):
@@ -986,11 +1003,22 @@ def _apply_sched(chips: dict, path_res: dict, gws: list[int], xp: dict, played: 
                 "team_short": p.get("team_short", "?"), "now_cost": p.get("cost"),
                 "xp": round(xp.get(pid, {}).get(g, 0.0), 2), **extra}
 
-    for c in chips["all"]:
+    def counts(c, o, k):
+        """An option's gain as _plan_chips weighs it today: later weeks discounted, and a Bench Boost without the
+        share of the bench's points you'd expect from auto-subs anyway."""
+        away = path_res["sched_gws"].index(o["gw"]) if o["gw"] in path_res["sched_gws"] else k
+        return o["gain"] * DECAY ** away * (1 - BENCH_WEIGHT if c["chip"] == "Bench Boost" else 1)
+
+    held_now = {c["chip"] for c in chips["all"] if c["available"]}
+    for c in chips["all"] + chips["next"]:
         c["detail"] = c["detail"].split("; expires after")[0]
+        if c.get("opens") and c["chip"] in held_now:
+            c["pending"] = True  # the plan looks at this half's copy first, so the next one isn't scheduled yet
+            c["detail"] = f"opens in GW{c['opens']}; planned once this half's copy is used or gone"
+            continue
         g = sched.get(c["chip"]) if c["available"] else None
         if g is not None and not any(o["gw"] == g for o in c["options"]):
-            g = None  # planned in the other half: shown there once that half starts
+            g = None  # planned in the other half: shown on that half's copy (chips["next"])
         c["plan_gw"], c["play_now"] = g, g == gws[0]
         c["threshold"] = holds.get(c["chip"], c["threshold"])
         if g is not None:
@@ -1003,31 +1031,88 @@ def _apply_sched(chips: dict, path_res: dict, gws: list[int], xp: dict, played: 
                 o["out"] = [card(i, g) for i in opt["out"]]
                 o["in"] = [card(i, g) for i in opt["in"]]
                 o["squad"] = [card(x["id"], g, is_start=x["start"], is_captain=x["cap"]) for x in opt["squad"]]
+            if c["chip"] == "Wildcard" and path_res.get("no_wc"):
+                _planned_wildcard(next(o for o in c["options"] if o["gw"] == g), path_res, xp, card)
             c["gw"] = g
             c["gain"] = next(o["gain"] for o in c["options"] if o["gw"] == g)
-            c["detail"] = (f"planned for GW{g} together with your transfers: +{c['gain']:.1f} pts over playing that "
-                           f"week normally")
+            c["detail"] = (f"planned for GW{g} together with your transfers: {c['gain']:+.1f} pts over "
+                           + ("your normal transfers" if c["chip"] == "Wildcard" else "playing that week normally"))
         elif c["available"]:
-            c["detail"] = (f"hold: not worth playing in the weeks in view (best GW{c['gw']}, +{c['gain']:.1f}, "
-                           f"below the {c['threshold']:.1f} it's worth keeping it for)" if c["threshold"] > c["gain"] else
-                           f"hold: the plan gets more from your other chips and transfers in these weeks "
-                           f"(best alone: GW{c['gw']}, +{c['gain']:.1f})")
+            # A later week counts for less in the plan (DECAY per GW: projections get less certain), so a gain that
+            # clears the bar on paper may not clear it yet.
+            away = path_res["sched_gws"].index(c["gw"]) if c["gw"] in path_res["sched_gws"] else 0
+            now_worth = counts(c, c, 0)
+            c["detail"] = (
+                f"hold: not worth playing in the weeks in view (best GW{c['gw']}, {c['gain']:+.1f}, "
+                f"below the {c['threshold']:.1f} it's worth keeping it for)" if c["threshold"] > c["gain"] else
+                f"hold: GW{c['gw']} is {away} gameweeks away, so its {c['gain']:+.1f} counts as {now_worth:+.1f} today, "
+                f"below the {c['threshold']:.1f} it's worth keeping it for" if c["threshold"] > now_worth else
+                f"hold: playing it (best GW{c['gw']}, {c['gain']:+.1f}) doesn't raise your plan's total once your "
+                f"transfers and other chips are counted")
+        for k, o in enumerate(c["options"]):
+            o["counts"] = round(counts(c, o, k), 2)
     planned = sorted((c for c in chips["all"] if c["plan_gw"]), key=lambda c: c["plan_gw"])
     now = next((c for c in planned if c["play_now"]), None)
-    later = ", ".join(f"{c['chip']} in GW{c['plan_gw']} (+{c['gain']:.1f})" for c in planned if c is not now)
+    later = ", ".join(f"{c['chip']} in GW{c['plan_gw']} ({c['gain']:+.1f})" for c in planned if c is not now)
     if now and now["chip"] == played:
         now["detail"] = f"you've activated it in FPL for GW{gws[0]}; the plan is built around it"
-        chips["reco"] = f"{played} is active this GW (GW{gws[0]}, +{now['gain']:.1f} xPts over playing normally)."
+        chips["reco"] = f"{played} is active this GW (GW{gws[0]}, {now['gain']:+.1f} xPts over playing normally)."
         chips["reco"] += f" Planned after: {later}." if later else ""
     elif now:
-        chips["reco"] = f"Play {now['chip']} this GW (GW{now['gw']}, +{now['gain']:.1f} xPts) — {now['detail']}."
+        chips["reco"] = f"Play {now['chip']} this GW (GW{now['gw']}, {now['gain']:+.1f} xPts) — {now['detail']}."
         chips["reco"] += f" Planned after: {later}." if later else ""
     elif planned:
         chips["reco"] = f"No chip this GW (GW{gws[0]}). Planned: {later}."
+    elif not held_now:
+        soon = ", ".join(f"{c['chip']} in GW{c['plan_gw']} ({c['gain']:+.1f})" for c in chips["next"] if c["plan_gw"])
+        opens = f" Your next set opens in GW{CHIP_HALF_END + 1}" if gws[0] <= CHIP_HALF_END else ""
+        chips["reco"] = ("You've used every chip for this half." + opens
+                         + (f"; early plan: {soon}." if opens and soon else "." if opens else ""))
     else:
         chips["reco"] = f"Hold your chips — none adds enough in the weeks in view (GW{gws[0]} onwards)."
     chips["now"], chips["best"] = now, now or (planned[0] if planned else None)
     chips["played"] = played
+
+
+def _planned_wildcard(o: dict, path_res: dict, xp: dict, card) -> None:
+    """The Wildcard the plan plays: show the squad it really builds, and its gain as this plan minus the same plan without
+    the Wildcard (best XI + captain each week, FPL's -4 per hit), over the plan's GWs from that week on."""
+    old, gws = path_res["no_wc"], path_res["sched_gws"]
+    i = gws.index(o["gw"])
+    fh = path_res["sched"].get("Free Hit")
+    weeks = [k for k in range(i, len(path_res["path"]))]
+    o["gain"] = round(sum(_plan_val_at(path_res["all_squads"][k], xp, gws[k])["xi_cap"]
+                          - _plan_val_at(old["all_squads"][k], xp, gws[k])["xi_cap"] for k in weeks if gws[k] != fh)
+                      + 4 * sum(old["hits_by_gw"][k] - path_res["hits_by_gw"][k] for k in weeks), 2)
+    opt = _squad_option(path_res["all_squads"][i], old["all_squads"][i])
+    o["out"], o["in"] = [card(x, o["gw"]) for x in opt["out"]], [card(x, o["gw"]) for x in opt["in"]]
+    o["squad"] = [card(x["id"], o["gw"], is_start=x["start"], is_captain=x["cap"]) for x in opt["squad"]]
+
+
+def _chip_cases(sb, chips: dict, path_res: dict, gws: list[int], scan: list[int], xp: dict, people: list[dict],
+                pool: list[dict], budget: int) -> dict:
+    """Add the numbers behind every option (chip_case.py) and return the club fixtures they refer to."""
+    ext = list(gws) + list(scan)
+    hold = lambda sqs: list(sqs) + [sqs[-1]] * (len(ext) - len(sqs))  # noqa: E731
+    old = path_res.get("no_wc")
+    hits = list(path_res["hits_by_gw"]) + [0] * len(scan)
+    entries = [c for c in chips["all"] if c["available"]] + chips["next"]
+    ids = {p["fpl_id"] for c in entries for o in c["options"]
+           for p in [*o.get("squad", []), *o.get("bench", []), *([o["captain"]] if o.get("captain") else [])]}
+    ctx = {
+        "xp": xp, "gws": ext, "val": _plan_val_at, "best_xi": _best_xi, "pool": pool, "budget": budget,
+        "meta": {p["fpl_id"]: p for p in pool + people},  # yours last: at your selling price
+        "squads": hold(path_res["plan_squads"]), "wc_gws": list(gws),
+        "wc_squads": hold(old["plan_squads"]) if old else hold(path_res["plan_squads"]),
+        "wc_hits": list(old["hits_by_gw"]) + [0] * len(scan) if old else hits,
+        "wc_new": hold(path_res["plan_squads"]), "wc_new_hits": hits,
+        "wc_gw": path_res.get("sched", {}).get("Wildcard") if old else None,
+        "fh_gw": path_res.get("sched", {}).get("Free Hit") if old else None,
+        "facts": chip_case.player_facts(sb, ids, ext),
+    }
+    for c in entries:
+        chip_case.build(c, ctx)
+    return chip_case.fixtures(sb, ext)
 
 
 def _slim(p: dict) -> dict:
@@ -1195,18 +1280,19 @@ def _profile_values(sb, xp_by_gw: dict, gws: list[int], profile) -> dict:
         frm += 1000
 
 
-def _restate_chips(chips: dict, plan_squads, hits_by_gw, ext_gws: list[int], n_plan: int, xp: dict) -> None:
+def _restate_chips(chips: dict, plan_squads, hits_by_gw, ext_gws: list[int], n_plan: int, xp: dict, wc_base=None) -> None:
     """A profile picks the chip and its week on profile values; restate each option's gain, the details and the
     verdict sentence in plain expected points (cards already show plain xPts). The Wildcard is restated with
     the rebuilt squad held for the rest of the plan (no follow-on transfers)."""
     squads = list(plan_squads) + [plan_squads[-1]] * (len(ext_gws) - len(plan_squads))
+    wc_squads, wc_hits = (wc_base[0], wc_base[1]) if wc_base else (squads, hits_by_gw)
     at = {g: i for i, g in enumerate(ext_gws)}
 
     def xi_cap(cards):
         xi = sum(c["xp"] for c in cards if c.get("is_start"))
         return xi + max((c["xp"] for c in cards if c.get("is_captain")), default=0.0)
 
-    for c in chips["all"]:
+    for c in chips["all"] + chips["next"]:
         for o in c["options"]:
             g, i = o["gw"], at.get(o["gw"])
             if c["chip"] == "Triple Captain":
@@ -1220,8 +1306,8 @@ def _restate_chips(chips: dict, plan_squads, hits_by_gw, ext_gws: list[int], n_p
                           "team_short": x["team_short"]} for x in o["squad"]]
                 window = range(i, n_plan)
                 o["gain"] = round(sum(_plan_val_at(new15, xp, ext_gws[j])["xi_cap"]
-                                      - _plan_val_at(squads[j], xp, ext_gws[j])["xi_cap"] for j in window)
-                                  + 4 * sum(hits_by_gw[j] for j in window), 2)
+                                      - _plan_val_at(wc_squads[j], xp, ext_gws[j])["xi_cap"] for j in window)
+                                  + 4 * sum(wc_hits[j] for j in window), 2)
         best = next((o for o in c["options"] if o["gw"] == c["gw"]), None)
         if best:
             c["gain"] = best["gain"]
@@ -1232,9 +1318,9 @@ def _restate_chips(chips: dict, plan_squads, hits_by_gw, ext_gws: list[int], n_p
     planned = sorted((c for c in chips["all"] if c["plan_gw"]), key=lambda c: c["plan_gw"])
     if planned:
         c = planned[0]
-        chips["reco"] = (f"Play {c['chip']} this GW (GW{c['gw']}, +{c['gain']:.1f} xPts) — {c['detail']}."
+        chips["reco"] = (f"Play {c['chip']} this GW (GW{c['gw']}, {c['gain']:+.1f} xPts) — {c['detail']}."
                          if c["play_now"] else
-                         f"No chip this GW (GW{ext_gws[0]}). Planned: {c['chip']} in GW{c['plan_gw']} (+{c['gain']:.1f}).")
+                         f"No chip this GW (GW{ext_gws[0]}). Planned: {c['chip']} in GW{c['plan_gw']} ({c['gain']:+.1f}).")
 
 
 def _restate(path_res: dict, xp: dict, gws: list[int]) -> None:
@@ -1701,12 +1787,14 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
     dgw_bgw = [f"GW{g}:{fl['type']}" for g, fl in sorted(gw_flags.items()) if fl["type"]]
     if dgw_bgw:
         print(f"  Fixture flags: {', '.join(dgw_bgw)}")
+    no_wc = path_res.get("no_wc")
+    wc_base = ((no_wc["plan_squads"], no_wc["hits_by_gw"], [st["free"] for st in no_wc["path"]]) if no_wc else None)
     chips = _chip_plan(path_res["plan_squads"], path_res["hits_by_gw"], universe, budget, xp_by_gw, gws, chips_avail, gw_flags,
                        frees_by_gw=[step["free"] for step in path_res["path"]], scan_gws=scan, xp_show=xp_true,
-                       fh_pool=current + pool)
+                       fh_pool=current + pool, wc_base=wc_base, next_half=joint)
     if not plain:
         _restate_chips(chips, path_res["plan_squads"], path_res["hits_by_gw"], list(gws) + list(scan or []), len(gws),
-                       xp_true)
+                       xp_true, wc_base)
     if joint:
         _apply_sched(chips, path_res, gws, xp_true, played)
         if chips["now"] and chips["now"]["chip"] == "Free Hit" and path_res.get("fh_squad"):
@@ -1722,7 +1810,7 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
     for c in chips["all"]:
         flag = "" if c["available"] else " (used)"
         when = "play NOW" if c["play_now"] else f"plan GW{c['plan_gw']}" if c["plan_gw"] else "hold"
-        print(f"  {c['chip']:15} {when:10} GW{c['gw']}  +{c['gain']:.1f}{flag}  — {c['detail']}")
+        print(f"  {c['chip']:15} {when:10} GW{c['gw']}  {c['gain']:+.1f}{flag}  — {c['detail']}")
     print(f"  => {chips['reco']}")
 
     print(f"\nThis week's XI (captain {captain['web_name'] if captain else '?'}):")
@@ -1731,6 +1819,13 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
     if CAPTURE.get("on"):
         CAPTURE.update(_plan_summary(path_res, gws, chips, captain))
         return
+    chip_fixtures = None
+    if joint:
+        try:
+            chip_fixtures = _chip_cases(sb, chips, path_res, list(gws), list(scan or []), xp_true, current, pool, budget)
+        except Exception as exc:  # noqa: BLE001 - the explanation must never cost the user their plan
+            print(f"  chip cases failed ({exc.__class__.__name__}: {exc}); plan saved without them")
+    no_chip = path_res.get("no_chip")
     compare = None
     if LAB.get("baseline"):
         b = LAB["baseline"]
@@ -1781,6 +1876,11 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
         "hit_cost": HIT_COST * immediate["hits"],
         "path": path,
         "chips": chips["all"],
+        "chips_next": chips["next"],  # the GW20-38 set while still in GW1-19: an early look, not part of the verdict
+        "chip_fixtures": chip_fixtures,  # every club's fixtures in view, for the case behind each chip (chip_case.py)
+        # the transfers the plan would make without its chips, so a chip's effect on them can be shown
+        "chip_without": [{"gw": st["gw"], "in": [p["web_name"] for p in st["in"]], "out": [p["web_name"] for p in st["out"]],
+                          "hits": st["hits"]} for st in no_chip["path"]] if no_chip else None,
         "chip_reco": chips["reco"],
         "chip_now": chips["now"]["chip"] if chips["now"] else None,  # the chip to play this GW (one verdict)
         "chip_played": chips.get("played"),  # the chip the user already activated for this GW (planned around)

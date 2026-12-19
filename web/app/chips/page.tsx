@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { ChipStrategy, type ChipEntry } from "@/components/chip-strategy";
+import type { Moves } from "@/components/chip-case";
+import type { ChipFixtures } from "@/lib/chip-case";
 import { opponentLabels } from "@/lib/fixtures";
 import { PageHeader } from "@/components/shell";
 import { ModelUsed } from "@/components/model-used";
@@ -44,10 +46,15 @@ export default async function ChipsPage() {
     .order("created_at", { ascending: false })
     .limit(1);
   const run = runs?.[0];
-  const t = (run?.transfers ?? {}) as { chips?: ChipEntry[]; model?: string | null };
+  const t = (run?.transfers ?? {}) as {
+    chips?: ChipEntry[]; chips_next?: ChipEntry[]; chip_fixtures?: ChipFixtures | null; chip_without?: Moves | null; model?: string | null;
+    path?: { gw: number; in: { web_name: string }[]; out: { web_name: string }[]; hits: number }[];
+  };
+  const next = t.chips_next ?? [];
+  const path = (t.path ?? []).map((s) => ({ gw: s.gw, hits: s.hits, in: s.in.map((p) => p.web_name), out: s.out.map((p) => p.web_name) }));
   const chips = (t.chips ?? []).filter((c) => Array.isArray(c.options));
   // Each chip option's GW, so its squad cards show the opponents of that week.
-  const opponentsByGw = await opponentLabels(supabase, chips.flatMap((c) => c.options.map((o) => o.gw)));
+  const opponentsByGw = await opponentLabels(supabase, [...chips, ...next].flatMap((c) => c.options.map((o) => o.gw)));
 
   const { data: ownRows } = await supabase.from("players").select("fpl_id, selected_by_percent");
   const ownership: Record<number, number> = Object.fromEntries(
@@ -58,7 +65,7 @@ export default async function ChipsPage() {
     <main className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-8">
       <PageHeader title="Chips" right={<ModelUsed name={t.model} />}>
         <ul>
-        <li>• What each chip would change in your squad, for any gameweek in your plan</li>
+        <li>• The case for each chip: the fixtures it targets, where the gain comes from, every week compared, and the risks</li>
         <li>• Gains are extra projected points compared with playing that week normally</li>
         <li>• Chips are planned together with your transfers, looking ahead to the end of each half; several can be planned, each in its own week</li>
         <li>• A chip not planned is held; chips expire at GW19 and GW38</li>
@@ -82,7 +89,7 @@ export default async function ChipsPage() {
       ) : null}
 
       {chips.length ? (
-        <ChipStrategy chips={chips} ownership={ownership} opponentsByGw={opponentsByGw} />
+        <ChipStrategy chips={chips} next={next} ownership={ownership} opponentsByGw={opponentsByGw} fixtures={t.chip_fixtures ?? null} without={t.chip_without ?? null} path={path} />
       ) : (
         <ul className="mt-6 space-y-0.5 text-sm text-muted-foreground">
           <li>• No chip guidance yet for your squad</li>

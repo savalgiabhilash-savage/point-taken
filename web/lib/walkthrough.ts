@@ -20,6 +20,15 @@ export const ONBOARDING: Step[] = [
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-20",
+    date: "20 Dec 2026",
+    title: "The full case for every chip",
+    steps: [
+      { icon: "Layers", title: "Why this chip, why this week", body: "Every chip now shows its reasons and main risk, every week side by side, the fixtures it targets and where the gain comes from.", href: "/chips", cta: "Open Chips" },
+      { icon: "Layers", title: "Your next set of chips", body: "Chips for GW20–38 now show early, so you can plan ahead. Chips you've already used no longer look available.", href: "/chips", cta: "See the next set" },
+    ],
+  },
+  {
     id: "2026-12-19h",
     date: "19 Dec 2026",
     title: "Your own squad is back after a Free Hit",

@@ -63,7 +63,7 @@ export function ThisWeekCard({ w }: { w: ThisWeek }) {
       ) : w.chipNext ? (
         <>• Save your chips; next planned: {w.chipNext.name} in GW{w.chipNext.gw}</>
       ) : (
-        <>• Save your chips; no week clears the bar yet</>
+        <>• {w.chipsUsed ? "You've used every chip for this half" : "Save your chips; no week clears the bar yet"}</>
       ),
     },
     {

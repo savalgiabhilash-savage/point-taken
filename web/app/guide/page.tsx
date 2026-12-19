@@ -45,7 +45,7 @@ const WHAT: Record<string, string> = {
   "/team": "Your squad on a pitch with its total for last week and next, live points and league ranks",
   "/news": "Every injury, return and article about your players, with what each article says",
   "/optimizer": "Your transfer plan: who to buy and sell, when to take a hit (Pro: several weeks ahead, the Planner, lock / ban)",
-  "/chips": "The best week for each chip, and the moves it needs",
+  "/chips": "The best week for each chip and the full case for it: fixtures targeted, every week compared, risks, and the moves it needs",
   "/leagues": "Your mini-leagues side by side (tick them in Settings, goal Beat my mini-league) and who helps or hurts you; how to move up past any manager, projected points and rank this week, rivals' captains and chips, your chance to win",
   "/rate": "A score out of 100 for any team, its 3 weakest spots, and why each suggested move helps",
   "/review": "After each gameweek: your choices against the app's plan, in real points",
@@ -267,6 +267,11 @@ export default function GuidePage() {
               <B>Tap any player&apos;s card or name to open his full page; tap the i for why he&apos;s picked</B>
               <B>On the pitch: amber name = doubtful, red = out, D = owned by under 10%, dark box = points scored, green = projected</B>
               <B>All times are in your own time zone</B>
+            </More>
+            <More title="Why that chip, why that week?">
+              <B>My Team → Chips: each chip opens with its main reasons and main risk; tap a week to see that week&apos;s case</B>
+              <B>Open the sections below it for the fixtures targeted, where the gain comes from and what would change the call</B>
+              <B>Chips come in two sets, GW1–19 and GW20–38; the next set shows early so you can plan ahead</B>
             </More>
             <More title="Already played a chip in FPL?">
               <B>My Team → Transfers → Chip played: pick the chip you&apos;ve activated for this deadline and the plan, pitch and captain are built around it (Pro)</B>

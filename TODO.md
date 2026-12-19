@@ -29,6 +29,18 @@ Tickets: PT-n. Priority P1 (do next) · P2 (soon) · P3 (when convenient). "You"
 | PS-4 | App-recommended style + "Let the app decide" | Play style | P2 | 1 session |
 | PS-5 | Show the why and the cost | Web | P2 | 1 session |
 | PS-6 | Rival-beating-rate test (simulated leagues) | Play style | P1 | 1 session |
+| PT-19 | Used chips shown as still available (bug) | Optimizer | P1 | ¼ session |
+| PT-20 | Full case for every chip call | Optimizer · web | P1 | 1–2 sessions |
+| PT-21 | Show the next set of chips (GW20–38) | Optimizer · web | P1 | 1 session |
+| PT-22 | Five tabs by job | Web | P1 | 1 session |
+| PT-23 | One All players page with four views | Web | P1 | 1 session |
+| PT-24 | More page | Web | P1 | ½ session |
+| PT-25 | Same chip case on every screen | Web | P2 | ½ session |
+| PT-26 | First-time setup: team, interview, tour | Web | P2 | ½ session |
+| PT-27 | Guided tour through the real tabs | Web | P2 | 1–2 sessions |
+| PT-28 | "Show me this page" | Web | P2 | ½ session |
+| PT-29 | Interview: several goals + how much detail | Web | P3 | ½ session |
+| PT-30 | Tabs that fit each user + Settings → My tabs | Web | P3 | 1 session |
 
 
 ## Model accuracy plan (LLM council, 2026-12-15)
@@ -105,6 +117,47 @@ users lose points beyond the PT-1 noise band. Order: PS-1 → PS-6 → PS-2/PS-3
       Finding: beat rate follows season points; no fixed style wins every season (Safe 23/24, Bold 24/25 + 26/27 so far,
       Balanced 25/26), so Balanced stays the default. Still needed for PS-4: a replay that switches style mid-season, and
       the PT-1 noise band before any difference counts.
+
+## Chip detail, navigation and tour plan (LLM council, 2026-12-20)
+
+Verdict: go, with changes. Chips: a case built from the optimizer's own numbers (never AI-written), short answer first
+and the detail one tap away, equally full for "hold". Navigation: regroup for everyone first, then the tour, then hiding
+pages per user. Owner's choices (2026-12-20): tabs by job; irrelevant pages leave the tabs but stay findable; goals +
+how much detail; short tour + page tips. Listed in the order to build. Page addresses never change.
+
+- [x] **PT-19 · Used chips shown as still available** — when every chip of the half is used, `chips_available` is `[]` and
+      `_chip_plan` reads that as "all available" (optimize.py, `set(x) if x else None`). With all four used, Chips still
+      says "hold" for each. The transfer plan is not affected (`held` handles `[]`). Same call in the season replay:
+      check it. Also fix the "+-4.0" wording. Done when: `[]` gives four "used" chips, None still gives all available.
+- [x] **PT-20 · Full case for every chip call** — Free Hit, Wildcard, Bench Boost, Triple Captain; play or hold:
+      1. Verdict, gain, and how close the call is against the model's usual error.
+      2. Fixtures targeted: clubs and opponents, their expected goals and clean-sheet chance; fixture swings before/after.
+      3. Where the gain comes from, adding up to the total: by player, captain, bench, hits saved.
+      4. Why this gameweek: every candidate week side by side, with what is better or worse in each.
+      5. Why these players: nearest alternative for each key pick, and the points given up.
+      6. What it costs: the value of keeping it, and its effect on later transfers and other chips.
+      7. Risks (flags, rotation, unconfirmed doubles/blanks) and what would change the call.
+      Done when: parts add up to the gain shown and each number matches the saved projections. Explains the plan; doesn't
+      change it.
+- [x] **PT-21 · Show the next set of chips** — GW20–38 chips are planned for but hidden until the half starts. Show them as
+      "from GW20" with early candidate weeks, marked as early while few weeks are in view. Aim: before the GW20 deadline
+      (2027-01-05 18:00 UTC).
+- [ ] **PT-22 · Five tabs by job** — My Team (Squad, News, Rivals, Review) · Plan (Transfers, Chips, Best XI, Rate) ·
+      Players (All players, Compare, Set pieces, Prices) · Gameweek (Preview, Fixtures, Line-ups, Stats) · More. Sign-in and
+      logo open My Team. New names in search, Guide, page headers and the phone app's tab list.
+- [ ] **PT-23 · One All players page** — switch: Projected, Ceiling, In form, Differentials. Nothing removed from any view;
+      the four old addresses still open their view.
+- [ ] **PT-24 · More page** — every feature grouped with a one-line description and a search box; large Model Lab card;
+      Accuracy, Guide, Pricing, Settings, Take the tour.
+- [ ] **PT-25 · Same chip case on every screen** — short version + link on Transfers, This week and Best XI; Ask AI answers
+      from the same facts. Needs PT-20.
+- [ ] **PT-26 · First-time setup** — connect team, interview, tour; each can be skipped. Replaces the nine-card popup.
+- [ ] **PT-27 · Guided tour** — six stops on the real tabs, highlighting the real item; Back, Next, Skip, resumes; example
+      data when no team is connected; start any time from More, Settings, Guide, search. Needs PT-22 to PT-24.
+- [ ] **PT-28 · "Show me this page"** — a short tour of the main pages, behind the page's i. Needs PT-27.
+- [ ] **PT-29 · Interview** — several goals, the 4 risk questions, then "Keep it simple" or "Show me everything".
+- [ ] **PT-30 · Tabs that fit each user** — pages follow the goals; Settings → My tabs switches any page on or off; turned-off
+      pages stay in search and on More with one-tap Turn on. Existing accounts and skipped interviews keep everything on.
 
 ## Other open tickets
 

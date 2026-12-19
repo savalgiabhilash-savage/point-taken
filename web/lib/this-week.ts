@@ -22,6 +22,7 @@ export type ThisWeek = {
   bench: string[];
   chip: { name: string; gain: number } | null;
   chipNext: { name: string; gw: number } | null; // the next planned chip when none is played this GW
+  chipsUsed: boolean; // every chip of this half has been played
   stale: boolean; // the squad changed since this plan was made
   planTime: string | null;
   model: string | null; // the Lab model the plan was made with (null = Point Taken's)
@@ -84,6 +85,7 @@ export async function loadThisWeek(sb: SupabaseClient, userId: string, currentId
     bench,
     chip: play ? { name: play.chip, gain: play.gain } : null,
     chipNext: next ? { name: next.chip, gw: next.plan_gw! } : null,
+    chipsUsed: !!t.chips?.length && t.chips.every((c) => !c.available),
     stale,
     planTime: (run.created_at as string | null) ?? null,
     model: t.model ?? null,

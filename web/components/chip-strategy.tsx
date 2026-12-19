@@ -7,6 +7,8 @@ import { PlayerInfo } from "@/components/player-info";
 import { SquadPitch, type SquadPlayer } from "@/components/squad-pitch";
 import type { Position } from "@/lib/supabase";
 import { chipStatus, chipStatusLabel } from "@/lib/chips";
+import { ChipCaseView, type Moves } from "@/components/chip-case";
+import { firmness, type ChipCase, type ChipFixtures } from "@/lib/chip-case";
 
 // Shapes written by worker/fpl_worker/optimize.py (_chip_plan -> transfers.chips[].options).
 export type ChipCard = {
@@ -27,6 +29,8 @@ export type ChipOption = {
   out?: ChipCard[];
   in?: ChipCard[];
   squad?: ChipCard[];
+  counts?: number; // the gain as the plan counts it today (later weeks count for less)
+  case?: ChipCase; // the numbers behind it (worker chip_case.py)
 };
 export type ChipEntry = {
   chip: string;
@@ -39,6 +43,8 @@ export type ChipEntry = {
   gw_type?: string;
   plan_gw?: number | null; // the week the chip schedule plays it (null = hold)
   play_now?: boolean;
+  opens?: number; // next half's set: the gameweek it opens
+  pending?: boolean; // next half's copy, not planned yet because this half's is still held
   options: ChipOption[];
 };
 
@@ -50,112 +56,142 @@ const STYLE: Record<string, string> = {
   "Free Hit": "text-amber-400",
 };
 
+const signed = (v: number) => `${v < 0 ? "−" : "+"}${Math.abs(v).toFixed(1)}`;
+
 export function ChipStrategy({
   chips,
+  next = [],
   ownership,
   opponentsByGw = {},
+  fixtures = null,
+  without = null,
+  path = [],
 }: {
   chips: ChipEntry[];
+  next?: ChipEntry[]; // the GW20-38 set while still in GW1-19 (an early look)
   ownership: Record<number, number>;
   opponentsByGw?: Record<number, Record<string, string>>; // {gw: {teamShort: "v BOU"}} (lib/fixtures.ts)
+  fixtures?: ChipFixtures | null;
+  without?: Moves | null; // the transfers the plan would make without its chips
+  path?: Moves;
 }) {
-  const sorted = [...chips].sort(
-    (a, b) => (a.half ?? 1) - (b.half ?? 1) || ORDER.indexOf(a.chip) - ORDER.indexOf(b.chip),
-  );
+  const byChip = (a: ChipEntry, b: ChipEntry) => ORDER.indexOf(a.chip) - ORDER.indexOf(b.chip);
+  const left = chips.filter((c) => c.available).sort(byChip);
+  const used = chips.filter((c) => !c.available).sort(byChip);
+  const later = [...next].sort(byChip);
   const key = (c: ChipEntry) => `${c.chip}-${c.half ?? 1}`;
   // Open on the chip to play this GW, else the next planned one, else the first you still hold.
   const rank = { now: 0, planned: 1, hold: 2, used: 3 } as const;
-  const first = [...sorted].sort((a, b) => rank[chipStatus(a)] - rank[chipStatus(b)] || (a.plan_gw ?? 99) - (b.plan_gw ?? 99))[0];
-  const [sel, setSel] = React.useState(key(first));
-  const chip = sorted.find((c) => key(c) === sel) ?? sorted[0];
-  const [gw, setGw] = React.useState<number>(chip.gw);
+  const open = [...left, ...later];
+  const first = [...open].sort((a, b) => rank[chipStatus(a)] - rank[chipStatus(b)] || (a.plan_gw ?? 99) - (b.plan_gw ?? 99))[0];
+  const [sel, setSel] = React.useState(first ? key(first) : "");
+  const chip = open.find((c) => key(c) === sel) ?? first;
+  const [gw, setGw] = React.useState<number>(first?.gw ?? 0);
+  const usedLine = used.length ? (
+    <p className="text-sm text-muted-foreground">
+      • Already used this half: {used.map((c) => c.chip).join(", ")}
+      {later.length ? "" : `. You get a fresh set ${used[0].half === 2 ? "next season" : "from GW20"}`}
+    </p>
+  ) : null;
+  if (!chip) return <div className="mt-6">{usedLine}</div>;
   const opt = chip.options.find((o) => o.gw === gw) ?? chip.options[0];
-  const bar = chip.threshold ?? 0;
   const status = chipStatus(chip);
+  const firm = chip.options.some((o) => o.case) && !chip.pending ? firmness(chip) : null;
+  const gws = [...new Set(Object.values(fixtures ?? {}).flatMap((f) => Object.keys(f).map(Number)))].sort((a, b) => a - b);
+
+  const picker = (list: ChipEntry[]) => (
+    <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+      {list.map((c) => (
+        <button
+          key={key(c)}
+          type="button"
+          aria-pressed={key(c) === key(chip)}
+          onClick={() => {
+            setSel(key(c));
+            setGw(c.gw); // jump to that chip's best week
+          }}
+          className={`rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
+            key(c) === key(chip) ? "border-emerald-500/50 bg-emerald-500/10" : "border-border/60 bg-card hover:border-border"
+          }`}
+        >
+          <div className={`font-semibold ${STYLE[c.chip] ?? ""}`}>{c.chip}</div>
+          <div className={`text-xs ${chipStatus(c) === "now" ? "font-semibold text-emerald-300" : "text-muted-foreground"}`}>
+            {c.pending ? `best so far GW${c.gw}` : chipStatusLabel(c)} · {signed(c.gain)}
+          </div>
+        </button>
+      ))}
+    </div>
+  );
 
   return (
     <div className="mt-6 space-y-5">
-      {/* chip picker */}
-      <div className="flex flex-wrap gap-2">
-        {sorted.map((c) => {
-          return (
-            <button
-              key={key(c)}
-              type="button"
-              onClick={() => {
-                setSel(key(c));
-                setGw(c.gw); // jump to that chip's best week
-              }}
-              className={`rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
-                key(c) === sel ? "border-emerald-500/50 bg-emerald-500/10" : "border-border/60 bg-card hover:border-border"
-              }`}
-            >
-              <div className={`font-semibold ${STYLE[c.chip] ?? ""}`}>
-                {c.chip}
-              </div>
-              <div className={`text-xs ${chipStatus(c) === "now" ? "font-semibold text-emerald-300" : "text-muted-foreground"}`}>
-                {chipStatusLabel(c)}
-                {c.available ? ` · +${c.gain.toFixed(1)}` : ""}
-              </div>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* status */}
-      <div className="rounded-2xl border border-border bg-card px-4 py-3">
-        {!chip.available ? (
-          <ul className="space-y-0.5 text-sm">
-            <li>• Already used in this half of the season</li>
-            <li>• You get a fresh one {chip.half === 1 ? "from GW20" : "next season"}</li>
-          </ul>
-        ) : (
-          <ul className="space-y-0.5 text-sm">
-            <li>
-              • {status === "now"
-                ? `Play it this GW (GW${chip.gw}): +${chip.gain.toFixed(1)} pts`
-                : status === "planned"
-                  ? `Planned for GW${chip.plan_gw}: +${chip.gain.toFixed(1)} pts; don't play it this GW`
-                  : `Hold: not planned in the weeks in view (best week on its own GW${chip.gw}, +${chip.gain.toFixed(1)} pts)`}
-              {chip.gw_type ? ` (${chip.gw_type === "DGW" ? "Double" : "Blank"} gameweek)` : ""}
-            </li>
-            {bar > 0 ? <li>• Worth keeping it for: +{bar.toFixed(1)} pts (weeks after the plan may suit it better)</li> : null}
-            {chip.detail.split(";").map((d, i) => (
-              <li key={i}>• {d.trim().replace(/^./, (x) => x.toUpperCase())}</li>
-            ))}
-          </ul>
-        )}
-        {chip.available ? (
-          <Notes className="mt-1">• Planned together with your transfers, looking ahead to GW{chip.half === 1 ? 19 : 38}: the moves around each chip week are re-picked for it</Notes>
-        ) : null}
-      </div>
-
-      {/* gameweek picker (not for a chip you've already used) */}
-      {chip.available ? (
-      <div>
-        <div className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          If you play it in…
+      {usedLine}
+      {left.length ? picker(left) : null}
+      {later.length ? (
+        <div>
+          <h2 className="font-display text-lg">Next set · from GW{later[0].opens ?? 20}</h2>
+          <p className="mb-2 mt-0.5 text-xs text-muted-foreground">
+            An early look: only {later[0].options.length} of its 19 gameweeks in view, so expect changes
+          </p>
+          {picker(later)}
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          {chip.options.map((o) => (
-            <button
-              key={o.gw}
-              type="button"
-              onClick={() => setGw(o.gw)}
-              className={`rounded-md border px-2.5 py-1 text-xs tabular-nums ${
-                o.gw === gw ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-300" : "border-border/60 text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              GW{o.gw} · {o.gain >= 0 ? "+" : ""}
-              {o.gain.toFixed(1)}
-            </button>
-          ))}
-        </div>
-      </div>
-
       ) : null}
 
-      {chip.available && opt ? <OptionView chip={chip.chip} opt={opt} ownership={ownership} opponents={opponentsByGw[opt.gw]} /> : null}
+      {/* the call */}
+      <div className="rounded-2xl border border-border bg-card px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={`font-display text-xl ${STYLE[chip.chip] ?? ""}`}>{chip.chip}</span>
+          <span
+            className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+              status === "now"
+                ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                : status === "planned"
+                  ? "border-sky-400/50 bg-sky-400/10 text-sky-700 dark:text-sky-300"
+                  : "border-border text-muted-foreground"
+            }`}
+          >
+            {chip.pending ? `Opens in GW${chip.opens}` : status === "now" ? `Play it this GW (GW${chip.gw})` : status === "planned" ? `Planned for GW${chip.plan_gw}` : "Hold"}
+          </span>
+          <span className="text-sm font-semibold tabular-nums">
+            {signed(chip.gain)} pts{status === "hold" ? ` at best (GW${chip.gw})` : ""}
+          </span>
+          {chip.gw_type ? (
+            <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[11px] font-semibold">{chip.gw_type === "DGW" ? "Double" : "Blank"} gameweek</span>
+          ) : null}
+        </div>
+        <ul className="mt-1.5 space-y-0.5 text-sm">
+          {firm ? <li>• {firm}</li> : null}
+          {firm && status === "hold" ? null : <li className="text-muted-foreground">• {chip.detail.replace(/^./, (x) => x.toUpperCase())}</li>}
+        </ul>
+        <Notes className="mt-1">
+          • Planned together with your transfers: the moves around each chip week are re-picked for it. A lead under 1 projected
+          point is called close and 2 or more clear, because projections aren&apos;t that precise
+        </Notes>
+      </div>
+
+      {opt?.case ? (
+        <ChipCaseView chip={chip} opt={opt} fixtures={fixtures} gws={gws} without={without} path={path} onWeek={setGw} />
+      ) : (
+        <div>
+          <div className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">If you play it in…</div>
+          <div className="flex flex-wrap gap-1.5">
+            {chip.options.map((o) => (
+              <button
+                key={o.gw}
+                type="button"
+                onClick={() => setGw(o.gw)}
+                className={`rounded-md border px-2.5 py-1 text-xs tabular-nums ${
+                  o.gw === gw ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-300" : "border-border/60 text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                GW{o.gw} · {signed(o.gain)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {opt ? <OptionView chip={chip.chip} opt={opt} ownership={ownership} opponents={opponentsByGw[opt.gw]} /> : null}
     </div>
   );
 }
@@ -171,7 +207,7 @@ function OptionView({
   ownership: Record<number, number>;
   opponents?: Record<string, string>;
 }) {
-  const gain = `${opt.gain >= 0 ? "+" : ""}${opt.gain.toFixed(1)} pts`;
+  const gain = `${signed(opt.gain)} pts`;
   if (chip === "Triple Captain") {
     const c = opt.captain;
     return (

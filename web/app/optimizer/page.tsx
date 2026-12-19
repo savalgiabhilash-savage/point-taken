@@ -715,7 +715,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
                           </span>
                         ) : null}
                         <span>
-                          GW{c.gw} · <span className="text-foreground">+{c.gain.toFixed(1)}</span>
+                          {c.available ? <>GW{c.gw} · <span className="text-foreground">{c.gain < 0 ? "−" : "+"}{Math.abs(c.gain).toFixed(1)}</span></> : null}
                         </span>
                       </span>
                     </div>
