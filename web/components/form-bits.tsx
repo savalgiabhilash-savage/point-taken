@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { Result, TeamForm, Upcoming, FormPlayer } from "@/lib/form";
 import { PlayerInfo } from "@/components/player-info";
 
-// Small server-rendered pieces shared by Scout → Form and the team profile.
+// Small server-rendered pieces shared by Players → Form and the team profile.
 
 const RES: Record<Result["res"], string> = {
   W: "bg-emerald-500/20 text-emerald-300",

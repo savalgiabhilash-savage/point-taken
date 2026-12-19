@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { MODEL_VERSION } from "@/lib/supabase";
 
-// Scout → Form: which clubs and players are in form, from FPL's own results (fixtures feed: scores and
+// Players → Form: which clubs and players are in form, from FPL's own results (fixtures feed: scores and
 // scorers) and player form (bootstrap-static), read server-side and cached for an hour. Hot picks add the
 // model's projections. Every number is a count or an average of real results; nothing is estimated.
 

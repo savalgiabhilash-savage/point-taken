@@ -3,7 +3,7 @@
 import * as React from "react";
 import type { ComparePlayer } from "@/lib/compare";
 
-// The FC Ultimate Team style player card (Compare, Scout -> Form). Sizes are in container units (cqw), so it
+// The FC Ultimate Team style player card (Compare, Players -> Form). Sizes are in container units (cqw), so it
 // scales from a phone third to a desktop card. Ratings come from lib/compare.ts.
 
 export const ATTRS = [

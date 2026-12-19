@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 const POSITIONS = ["ALL", "GK", "DEF", "MID", "FWD"] as const;
 
-// Scout → Form: every club ranked by its last 6 league games (results, goals for and against, clean sheets,
+// Players → Form: every club ranked by its last 6 league games (results, goals for and against, clean sheets,
 // trend vs its season), then the players in form. Tap a club for its profile and hot picks.
 export default async function FormPage({ searchParams }: { searchParams: Promise<{ pos?: string }> }) {
   const { pos: rawPos } = await searchParams;

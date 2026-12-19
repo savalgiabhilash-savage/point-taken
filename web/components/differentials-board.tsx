@@ -9,7 +9,7 @@ import { FutCard } from "@/components/fut-card";
 import { PlayerInfo } from "@/components/player-info";
 import { fdrCls } from "@/components/form-bits";
 
-// Scout → Differentials: the answer first (best pick overall, safest, most explosive, best value), then every pick as
+// Players → Differentials: the answer first (best pick overall, safest, most explosive, best value), then every pick as
 // a player card with its verdict, fixtures and start chance. The full list of numbers sits under "All details".
 
 export type Differential = {

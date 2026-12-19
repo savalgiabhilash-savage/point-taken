@@ -9,16 +9,26 @@ export type Release = { id: string; date: string; title: string; steps: Step[] }
 export const ONBOARDING: Step[] = [
   { icon: "Sparkles", title: "Welcome to Point Taken", body: "Projected points for every player, then a week-by-week plan for your transfers, captain and chips, with the reasons. Here's a 60-second tour." },
   { icon: "ScanLine", title: "1. Connect your FPL team", body: "Add your public FPL team ID in Settings (no password). Your squad, bank, free transfers and chips then sync automatically.", href: "/settings#team", cta: "Connect my team" },
-  { icon: "Shirt", title: "2. My Team: live & this week", body: "Your squad on a pitch, live points and mini-league ranks during a gameweek, and a checklist of what to set before the deadline.", href: "/team", cta: "Open My Team" },
-  { icon: "Wand2", title: "3. Your transfer plan", body: "The optimizer plans when to transfer, roll or take a hit over the weeks ahead. Every move shows Why it helps and how risky it is. Re-planned every 2 hours.", href: "/optimizer", cta: "See my plan" },
-  { icon: "Layers", title: "4. Chips", body: "The best week for Wildcard, Free Hit, Bench Boost and Triple Captain, timed together with your transfers.", href: "/chips", cta: "Open Chips" },
-  { icon: "Gauge", title: "5. Rate my team", body: "A score out of 100, your 3 weakest spots and the best transfer for each. Share it with your mini-league.", href: "/rate", cta: "Rate my team" },
-  { icon: "Search", title: "6. Scout", body: "Players and how every projection is built, form, differentials, the fixture ticker, compare, predicted line-ups and set-piece takers.", href: "/players", cta: "Open Scout" },
-  { icon: "Brain", title: "7. Ask AI", body: "The round chat button, bottom right: ask about captains, hits or chips. It answers from the app's real numbers.", },
-  { icon: "Bell", title: "8. Never miss a deadline", body: "Turn on notifications for deadline reminders, plan changes after team news and injury alerts.", href: "/settings#notifications", cta: "Turn on reminders" },
+  { icon: "Shirt", title: "2. My Team", body: "Your squad on a pitch, live points and mini-league ranks during a gameweek, and a checklist of what to set before the deadline.", href: "/team", cta: "Open My Team" },
+  { icon: "Wand2", title: "3. Plan: your transfers", body: "The optimizer plans when to transfer, roll or take a hit over the weeks ahead. Every move shows Why it helps and how risky it is. Re-planned every 2 hours.", href: "/optimizer", cta: "See my plan" },
+  { icon: "Layers", title: "4. Plan: your chips", body: "The best week for Wildcard, Free Hit, Bench Boost and Triple Captain, timed together with your transfers.", href: "/chips", cta: "Open Chips" },
+  { icon: "Gauge", title: "5. Plan: rate my team", body: "A score out of 100, your 3 weakest spots and the best transfer for each. Share it with your mini-league.", href: "/rate", cta: "Rate my team" },
+  { icon: "Search", title: "6. Players", body: "Every player and how his projection is built, highest ceilings, form, differentials, compare, set-piece takers and price changes.", href: "/players", cta: "Open Players" },
+  { icon: "CalendarCheck", title: "7. Gameweek", body: "The week ahead: a short preview, how easy each club's fixtures are, predicted line-ups, and stats once it's played.", href: "/fixtures", cta: "Open Fixtures" },
+  { icon: "Brain", title: "8. Ask AI", body: "The round chat button, bottom right: ask about captains, hits or chips. It answers from the app's real numbers.", },
+  { icon: "Bell", title: "9. Never miss a deadline", body: "Turn on notifications for deadline reminders, plan changes after team news and injury alerts.", href: "/settings#notifications", cta: "Turn on reminders" },
 ];
 
 export const RELEASES: Release[] = [
+  {
+    id: "2026-12-20b",
+    date: "20 Dec 2026",
+    title: "Tabs that match what you want to do",
+    steps: [
+      { icon: "Layers", title: "Five clearer tabs", body: "My Team, Plan, Players, Gameweek and More. Transfers, chips, Best XI and Rate are now together in Plan.", href: "/optimizer", cta: "Open Plan" },
+      { icon: "Search", title: "Where did it go?", body: "Nothing was removed. Fixtures, line-ups, preview and stats are in Gameweek; the Model Lab and Accuracy are in More. Or search for any page by name.", href: "/guide", cta: "See the full map" },
+    ],
+  },
   {
     id: "2026-12-20",
     date: "20 Dec 2026",
@@ -141,7 +151,7 @@ export const RELEASES: Release[] = [
     date: "15 Dec 2026",
     title: "Prices, stats and a clearer accuracy page",
     steps: [
-      { icon: "Target", title: "Market", body: "Who's about to rise or fall in price (FPL's own predictor: tonight, tomorrow or in 2 days), price changes since the deadline, and the most bought and sold.", href: "/market", cta: "Open Market" },
+      { icon: "Target", title: "Prices", body: "Who's about to rise or fall in price (FPL's own predictor: tonight, tomorrow or in 2 days), price changes since the deadline, and the most bought and sold.", href: "/market", cta: "Open Prices" },
       { icon: "Layers", title: "Stats", body: "Each gameweek's average and highest score, most captained, chips played and the Dream Team, plus season leaders for points, goals, DefCon, bonus and more.", href: "/stats", cta: "Open Stats" },
       { icon: "Gauge", title: "Accuracy, in plain words", body: "Our top 20 picks against the average player, our Best XI against FPL's average manager, and how often we put two players in the right order.", href: "/accuracy", cta: "See accuracy" },
     ],
@@ -183,7 +193,7 @@ export const RELEASES: Release[] = [
       { icon: "Brain", title: "Gameweek preview", body: "Captains, transfers, differentials, fixtures and injuries for the week ahead, written from our numbers about two days before each deadline.", href: "/preview", cta: "Read the preview" },
       { icon: "Users", title: "Mini-league rivals", body: "Every rival's captain, chips left and the players that decide your league, with your chance to win it.", href: "/leagues", cta: "See my rivals" },
       { icon: "Wand2", title: "Lock / ban in the optimizer", body: "Force a player into your plan or keep one out, then re-plan for free.", href: "/optimizer", cta: "Open Transfers" },
-      { icon: "Search", title: "Player pages", body: "Every player's projected points for 5 gameweeks and how each is built, fixtures and news. Search a player to open one.", href: "/players", cta: "Open Scout" },
+      { icon: "Search", title: "Player pages", body: "Every player's projected points for 5 gameweeks and how each is built, fixtures and news. Search a player to open one.", href: "/players", cta: "Open Players" },
       { icon: "Target", title: "We said / it happened", body: "A shareable card each gameweek: what we projected against what actually happened, hits and misses included.", href: "/accuracy", cta: "See Accuracy" },
     ],
   },

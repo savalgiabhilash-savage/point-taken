@@ -73,7 +73,7 @@ export default function LoginPage() {
         const { error } = await sb.auth.signInWithPassword({ email, password });
         if (error) throw error;
         await fetch("/api/referral/claim", { method: "POST" }).catch(() => {}); // a friend's invite, if any
-        router.push("/players");
+        router.push("/team");
         router.refresh();
       }
     } catch (err) {

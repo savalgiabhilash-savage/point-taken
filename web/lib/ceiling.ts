@@ -1,6 +1,6 @@
 import { createSupabaseServerClient, MODEL_VERSION } from "@/lib/supabase";
 
-// Scout → Ceiling: players ranked by how high they can score, in one gameweek or over the next 3, 5, 7 or 8.
+// Players → Ceiling: players ranked by how high they can score, in one gameweek or over the next 3, 5, 7 or 8.
 //
 // Ceiling = the most points he has at least a 1 in 10 chance of reaching over the whole period.
 // Each projection stores his chance of 1+, 2+ … 20+ points (range.p_ge, worker outcomes.py). That gives a full score

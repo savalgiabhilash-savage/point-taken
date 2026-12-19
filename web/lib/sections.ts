@@ -1,6 +1,6 @@
-import { Shirt, Search, Sparkles, FlaskConical, LifeBuoy, type LucideIcon } from "lucide-react";
+import { Shirt, ClipboardList, Users, CalendarDays, Ellipsis, type LucideIcon } from "lucide-react";
 
-// The app's 5 top-level tabs, one per job (MECE). Each has its own colour (header stripe and tag, active nav)
+// The app's 5 top-level tabs, one per job: my team, plan my moves, find players, this gameweek, everything else. Each has its own colour (header stripe and tag, active nav)
 // and pill sub-tabs. Colours are cool hues only: green, red and amber carry data meaning in this app. Page URLs are unchanged, so old links still work.
 export type Section = {
   key: string;
@@ -14,53 +14,50 @@ export const SECTIONS: Section[] = [
   {
     key: "team", label: "My Team", Icon: Shirt, color: "#22d3ee",
     pages: [
-      { href: "/team", label: "Live & squad" },
+      { href: "/team", label: "Squad" },
       { href: "/news", label: "News" },
-      { href: "/optimizer", label: "Transfers" },
-      { href: "/chips", label: "Chips" },
       { href: "/leagues", label: "Rivals" },
-      { href: "/rate", label: "Rate" },
       { href: "/review", label: "Review" },
     ],
   },
   {
-    key: "scout", label: "Scout", Icon: Search, color: "#60a5fa",
+    key: "plan", label: "Plan", Icon: ClipboardList, color: "#818cf8",
     pages: [
-      { href: "/players", label: "Players" },
+      { href: "/optimizer", label: "Transfers" },
+      { href: "/chips", label: "Chips" },
+      { href: "/best", label: "Best XI" },
+      { href: "/rate", label: "Rate" },
+    ],
+  },
+  {
+    key: "players", label: "Players", Icon: Users, color: "#60a5fa",
+    pages: [
+      { href: "/players", label: "All players" },
       { href: "/ceiling", label: "Ceiling" },
       { href: "/form", label: "Form" },
       { href: "/differentials", label: "Differentials" },
-      { href: "/fixtures", label: "Fixtures" },
       { href: "/compare", label: "Compare" },
-      { href: "/lineups", label: "Line-ups" },
       { href: "/set-pieces", label: "Set pieces" },
-      { href: "/market", label: "Market" },
+      { href: "/market", label: "Prices" },
+    ],
+  },
+  {
+    key: "gameweek", label: "Gameweek", Icon: CalendarDays, color: "#c084fc",
+    pages: [
+      { href: "/preview", label: "Preview" },
+      { href: "/fixtures", label: "Fixtures" },
+      { href: "/lineups", label: "Line-ups" },
       { href: "/stats", label: "Stats" },
     ],
   },
   {
-    key: "predict", label: "Predict", Icon: Sparkles, color: "#818cf8",
-    pages: [
-      { href: "/best", label: "Best XI" },
-      { href: "/preview", label: "Preview" },
-      { href: "/accuracy", label: "Accuracy" },
-    ],
-  },
-  {
-    // Model Lab (Pro): your own model and planning decisions. Every decision screen says which model made it.
-    key: "lab", label: "Lab", Icon: FlaskConical, color: "#c084fc",
-    pages: [
-      { href: "/lab", label: "My model" },
-      { href: "/lab/decisions", label: "Decisions" },
-      { href: "/lab/plans", label: "Side by side" },
-      { href: "/lab/replay", label: "Replay" },
-    ],
-  },
-  {
-    // Ask AI is the chat bubble on every screen (components/ask-bubble.tsx), not a page.
-    key: "help", label: "Help", Icon: LifeBuoy, color: "#7dd3fc",
+    // Ask AI is the chat bubble on every screen (components/ask-bubble.tsx), not a page. The Lab's four pages share
+    // one pill; its own step bar (components/lab-shell.tsx) moves between them.
+    key: "more", label: "More", Icon: Ellipsis, color: "#7dd3fc",
     pages: [
       { href: "/guide", label: "Guide" },
+      { href: "/lab", label: "Model Lab" },
+      { href: "/accuracy", label: "Accuracy" },
       { href: "/pricing", label: "Pricing" },
       { href: "/docs", label: "Docs", owner: true }, // owner only; /docs is also gated server-side
       { href: "/control", label: "Control room", owner: true }, // owner only; gated server-side too

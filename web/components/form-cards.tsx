@@ -4,7 +4,7 @@ import type { ComparePlayer } from "@/lib/compare";
 import type { FormPlayer, TeamForm } from "@/lib/form";
 import { FutCard } from "@/components/fut-card";
 
-// Scout -> Form: player cards (the Compare card) that open Compare for that player, and club crests.
+// Players -> Form: player cards (the Compare card) that open Compare for that player, and club crests.
 
 export function Crest({ t, size = 28 }: { t: Pick<TeamForm, "crest" | "short">; size?: number }) {
   return (

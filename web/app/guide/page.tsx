@@ -62,10 +62,7 @@ const WHAT: Record<string, string> = {
   "/best": "The best team this week (your own Free Hit team first, if one is active) and the top captain picks",
   "/preview": "A short write-up before each deadline",
   "/accuracy": "How our Best XI, top picks and captain really scored, week by week",
-  "/lab": "Build your own model: 29 dials or 15 ready-made ones (Pro)",
-  "/lab/decisions": "How you plan: weeks ahead, hits, captain style, chip rules (Pro)",
-  "/lab/plans": "Your plan next to Point Taken's (Pro)",
-  "/lab/replay": "Your decisions played over last season (Pro)",
+  "/lab": "Build your own model, set how you plan, compare plans and test them on last season (Pro)",
   "/guide": "This page",
   "/pricing": "Free vs Pro, and AI credits",
 };
@@ -110,10 +107,9 @@ const STATUS: { cls: string; label: string }[] = [
 export default function GuidePage() {
   const steps = [
     { icon: ScanLine, t: "Connect your team", d: "Settings → FPL team: paste your team ID. Squad, bank, transfers and chips sync every 2 hours.", href: "/settings" },
-    { icon: LineChart, t: "Check the projections", d: "Scout → Players: points for every player and week. Tap the i on anyone to see why.", href: "/players" },
-    { icon: Wand2, t: "Follow your plan", d: "My Team → Transfers: your moves, captain and chips, each with a reason and a risk.", href: "/optimizer" },
+    { icon: LineChart, t: "Check the projections", d: "Players → All players: points for every player and week. Tap the i on anyone to see why.", href: "/players" },
+    { icon: Wand2, t: "Follow your plan", d: "Plan → Transfers: your moves, captain and chips, each with a reason and a risk.", href: "/optimizer" },
   ];
-  const tabs = SECTIONS.filter((s) => s.key !== "help");
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-8">
       <PageHeader title="How to use Point Taken">
@@ -150,11 +146,11 @@ export default function GuidePage() {
         <section className="space-y-3">
           <H>Where everything is</H>
           <p className="text-sm text-muted-foreground">
-            Four tabs: the bottom bar on a phone, the left side on a computer. Each tab has buttons for its pages. Search
+            Five tabs: the bottom bar on a phone, the left side on a computer. Each tab has buttons for its pages. Search
             anything with the magnifier or Ctrl+K; ask anything with the chat button.
           </p>
           <div className="grid gap-3 md:grid-cols-2">
-            {tabs.map((s) => (
+            {SECTIONS.map((s) => (
               <div key={s.key} className="rounded-xl border bg-card p-4" style={{ borderColor: tint(s.color, 0.35) }}>
                 <p className="flex items-center gap-2 font-display text-lg" style={{ color: inkMix(s.color) }}>
                   <s.Icon className="size-5" /> {s.label}
@@ -269,12 +265,12 @@ export default function GuidePage() {
               <B>All times are in your own time zone</B>
             </More>
             <More title="Why that chip, why that week?">
-              <B>My Team → Chips: each chip opens with its main reasons and main risk; tap a week to see that week&apos;s case</B>
+              <B>Plan → Chips: each chip opens with its main reasons and main risk; tap a week to see that week&apos;s case</B>
               <B>Open the sections below it for the fixtures targeted, where the gain comes from and what would change the call</B>
               <B>Chips come in two sets, GW1–19 and GW20–38; the next set shows early so you can plan ahead</B>
             </More>
             <More title="Already played a chip in FPL?">
-              <B>My Team → Transfers → Chip played: pick the chip you&apos;ve activated for this deadline and the plan, pitch and captain are built around it (Pro)</B>
+              <B>Plan → Transfers → Chip played: pick the chip you&apos;ve activated for this deadline and the plan, pitch and captain are built around it (Pro)</B>
               <B>FPL only shows a chip after the deadline, so until then the app needs you to tell it</B>
             </More>
             <More title="Settings, alerts and your account">
@@ -289,7 +285,7 @@ export default function GuidePage() {
             </More>
             <More title="How fresh is the data?">
               <B>Injury and availability news: checked every 20 minutes; any change re-makes projections and plans straight away</B>
-              <B>Prices, projections, your team and your plan: every 2 hours (My Team and Scout show when news was last checked)</B>
+              <B>Prices, projections, your team and your plan: every 2 hours (My Team and Players show when news was last checked)</B>
               <B>News: twice a day. Line-ups and your plan again about 100 minutes before each deadline</B>
             </More>
           </div>

@@ -142,7 +142,7 @@ how much detail; short tour + page tips. Listed in the order to build. Page addr
 - [x] **PT-21 · Show the next set of chips** — GW20–38 chips are planned for but hidden until the half starts. Show them as
       "from GW20" with early candidate weeks, marked as early while few weeks are in view. Aim: before the GW20 deadline
       (2027-01-05 18:00 UTC).
-- [ ] **PT-22 · Five tabs by job** — My Team (Squad, News, Rivals, Review) · Plan (Transfers, Chips, Best XI, Rate) ·
+- [x] **PT-22 · Five tabs by job** — My Team (Squad, News, Rivals, Review) · Plan (Transfers, Chips, Best XI, Rate) ·
       Players (All players, Compare, Set pieces, Prices) · Gameweek (Preview, Fixtures, Line-ups, Stats) · More. Sign-in and
       logo open My Team. New names in search, Guide, page headers and the phone app's tab list.
 - [ ] **PT-23 · One All players page** — switch: Projected, Ceiling, In form, Differentials. Nothing removed from any view;

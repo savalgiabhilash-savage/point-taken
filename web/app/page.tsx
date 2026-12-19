@@ -61,7 +61,7 @@ export const JSON_LD = {
 export default async function Home() {
   const sb = await createServerSupabase();
   const { data } = await sb.auth.getUser();
-  if (data.user) redirect("/players");
+  if (data.user) redirect("/team");
   const showcase = await loadShowcase();
   return (
     <>

@@ -6,7 +6,7 @@ import { pageMeta } from "@/lib/seo";
 export const metadata = pageMeta("/ceiling", "FPL Highest Ceiling Players", "FPL players ranked by how high they can score: any gameweek, or the next 3, 5, 7 and 8, with their chance of a 10+ point haul.");
 export const revalidate = 1800;
 
-// Scout → Ceiling: who can score the most, highest first (lib/ceiling.ts).
+// Players → Ceiling: who can score the most, highest first (lib/ceiling.ts).
 export default async function CeilingPage() {
   const { players, gws } = await loadCeiling();
   return (

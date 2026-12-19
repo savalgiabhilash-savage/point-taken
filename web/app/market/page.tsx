@@ -51,7 +51,7 @@ export default async function MarketPage() {
   if (!boot) {
     return (
       <main className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-8">
-        <PageHeader title="Market" />
+        <PageHeader title="Prices" />
         <p className="mt-6 text-sm text-muted-foreground">FPL&apos;s data didn&apos;t load. Try again in a minute.</p>
       </main>
     );
@@ -84,7 +84,7 @@ export default async function MarketPage() {
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-8">
-      <PageHeader title="Market">
+      <PageHeader title="Prices">
         <ul>
           <li>• Prices and transfers for GW{gw}, from FPL&apos;s official data (refreshed every 30 minutes)</li>
           <li>• Prices move overnight when enough managers buy or sell. Buy risers early, sell fallers before they drop</li>

@@ -222,7 +222,7 @@ export default async function PlayersPage() {
 
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6 sm:py-8">
-      <PageHeader title="Player Explorer">
+      <PageHeader title="All players">
         <ul>
           <li>• Projected points (xPts) for every player, adjusted for minutes, form and fixtures</li>
           <li>• Click a row for the breakdown; tap the i for the full reasoning</li>

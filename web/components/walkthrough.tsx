@@ -3,14 +3,14 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeft, ArrowRight, Bell, Brain, Gauge, Layers, ScanLine, Search, Shirt, Sparkles, Target, Users, Wand2, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bell, Brain, CalendarCheck, Gauge, Layers, ScanLine, Search, Shirt, Sparkles, Target, Users, Wand2, X } from "lucide-react";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { LATEST_RELEASE, ONBOARDING, RELEASES, WALKTHROUGH_EVENT, type Step } from "@/lib/walkthrough";
 
 // The onboarding walkthrough and "What's new" (content in lib/walkthrough.ts). New signed-in users see the
 // walkthrough once; users who have seen it get a small "What's new" card when a release is newer than the last
 // one they saw. Both reopen from the Guide (openWalkthrough). Hidden on the public landing and login pages.
-const ICONS = { Bell, Brain, Gauge, Layers, ScanLine, Search, Shirt, Sparkles, Target, Users, Wand2 } as const;
+const ICONS = { Bell, Brain, CalendarCheck, Gauge, Layers, ScanLine, Search, Shirt, Sparkles, Target, Users, Wand2 } as const;
 const HIDDEN = ["/", "/welcome", "/login"];
 
 export function Walkthrough() {

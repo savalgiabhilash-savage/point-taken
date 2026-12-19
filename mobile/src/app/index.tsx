@@ -25,10 +25,11 @@ const ACCENT = '#22d3ee';
 
 // Mirrors web/lib/sections.ts: a tab is active when the page is one of its pages.
 const TABS = [
-  { key: 'team', label: 'My Team', ios: 'tshirt', android: 'apparel', home: '/team', pages: ['/team', '/optimizer', '/chips', '/leagues', '/rate', '/review'] },
-  { key: 'scout', label: 'Scout', ios: 'magnifyingglass', android: 'search', home: '/players', pages: ['/players', '/player', '/form', '/differentials', '/fixtures', '/compare', '/lineups', '/set-pieces'] },
-  { key: 'predict', label: 'Predict', ios: 'sparkles', android: 'auto_awesome', home: '/best', pages: ['/best', '/preview', '/accuracy'] },
-  { key: 'help', label: 'Help', ios: 'lifepreserver', android: 'support', home: '/guide', pages: ['/guide', '/pricing', '/settings', '/docs', '/control', '/privacy', '/terms', '/refunds'] },
+  { key: 'team', label: 'My Team', ios: 'tshirt', android: 'apparel', home: '/team', pages: ['/team', '/news', '/leagues', '/review'] },
+  { key: 'plan', label: 'Plan', ios: 'list.clipboard', android: 'assignment', home: '/optimizer', pages: ['/optimizer', '/chips', '/best', '/rate'] },
+  { key: 'players', label: 'Players', ios: 'person.2', android: 'group', home: '/players', pages: ['/players', '/player', '/ceiling', '/form', '/differentials', '/compare', '/set-pieces', '/market'] },
+  { key: 'gameweek', label: 'Gameweek', ios: 'calendar', android: 'calendar_month', home: '/preview', pages: ['/preview', '/fixtures', '/lineups', '/stats'] },
+  { key: 'more', label: 'More', ios: 'ellipsis', android: 'more_horiz', home: '/guide', pages: ['/guide', '/lab', '/accuracy', '/pricing', '/settings', '/docs', '/control', '/privacy', '/terms', '/refunds'] },
 ] as const;
 const tabFor = (path: string) => TABS.find((t) => t.pages.some((p) => path === p || path.startsWith(p + '/')))?.key ?? null;
 
@@ -206,7 +207,7 @@ export default function App() {
             return (
               <Pressable key={t.key} onPress={() => goTab(t)} style={styles.tab} accessibilityRole="tab" accessibilityState={{ selected: on }}>
                 <SymbolView name={{ ios: t.ios, android: t.android }} size={22} tintColor={on ? ACCENT : MUTED} />
-                <Text style={[styles.label, { color: on ? ACCENT : MUTED }]}>{t.label}</Text>
+                <Text numberOfLines={1} style={[styles.label, { color: on ? ACCENT : MUTED }]}>{t.label}</Text>
               </Pressable>
             );
           })}

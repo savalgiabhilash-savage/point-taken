@@ -35,7 +35,8 @@ export function LogoMark({ className }: { className?: string }) {
 
 function Logo() {
   return (
-    <Link href="/players" className="flex shrink-0 items-center gap-2 whitespace-nowrap font-display text-lg">
+    // "/" sends signed-in users to My Team and shows visitors the home page
+    <Link href="/" className="flex shrink-0 items-center gap-2 whitespace-nowrap font-display text-lg">
       <LogoMark className="size-8 drop-shadow-[0_4px_12px_rgba(34,211,238,.35)]" />
       <span className="text-grad">Point Taken</span>
     </Link>
@@ -65,8 +66,8 @@ function Item({
       onClick={onSelect}
       aria-expanded={open}
       aria-current={active ? "page" : undefined}
-      className={`press relative flex items-center rounded-lg font-display tracking-wide transition-colors ${
-        vertical ? "min-h-11 gap-3 px-3 text-[17px]" : "min-h-14 flex-1 flex-col justify-center gap-0.5 text-[13px]"
+      className={`press relative flex items-center rounded-lg font-display transition-colors ${
+        vertical ? "min-h-11 gap-3 px-3 text-[17px] tracking-wide" : "min-h-14 min-w-0 flex-auto flex-col justify-center gap-0.5 text-xs min-[400px]:text-[13px]"
       } ${active ? "" : "text-muted-foreground hover:text-foreground"}`}
       style={active ? { color: inkMix(s.color, 80), backgroundColor: tint(s.color, 0.12) } : undefined}
     >
@@ -86,7 +87,7 @@ function Item({
   );
 }
 
-/** Desktop and tablet (md+): a left sidebar with the app name, the 4 tabs with every page listed under each,
+/** Desktop and tablet (md+): a left sidebar with the app name, the 5 tabs with every page listed under each,
  *  and the account menu. */
 export function Sidebar() {
   const path = usePathname();
@@ -159,7 +160,7 @@ export function MobileTabs() {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-3 bottom-[max(.75rem,env(safe-area-inset-bottom))] z-40 flex gap-1 rounded-2xl border border-border bg-card/85 p-1.5 shadow-[0_12px_40px_-12px_rgba(0,0,0,.6)] backdrop-blur-xl native:hidden md:hidden"
+      className="fixed inset-x-3 bottom-[max(.75rem,env(safe-area-inset-bottom))] z-40 flex gap-0.5 rounded-2xl border border-border bg-card/85 p-1.5 shadow-[0_12px_40px_-12px_rgba(0,0,0,.6)] backdrop-blur-xl native:hidden md:hidden"
     >
       {SECTIONS.map((s) => <Item key={s.key} s={s} active={cur?.key === s.key} vertical={false} />)}
     </nav>
