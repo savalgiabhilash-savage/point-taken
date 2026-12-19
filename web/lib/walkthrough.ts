@@ -20,14 +20,6 @@ export const ONBOARDING: Step[] = [
 
 export const RELEASES: Release[] = [
   {
-    id: "2026-12-19i",
-    date: "19 Dec 2026",
-    title: "Deadline reminders by email",
-    steps: [
-      { icon: "Bell", title: "Your plan in your inbox", body: "Turn it on in Settings and get your transfers and captain by email about 1½ hours before each deadline.", href: "/settings#notifications", cta: "Turn on email" },
-    ],
-  },
-  {
     id: "2026-12-19h",
     date: "19 Dec 2026",
     title: "Your own squad is back after a Free Hit",

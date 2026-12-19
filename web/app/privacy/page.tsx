@@ -15,7 +15,7 @@ export default function PrivacyPage() {
       </ul>
       <h2>Who processes it</h2>
       <ul>
-        <li>Supabase (database and sign-in), Vercel (hosting), Anthropic (AI answers and screenshot reading: your question or image and the relevant data are sent to Claude), Dodo Payments (website payments: we never see your card details), Apple App Store, Google Play and RevenueCat (in-app purchases in the apps: we receive only what was bought and when), Expo (delivering app notifications), Resend (sending sign-up and reminder emails to your address), Google and Apple (sign-in, if used).</li>
+        <li>Supabase (database and sign-in), Vercel (hosting), Anthropic (AI answers and screenshot reading: your question or image and the relevant data are sent to Claude), Dodo Payments (website payments: we never see your card details), Apple App Store, Google Play and RevenueCat (in-app purchases in the apps: we receive only what was bought and when), Expo (delivering app notifications), Resend (sending sign-up emails to your address), Google and Apple (sign-in, if used).</li>
       </ul>
       <h2>How it&apos;s protected</h2>
       <ul>

@@ -194,10 +194,13 @@ export function Notifications() {
           )}
         </>
       )}
-      <EmailDigest />
+      {EMAIL_ON ? <EmailDigest /> : null}
     </section>
   );
 }
+
+// Email reminders are off by the owner's choice (2026-12-19, possible cost); to switch on: set this to true and add the RESEND_API_KEY repo secret.
+const EMAIL_ON = false;
 
 /** Opt-in email version of the deadline reminder (profiles.email_digest, migration 0025). */
 function EmailDigest() {
