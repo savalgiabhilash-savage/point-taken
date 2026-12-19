@@ -20,6 +20,7 @@ export const SECTIONS: Section[] = [
       { href: "/chips", label: "Chips" },
       { href: "/leagues", label: "Rivals" },
       { href: "/rate", label: "Rate" },
+      { href: "/review", label: "Review" },
     ],
   },
   {

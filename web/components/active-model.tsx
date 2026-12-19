@@ -29,22 +29,14 @@ export function useActiveModel(): { signedIn: boolean; name: string | null } | n
   return state;
 }
 
-/** "Model: X" chip linking to the Lab. compact = phone top bar (icon + short name). */
+/** "Model: X" chip linking to the Lab. compact = phone top bar. */
 export function ActiveModelChip({ compact = false }: { compact?: boolean }) {
   const m = useActiveModel();
   if (!m?.signedIn) return null;
   const name = m.name ?? "Point Taken";
   const own = !!m.name;
   const title = own ? `Your plans use your model "${name}". Change it in the Lab.` : "Your plans use Point Taken's model. Build your own in the Lab.";
-  if (compact) {
-    return (
-      <Link href="/lab" title={title} aria-label={`Model: ${name}`}
-        className={`flex h-9 min-w-0 max-w-[8rem] items-center gap-1 rounded-full border px-2.5 text-xs ${own ? "border-[#c084fc]/60 bg-[#c084fc]/10" : "border-border text-muted-foreground"}`}>
-        <FlaskConical className="size-3.5 shrink-0" style={{ color: "#c084fc" }} aria-hidden />
-        <span className="truncate font-semibold">{name}</span>
-      </Link>
-    );
-  }
+  if (compact) return <CompactModel name={name} own={own} />;
   return (
     <Link href="/lab" title={title}
       className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 text-sm transition-colors hover:border-[#c084fc] ${own ? "border-[#c084fc]/50 bg-[#c084fc]/10" : "border-border bg-card/40"}`}>
@@ -54,6 +46,42 @@ export function ActiveModelChip({ compact = false }: { compact?: boolean }) {
         <span className="block truncate font-semibold">{name}</span>
       </span>
     </Link>
+  );
+}
+
+/** Phone top bar: "Default" or "My model" (model names run to 40 letters, so the bar never shows one cut off); a tap
+ *  opens the full name and the way to change it. */
+function CompactModel({ name, own }: { name: string; own: boolean }) {
+  const [open, setOpen] = React.useState(false);
+  const ref = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  return (
+    <div ref={ref}>
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`Model: ${name}`}
+        className={`press flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-xs font-semibold ${own ? "border-[#c084fc]/60 bg-[#c084fc]/10" : "border-border text-muted-foreground"}`}>
+        <FlaskConical className="size-3.5 shrink-0" style={{ color: "#c084fc" }} aria-hidden />
+        {own ? "My model" : "Default"}
+      </button>
+      {open ? (
+        <div className="absolute inset-x-3 top-full mt-2 rounded-xl border border-border bg-card p-4 shadow-[0_12px_40px_-12px_rgba(0,0,0,.7)]">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Planning with</p>
+          <p className="break-words font-display text-xl">{own ? name : "Point Taken's model"}</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {own ? "Your own model from the Lab sets your transfers, captain and chips." : "Our default model sets your transfers, captain and chips."}
+          </p>
+          <Link href="/lab" onClick={() => setOpen(false)} className="press mt-3 inline-flex h-10 items-center rounded-md bg-grad px-4 text-sm font-semibold">
+            {own ? "Change model" : "Build your own"}
+          </Link>
+        </div>
+      ) : null}
+    </div>
   );
 }
 

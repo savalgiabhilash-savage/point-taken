@@ -1,3 +1,4 @@
+import { Notes } from "@/components/notes";
 import { PlayerLink } from "@/components/player-link";
 import Link from "next/link";
 import { ArrowRight, Crown, Repeat2, Shield, Swords, TrendingUp } from "lucide-react";
@@ -113,7 +114,7 @@ export function RivalRoute({ r, rows, leagueId, nextGw, gwsLeft }: { r: Route; r
                   <br />{own(x.owners, r.rivals)}{x.targetHas ? `, ${name} included` : ""}.
                 </p>
               ))}
-              <p className="text-xs">Each is one swap on its own, instead of a planned move. {r.ahead ? "Picked because most rivals have him, so he can't hurt you." : "Picked because few rivals have him."} Only swaps that add projected points are listed.</p>
+              <Notes label="How these are picked" className="">Each is one swap on its own, instead of a planned move. {r.ahead ? "Picked because most rivals have him, so he can't hurt you." : "Picked because few rivals have him."} Only swaps that add projected points are listed.</Notes>
             </>
           ) : <p>None right now: no {r.ahead ? "widely owned" : "low-owned"} player you can afford adds points beyond your plan.</p>}
         </Step>
@@ -129,9 +130,9 @@ export function RivalRoute({ r, rows, leagueId, nextGw, gwsLeft }: { r: Route; r
         <Diff title="Only you have" list={r.yours} tone="text-emerald-300" />
         <Diff title={`Only ${name} has`} list={r.theirs} tone="text-rose-300" />
       </div>
-      <p className="mt-3 text-xs text-muted-foreground">
+      <Notes>
         You share {r.shared} of 15 players; only the others move the gap. Points are projected over the next 5 GWs. {name}&apos;s squad is from the last deadline; they can still make transfers.
-      </p>
+      </Notes>
     </section>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { Notes } from "@/components/notes";
 import { PlayerLink } from "@/components/player-link";
 import * as React from "react";
 import { useRouter } from "next/navigation";
@@ -206,8 +207,7 @@ export function Compare({ players, initial, gws, details, horizon }: { players: 
 
       {/* transparency: how each rating is made */}
       <section className="rounded-xl border border-border bg-card p-4 text-sm">
-        <h2 className="font-display text-lg">How the ratings work</h2>
-        <ul className="mt-2 space-y-1 text-muted-foreground">
+        <Notes label="How the ratings work" className=""><ul>
           <li>• Ratings re-express each player&apos;s own numbers, they are not new predictions</li>
           <li>• Most are 99 × √(his number ÷ the best player&apos;s): the best gets 99, half the best gets 70, a quarter gets 50 (compared with every player projected 1+ pt over the next {gws.length} GWs)</li>
           <li>• <b className="text-foreground">OVR</b>: projected points over the next {gws.length} GWs</li>
@@ -218,7 +218,7 @@ export function Compare({ players, initial, gws, details, horizon }: { players: 
           <li>• <b className="text-foreground">FIX</b>: how easy the next {gws.length} fixtures are (the app&apos;s own difficulty rating), as a rank: 99 = easiest run</li>
           <li>• <b className="text-foreground">VAL</b>: projected points per £1m over the next {gws.length}</li>
           <li>• Card colour follows OVR: Elite 90+, Gold 80+, Silver 70+, Bronze below; ▲ marks the best in each row</li>
-        </ul>
+        </ul></Notes>
       </section>
     </div>
   );

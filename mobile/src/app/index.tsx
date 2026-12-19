@@ -25,7 +25,7 @@ const ACCENT = '#22d3ee';
 
 // Mirrors web/lib/sections.ts: a tab is active when the page is one of its pages.
 const TABS = [
-  { key: 'team', label: 'My Team', ios: 'tshirt', android: 'apparel', home: '/team', pages: ['/team', '/optimizer', '/chips', '/leagues', '/rate'] },
+  { key: 'team', label: 'My Team', ios: 'tshirt', android: 'apparel', home: '/team', pages: ['/team', '/optimizer', '/chips', '/leagues', '/rate', '/review'] },
   { key: 'scout', label: 'Scout', ios: 'magnifyingglass', android: 'search', home: '/players', pages: ['/players', '/player', '/form', '/differentials', '/fixtures', '/compare', '/lineups', '/set-pieces'] },
   { key: 'predict', label: 'Predict', ios: 'sparkles', android: 'auto_awesome', home: '/best', pages: ['/best', '/preview', '/accuracy'] },
   { key: 'help', label: 'Help', ios: 'lifepreserver', android: 'support', home: '/guide', pages: ['/guide', '/pricing', '/settings', '/docs', '/control', '/privacy', '/terms', '/refunds'] },

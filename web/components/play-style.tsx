@@ -1,5 +1,6 @@
 "use client";
 
+import { Notes } from "@/components/notes";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -21,12 +22,37 @@ export async function savePlayStyle(body: { risk?: Risk; dials?: Dials; goal?: G
 
 const fmt = (n: number) => n.toLocaleString("en-GB");
 
+/** Asked before any style change that re-makes the plan: players in the plan can change, and a custom mix is lost
+ *  when a preset replaces it. */
+function ConfirmStyle({ from, to, busy, onYes, onNo }: { from: Style; to: Style; busy?: boolean; onYes: () => void; onNo: () => void }) {
+  return (
+    <div role="alertdialog" aria-label="Confirm style change" className="mt-2 w-full rounded-lg border border-amber-400/40 bg-amber-400/10 p-3 text-xs">
+      <p className="text-sm font-semibold">
+        {from === to ? "Save your new custom mix?" : `Switch from ${styleLabel(from)} to ${styleLabel(to)}?`}
+      </p>
+      <ul className="mt-1 space-y-0.5 text-muted-foreground">
+        <li>• Your plan is re-made: transfers, captain and any Free Hit team can change</li>
+        {from === "custom" && to !== "custom" ? <li>• It replaces all four of your custom dials</li> : null}
+      </ul>
+      <div className="mt-2 flex gap-2">
+        <button type="button" onClick={onYes} disabled={busy} className="press rounded-md bg-grad px-3 py-1.5 text-xs font-bold uppercase tracking-wide disabled:opacity-40">
+          {busy ? "Saving…" : "Switch and re-plan"}
+        </button>
+        <button type="button" onClick={onNo} disabled={busy} className="rounded-md border border-border px-3 py-1.5 text-xs">
+          Keep {styleLabel(from)}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** The app's style recommendation: the preset that scored most in season replays, how the user's style compares,
- *  and a one-tap switch. Advice only: nothing changes until the user taps. `dials` = the style being judged (saved,
+ *  and a switch. Advice only: nothing changes until the user confirms. `dials` = the style being judged (saved,
  *  or the quiz result before saving); `compact` hides the switch (the quiz shows its own buttons). */
 export function StyleRecommendation({ dials, compact, onSwitched }: { dials: Dials; compact?: boolean; onSwitched?: () => void }) {
   const router = useRouter();
   const [busy, setBusy] = React.useState(false);
+  const [asking, setAsking] = React.useState(false);
   const [keptNow, setKeptNow] = React.useState(false);
   const r = recommendStyle(dials);
   const s = styleOf(dials);
@@ -52,6 +78,7 @@ export function StyleRecommendation({ dials, compact, onSwitched }: { dials: Dia
       toast(e instanceof Error ? e.message : "Couldn't switch", "error");
     }
     setBusy(false);
+    setAsking(false);
   };
   return (
     <div className={`mt-3 rounded-lg border p-3 text-xs ${onIt ? "border-emerald-500/30 bg-emerald-500/5" : "border-sky-400/30 bg-sky-400/5"}`}>
@@ -59,18 +86,20 @@ export function StyleRecommendation({ dials, compact, onSwitched }: { dials: Dia
         Recommended: <b>{RISK[r.best].label}</b>
         {onIt ? <span className="text-muted-foreground"> (you&apos;re on it)</span> : null}
       </p>
-      <ul className="mt-1 space-y-0.5 text-muted-foreground">
+      <Notes label="Why" className="mt-1"><ul>
         <li>• Most points in {STYLE_REPLAY.basis}: {all}</li>
         {!onIt && r.gap != null ? (
           <li>• {s === "custom" ? "Your custom mix" : `${styleLabel(s)}`} scored {fmt(r.mine!)}: {fmt(r.gap)} fewer ({(r.gap / 4).toFixed(0)} a season)</li>
         ) : null}
         {!onIt && r.gap == null ? <li>• Your custom mix hasn&apos;t been replayed yet; the presets above have</li> : null}
         <li>• A style still never costs more than 0.5 expected points a gameweek (points first); it&apos;s your choice</li>
-      </ul>
-      {!onIt && !compact ? (
+      </ul></Notes>
+      {!onIt && !compact && asking ? (
+        <ConfirmStyle from={s} to={r.best} busy={busy} onYes={use} onNo={() => setAsking(false)} />
+      ) : !onIt && !compact ? (
         <div className="mt-2 flex gap-2">
-          <button type="button" onClick={use} disabled={busy} className="press rounded-md bg-grad px-3 py-1.5 text-xs font-bold uppercase tracking-wide disabled:opacity-40">
-            {busy ? "Switching…" : `Use ${RISK[r.best].label}`}
+          <button type="button" onClick={() => setAsking(true)} disabled={busy} className="press rounded-md bg-grad px-3 py-1.5 text-xs font-bold uppercase tracking-wide disabled:opacity-40">
+            Use {RISK[r.best].label}
           </button>
           <button
             type="button"
@@ -199,11 +228,26 @@ export function PlayStyleQuiz({ style, goal, onSaved }: { style: Style; goal: Go
 }
 
 /** Safe · Balanced · Bold switch (Optimizer): sets all four dials to the preset. A custom mix highlights none.
- *  Saving re-plans; onChange lets the caller follow the run. */
+ *  A tap asks first; confirming saves and re-plans, and onChanged lets the caller follow the run. */
 export function RiskSwitch({ value, disabled, onChanged }: { value: Style; disabled?: boolean; onChanged: (r: Risk) => void }) {
   const [cur, setCur] = React.useState<Style>(value);
   React.useEffect(() => setCur(value), [value]);
+  const [ask, setAsk] = React.useState<Risk | null>(null);
+  const [saving, setSaving] = React.useState(false);
+  const confirm = async (r: Risk) => {
+    setSaving(true);
+    try {
+      await savePlayStyle({ risk: r });
+      setCur(r);
+      onChanged(r);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Couldn't save", "error");
+    }
+    setSaving(false);
+    setAsk(null);
+  };
   return (
+    <>
     <div role="radiogroup" aria-label="Risk profile" className="inline-flex rounded-lg border border-border p-0.5">
       {(Object.keys(RISK) as Risk[]).map((r) => (
         <button
@@ -213,20 +257,9 @@ export function RiskSwitch({ value, disabled, onChanged }: { value: Style; disab
           aria-checked={cur === r}
           title={RISK[r].blurb}
           disabled={disabled}
-          onClick={async () => {
-            if (r === cur) return;
-            const prev = cur;
-            setCur(r);
-            try {
-              await savePlayStyle({ risk: r });
-              onChanged(r);
-            } catch (e) {
-              setCur(prev);
-              toast(e instanceof Error ? e.message : "Couldn't save", "error");
-            }
-          }}
+          onClick={() => setAsk(r === cur ? null : r)}
           className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-40 ${
-            cur === r ? "bg-sky-500/20 text-sky-200" : "text-muted-foreground hover:text-foreground"
+            cur === r ? "bg-sky-500/20 text-sky-200" : ask === r ? "text-foreground ring-1 ring-amber-400/60" : "text-muted-foreground hover:text-foreground"
           }`}
         >
           {RISK[r].label}
@@ -238,24 +271,25 @@ export function RiskSwitch({ value, disabled, onChanged }: { value: Style; disab
         </Link>
       ) : null}
     </div>
+    {ask && !disabled ? <ConfirmStyle from={cur} to={ask} busy={saving} onYes={() => confirm(ask)} onNo={() => setAsk(null)} /> : null}
+    </>
   );
 }
 
-/** Settings: the four dials (one per quiz answer), each −1 / 0 / +1. A change saves and re-plans. */
+/** Settings: the four dials (one per quiz answer), each −1 / 0 / +1. Taps only set up the mix; confirming saves it and
+ *  re-plans once. */
 function DialsEditor({ dials, onSaved }: { dials: Dials; onSaved: () => void }) {
   const [cur, setCur] = React.useState<Dials>(dials);
   const [busy, setBusy] = React.useState(false);
-  const pick = async (key: Dial, v: DialValue) => {
-    if (cur[key] === v || busy) return;
-    const next = { ...cur, [key]: v };
-    setCur(next);
+  const changed = dialsKey(cur) !== dialsKey(dials);
+  const pick = (key: Dial, v: DialValue) => setCur({ ...cur, [key]: v });
+  const save = async () => {
     setBusy(true);
     try {
-      const r = await savePlayStyle({ dials: next });
-      toast(r.replanning ? `Saved · re-planning as ${styleLabel(styleOf(next))} (~1–2 min)` : "Saved", "success");
+      const r = await savePlayStyle({ dials: cur });
+      toast(r.replanning ? `Saved · re-planning as ${styleLabel(styleOf(cur))} (~1–2 min)` : "Saved", "success");
       onSaved();
     } catch (e) {
-      setCur(cur);
       toast(e instanceof Error ? e.message : "Couldn't save", "error");
     }
     setBusy(false);
@@ -263,7 +297,7 @@ function DialsEditor({ dials, onSaved }: { dials: Dials; onSaved: () => void }) 
   return (
     <div className="mt-4 border-t border-border/60 pt-3">
       <h3 className="text-sm font-semibold">Fine-tune</h3>
-      <p className="mt-0.5 text-xs text-muted-foreground">• Each dial starts from your quiz answer; change any of them and your plan is re-made</p>
+      <p className="mt-0.5 text-xs text-muted-foreground">• Each dial starts from your quiz answer; change any of them, then save to re-make your plan</p>
       <div className="mt-2 space-y-2.5">
         {DIALS.map((d) => (
           <div key={d.key}>
@@ -293,6 +327,7 @@ function DialsEditor({ dials, onSaved }: { dials: Dials; onSaved: () => void }) 
           </div>
         ))}
       </div>
+      {changed ? <ConfirmStyle from={styleOf(dials)} to={styleOf(cur)} busy={busy} onYes={save} onNo={() => setCur(dials)} /> : null}
     </div>
   );
 }
@@ -367,10 +402,10 @@ export function PlayStyleSection({ userId }: { userId: string }) {
   return (
     <section id="play-style" className="mt-6 scroll-mt-20 rounded-3xl border border-border bg-card p-5">
       <h2 className="font-display text-lg">Play style</h2>
-      <ul className="mb-3 mt-1 space-y-0.5 text-xs text-muted-foreground">
+      <Notes className="mb-2"><ul>
         <li>• Sets how bold the Optimizer&apos;s transfers, captain and chips are, and the shortcuts on My Team</li>
         <li>• Each quiz answer sets one dial below; Safe / Balanced / Bold on the Optimizer sets all four at once</li>
-      </ul>
+      </ul></Notes>
       {p ? (
         <>
           <PlayStyleQuiz style={styleOf(p.dials)} goal={p.goal} onSaved={load} />

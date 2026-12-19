@@ -1,3 +1,4 @@
+import { Notes } from "@/components/notes";
 import Link from "next/link";
 import { createSupabaseServerClient } from "@/lib/supabase";
 import { getForm, FORM_GAMES } from "@/lib/form";
@@ -99,9 +100,9 @@ export default async function FormPage({ searchParams }: { searchParams: Promise
             </tbody>
           </table>
         </div>
-        <p className="mt-1.5 text-xs text-muted-foreground">
+        <Notes label="What the symbols mean" className="mt-1.5">
           • ▲ / ▼: picking up more / fewer points a game than across the whole season · next fixtures: H = home, A = away, colour = difficulty
-        </p>
+        </Notes>
       </section>
 
       <section className="mt-8">

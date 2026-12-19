@@ -1,5 +1,6 @@
 "use client";
 
+import { Notes } from "@/components/notes";
 import * as React from "react";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { PRICES } from "@/lib/ai-usage";
@@ -126,11 +127,11 @@ export function AiUsage({ userId }: { userId: string }) {
         </>
       )}
 
-      <ul className="mt-3 space-y-0.5 text-xs text-muted-foreground">
+      <Notes label="How this is estimated"><ul>
         <li>• Estimate = tokens × Anthropic list prices per 1M tokens: Ask AI on Claude Sonnet 5.5 ${PRICES["claude-sonnet-5-5"].input} in / ${PRICES["claude-sonnet-5-5"].output} out, screenshot import on Claude Haiku 4.5 ${PRICES["claude-haiku-4-5"].input} / ${PRICES["claude-haiku-4-5"].output}; Anthropic&apos;s bill is the final figure</li>
         <li>• Logged from when usage tracking was switched on; one Assistant answer can take several calls</li>
         <li>• News, line-up checks and gameweek previews run once for everyone, so they aren&apos;t counted per account (Control room has the app-wide total)</li>
-      </ul>
+      </ul></Notes>
     </section>
   );
 }

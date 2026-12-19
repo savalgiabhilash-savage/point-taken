@@ -1,3 +1,4 @@
+import { Notes } from "@/components/notes";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, TrendingDown, TrendingUp } from "lucide-react";
 import { PageHeader } from "@/components/shell";
@@ -110,7 +111,7 @@ export default async function MarketPage() {
           {fallen.length ? fallen.slice(0, 15).map((e) => <Row key={e.id} ctx={ctx} e={e} tone="down" right={`−£${(Math.abs(e.cost_change_event) / 10).toFixed(1)}m`} />) : empty}
         </Card>
       </div>
-      <p className="mt-3 text-xs text-muted-foreground">Price, then % of managers who own him. Your players are highlighted. Rise and fall predictions are FPL&apos;s own, updated through the day; a guide, not a guarantee.</p>
+      <Notes label="How to read this">Price, then % of managers who own him. Your players are highlighted. Rise and fall predictions are FPL&apos;s own, updated through the day; a guide, not a guarantee.</Notes>
     </main>
   );
 }

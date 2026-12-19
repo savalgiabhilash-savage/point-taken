@@ -20,6 +20,16 @@ export const ONBOARDING: Step[] = [
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-19d",
+    date: "19 Dec 2026",
+    title: "See how your choices did",
+    steps: [
+      { icon: "Gauge", title: "Gameweek review", body: "After each gameweek, your team against the app's plan in real points: transfers, captain, line-up, chip and hits, and where you gain or lose most over the season.", href: "/review", cta: "Open my review" },
+      { icon: "Bell", title: "Told when your plan changes", body: "If an update changes your transfers, captain, chip, Free Hit team or line-up, one notification says exactly what changed (Pro).", href: "/settings#notifications", cta: "Check my alerts" },
+      { icon: "Search", title: "Less to read", body: "Explanations now sit behind a small i. Tap it when you want the detail; numbers, decisions and warnings stay in view." },
+    ],
+  },
+  {
     id: "2026-12-19c",
     date: "19 Dec 2026",
     title: "Your whole team on one screen, and how to move up",

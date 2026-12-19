@@ -1,5 +1,6 @@
 "use client";
 
+import { Notes } from "@/components/notes";
 import { PlayerLink } from "@/components/player-link";
 import * as React from "react";
 import { PlayerInfo } from "@/components/player-info";
@@ -119,12 +120,14 @@ export function ChipStrategy({
               {chip.gw_type ? ` (${chip.gw_type === "DGW" ? "Double" : "Blank"} gameweek)` : ""}
             </li>
             {bar > 0 ? <li>• Worth keeping it for: +{bar.toFixed(1)} pts (weeks after the plan may suit it better)</li> : null}
-            <li>• Planned together with your transfers, looking ahead to GW{chip.half === 1 ? 19 : 38}: the moves around each chip week are re-picked for it</li>
             {chip.detail.split(";").map((d, i) => (
               <li key={i}>• {d.trim().replace(/^./, (x) => x.toUpperCase())}</li>
             ))}
           </ul>
         )}
+        {chip.available ? (
+          <Notes className="mt-1">• Planned together with your transfers, looking ahead to GW{chip.half === 1 ? 19 : 38}: the moves around each chip week are re-picked for it</Notes>
+        ) : null}
       </div>
 
       {/* gameweek picker (not for a chip you've already used) */}

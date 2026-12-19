@@ -1,3 +1,4 @@
+import { Notes } from "@/components/notes";
 import { PlayerLink } from "@/components/player-link";
 import { MODEL_VERSION, type Position } from "@/lib/supabase";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -264,21 +265,17 @@ export default async function TeamPage() {
               <li>• Your XI and captain are already the best of your 15 on the latest projections</li>
             )}
           </ul>
-          <ul className="mt-2 space-y-0.5 text-xs text-muted-foreground">
+          <Notes className="mt-2"><ul>
             <li>• Compares the line-up FPL shows for your last deadline with the latest projections (refreshed every 2 hours)</li>
             <li>• Transfers you&apos;ve made since aren&apos;t visible to the app until the deadline passes</li>
             <li>• Check again shortly before the deadline: late team news can change projections</li>
-          </ul>
+          </ul></Notes>
         </section>
       )}
 
       {capOptions.length > 0 && nextGw != null && (
         <section className="mt-8 rounded-2xl border border-border bg-card p-4">
           <h2 className="font-display text-lg">Captain options · GW{nextGw}</h2>
-          <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
-            <li>• Ranked by average points: the pick that scores most over a season</li>
-            <li>• Range = 8–9 weeks in 10 land inside it (simulated, tested on 89,550 past player-gameweeks); points shown before the captain doubles them</li>
-          </ul>
           <div className="mt-3 overflow-x-auto">
             <table className="w-full min-w-[460px] text-sm">
               <thead>
@@ -310,6 +307,10 @@ export default async function TeamPage() {
               </tbody>
             </table>
           </div>
+          <Notes label="How to read this"><ul>
+            <li>• Ranked by average points: the pick that scores most over a season</li>
+            <li>• Range = 8–9 weeks in 10 land inside it (simulated, tested on 89,550 past player-gameweeks); points shown before the captain doubles them</li>
+          </ul></Notes>
         </section>
       )}
 

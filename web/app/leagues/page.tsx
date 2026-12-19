@@ -1,3 +1,4 @@
+import { Notes } from "@/components/notes";
 import Link from "next/link";
 import { PageHeader } from "@/components/shell";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -154,7 +155,7 @@ export default async function LeaguesPage({ searchParams }: { searchParams: Prom
           </div>
         </section>
       ) : null}
-      <p className="mt-4 text-xs text-muted-foreground">Chance to win assumes half of each manager&apos;s edge over the league average so far carries on, with their usual week-to-week spread. It&apos;s an estimate, not a forecast of anyone&apos;s transfers or chips.</p>
+      <Notes label="How the chance to win works" className="mt-4">Chance to win assumes half of each manager&apos;s edge over the league average so far carries on, with their usual week-to-week spread. It&apos;s an estimate, not a forecast of anyone&apos;s transfers or chips.</Notes>
     </>,
   );
 }

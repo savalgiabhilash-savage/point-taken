@@ -1,5 +1,6 @@
 "use client";
 
+import { Notes } from "@/components/notes";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { createBrowserSupabase } from "@/lib/supabase/client";
@@ -167,9 +168,6 @@ export function OptimizeControls({
           follow();
         }}
       />
-      <p className="mt-2 text-xs text-muted-foreground">
-        Choose how many upcoming gameweeks to plan over — 1 to {cap} (the gameweeks left with projections).
-      </p>
       {msg ? <p className="mt-1 text-xs text-amber-500">{msg}</p> : null}
       <div className="mt-3 rounded-lg border border-border/60 px-3 py-2 text-xs">
         <div className="flex items-center justify-between gap-2">
@@ -187,7 +185,8 @@ export function OptimizeControls({
             </button>
           ) : null}
         </div>
-        <ul className="mt-1 space-y-0.5 text-muted-foreground">
+        <Notes label={`Why ${rec}`} className="mt-1"><ul>
+          <li>• The horizon is how many gameweeks to plan over: 1 to {cap}, the gameweeks left with projections</li>
           <li>• Scored the most actual points when replayed over three past seasons with chips ({r.best.toLocaleString()} pts)</li>
           <li>
             • At {horizon} GW{horizon === 1 ? "" : "s"}: the furthest week&apos;s projections are {Math.round(furthestSkill(horizon) * 100)}% as
@@ -196,7 +195,7 @@ export function OptimizeControls({
           <li>• Beat 12 GWs in all three seasons; shorter plans miss fixture swings, longer ones lean on less certain weeks</li>
           <li>• Accuracy fades slowly with distance: about 85% at 8 GWs, 80% at 18</li>
           <li>• Each week counts 10% less than the one before, and only this week&apos;s moves are made; the plan is redone every week</li>
-        </ul>
+        </ul></Notes>
       </div>
     </div>
   );
@@ -266,7 +265,7 @@ function ChipPlayed({
         </div>
       </div>
       <p className="mt-1 text-xs text-muted-foreground">
-        Already activated a chip in the FPL app for GW{gw}? Pick it and the plan, pitch and captain are built around it.
+        Activated a chip in FPL? Pick it here so the plan follows.
       </p>
       {err ? <p className="mt-1 text-xs text-amber-500">{err}</p> : null}
     </div>

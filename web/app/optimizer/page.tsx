@@ -1,3 +1,4 @@
+import { Notes } from "@/components/notes";
 import { PlayerLink } from "@/components/player-link";
 import Link from "next/link";
 import { LocalTime } from "@/components/local-time";
@@ -210,11 +211,11 @@ function BecauseLine({ dials }: { dials: Dials }) {
   const chosen = DIALS.filter(({ key }) => dials[key] !== 0).map(({ key, label, options }) => `${options[dials[key] + 1]} (${label.toLowerCase()})`);
   if (!chosen.length) return null;
   return (
-    <div className="mt-0.5">
+    <Notes label="Why" className="mt-0.5">
       • Because you chose {chosen.join(", ")}. In season replays no style beat Balanced every season, so the cost above is
       what the style trades for its swings.{" "}
       <Link href="/settings#play-style" className="underline underline-offset-2">Change</Link>
-    </div>
+    </Notes>
   );
 }
 
@@ -594,13 +595,20 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
       <div className="mt-5 rounded-2xl border border-border bg-card px-4 py-3">
         <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Why this plan</span>
         <ul className="mt-1.5 space-y-1 text-sm text-muted-foreground">
-          {rationale.map((r, i) => (
+          {rationale.slice(0, 2).map((r, i) => (
             <li key={i} className="flex gap-2">
               <span className="mt-0.5 text-emerald-400">•</span>
               <span>{r}</span>
             </li>
           ))}
         </ul>
+        {rationale.length > 2 ? (
+          <Notes label={`${rationale.length - 2} more reason${rationale.length === 3 ? "" : "s"}`} className="mt-1">
+            <ul className="text-sm">
+              {rationale.slice(2).map((r, i) => <li key={i}>• {r}</li>)}
+            </ul>
+          </Notes>
+        ) : null}
         <div className="mt-3 space-y-2.5 border-t border-border/60 pt-3">
           {captain ? <DecisionLines label={`Captain: ${captain.web_name}`} lines={captainLines(captain.fpl_id, pitchGw, altCaptain, info)} /> : null}
           {vice ? <DecisionLines label={`Vice: ${vice.web_name}`} lines={captainLines(vice.fpl_id, pitchGw, null, info, true)} /> : null}
@@ -727,7 +735,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
         </section>
       </div>
 
-      <ul className="mt-4 space-y-0.5 text-xs text-muted-foreground">
+      <Notes label="About these projections"><ul>
         <li>• Projections span the next {horizon} GWs</li>
         {hasSpecialGw ? (
           <li>• Double/Blank gameweeks in this window are flagged above: doubles suit Bench Boost and Triple Captain, blanks suit Free Hit</li>
@@ -737,7 +745,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
             <li>• They appear in the second half as fixtures move for cup ties, and are flagged automatically</li>
           </>
         )}
-      </ul>
+      </ul></Notes>
     </main>
   );
 }

@@ -1,3 +1,4 @@
+import { Notes } from "@/components/notes";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { LabGate, LabHeader, loadLab } from "@/components/lab-shell";
@@ -62,7 +63,7 @@ function Body({ cmp, decisions, horizon }: { cmp: Compare; decisions: Decisions;
     <div className="mt-4 space-y-4">
       <section className="rounded-xl border border-border bg-card p-4">
         <p className="font-medium">Expected points over the next {horizon} weeks</p>
-        <p className="text-xs text-muted-foreground">Each plan&apos;s squads valued on each model&apos;s projections: best XI and captain every week, minus hits. Chips not included.</p>
+        <Notes label="How this is measured" className="">Each plan&apos;s squads valued on each model&apos;s projections: best XI and captain every week, minus hits. Chips not included.</Notes>
         <table className="mt-3 w-full text-sm">
           <thead className="text-[11px] uppercase text-muted-foreground">
             <tr><th className="text-left" /><th className="px-3 text-right">If your model is right</th><th className="px-3 text-right">If ours is right</th></tr>

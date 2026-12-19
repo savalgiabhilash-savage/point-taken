@@ -11,9 +11,11 @@
   --news      Run after the news job (news.yml): new FPL-relevant articles (news_sentiment) about the same
               watched players, one push per batch. The first run for a user only records what's there.
 
-  --plan-changes  Run by the 2-hourly refresh after re-optimizing: within PLAN_WINDOW_H of the deadline, if a
-              user's plan for the coming GW changed (transfers, captain or chip, e.g. after team news), push
-              "Your GW12 plan changed: …". The first plan seen for a GW is only recorded. Pro / trial only
+  --plan-changes  Run after every plan run (2-hourly refresh, pre-deadline run, on-demand optimize with --user): if
+              the plan for the coming GW differs from the one the user last heard about, push what changed: chip,
+              captain, transfers, Free Hit team, line-up. The first plan seen for a GW is only recorded, and so is
+              one made after the user's own squad changed. In the pre-deadline run the deadline reminder carries the
+              change, so it's one push. Pro / trial only
               (optimize.has_access, migration 0030); free users still get deadline reminders and injury alerts.
               Same run: "Your Pro trial ends tomorrow" with what the user's full plan is worth, once per user.
   Email (with --deadline): users who opted in (profiles.email_digest, migration 0025) also get the deadline
@@ -41,7 +43,7 @@ from .optimize import has_access
 
 SUBJECT = "https://pointtakenfpl.com"
 DEADLINE_WINDOW_H = 3
-PLAN_WINDOW_H = 48
+XI_MARGIN = 0.3  # projected points a line-up swap must gain to alert on its own (same as optimize.FH_KEEP_MARGIN)
 TRIAL_NOTICE_H = 30  # "trial ends tomorrow" goes out once, when the trial has under this many hours left
 STATUS = {"d": "doubtful", "i": "injured", "s": "suspended", "u": "unavailable", "n": "not in the squad"}
 
@@ -159,9 +161,9 @@ def _next_deadline(sb) -> tuple[int, datetime] | None:
     return nxt[0]["gw"], datetime.fromisoformat(nxt[0]["deadline"].replace("Z", "+00:00"))
 
 
-def _plan(sb, uid: str) -> tuple[str, str] | None:
-    """The user's plan for the coming GW as one line ("Mbeumo → Le Fée · Bench Boost · captain Haaland") and a
-    signature of its decisions (moves, captain, chip) to spot changes. None without a plan."""
+def _plan(sb, uid: str) -> str | None:
+    """The user's plan for the coming GW as one line ("Mbeumo → Le Fée · Bench Boost · captain Haaland"). None
+    without a plan."""
     run = sb.table("optimizer_runs").select("suggested_squad, transfers").eq("user_id", uid).limit(1).execute().data
     if not run:
         return None
@@ -177,9 +179,7 @@ def _plan(sb, uid: str) -> tuple[str, str] | None:
         text += f" · play {step['chip']}"
     if cap:
         text += f" · captain {cap}"
-    sig = "|".join([",".join(sorted(str(i.get("fpl_id", i.get("web_name"))) for i in step.get("in") or [])),
-                    str(cap), str(step.get("chip"))])
-    return text, sig
+    return text
 
 
 def deadline(sb, key: str) -> None:
@@ -196,38 +196,100 @@ def deadline(sb, key: str) -> None:
     for uid, subs in _subs(sb, "deadline").items():
         if ref in _logged(sb, uid, "deadline"):
             continue
-        p = _plan(sb, uid)
-        plan = p[0] if p else "Check your team before the deadline"
-        n = _send(sb, subs, {"title": f"GW{gw} deadline in {h}h {m:02d}m", "body": plan, "url": "/team", "tag": f"deadline-{gw}"}, key)
+        plan = _plan(sb, uid) or "Check your team before the deadline"
+        change = _plan_change(sb, uid, gw) if has_access(sb, uid) else None
+        if change:
+            plan = "Your plan changed. " + " · ".join(change[0]) + f"\nNow: {plan}"
+        n = _send(sb, subs, {"title": f"GW{gw} deadline in {h}h {m:02d}m", "body": plan[:300], "url": "/team", "tag": f"deadline-{gw}"}, key)
         _log(sb, uid, "deadline", [ref], sent=n > 0)
+        if change:
+            _log(sb, uid, "plan", [change[1]], sent=n > 0)
         print(f"  notify: deadline GW{gw} → {uid[:8]} ({n} device(s))")
 
 
-def plan_changes(sb, key: str) -> None:
-    """Push when a user's plan for the coming GW changes close to the deadline (after team news, injuries)."""
+def _plan_state(sb, uid: str) -> tuple[dict, dict[int, dict]] | None:
+    """What the saved plan tells the user to do this GW, as ids (kept in push_log to compare with the next run), and
+    the plan's players for this GW by id. None without a plan."""
+    run = sb.table("optimizer_runs").select("gw, suggested_squad, transfers").eq("user_id", uid).limit(1).execute().data
+    if not run:
+        return None
+    t, squad = run[0].get("transfers") or {}, run[0].get("suggested_squad") or []
+    step = (t.get("path") or [None])[0] or {}
+    state = {
+        "own": sorted(t.get("based_on") or []),  # the squad the plan starts from
+        "in": sorted(p["fpl_id"] for p in step.get("in") or []),
+        "out": sorted(p["fpl_id"] for p in step.get("out") or []),
+        "hits": step.get("hits") or 0,
+        "chip": step.get("chip"),
+        "cap": next((p["fpl_id"] for p in squad if p.get("is_captain")), None),
+        "xi": sorted(p["fpl_id"] for p in squad if p.get("is_start")),
+        "sq": sorted(p["fpl_id"] for p in squad),
+    }
+    return state, {p["fpl_id"]: p for p in squad}
+
+
+def plan_diff(old: dict, new: dict, name, xp: dict[int, float]) -> list[str]:
+    """What changed between two plans for the same GW, one line each, most important first; [] if nothing the user
+    should act on. A line-up swap alone counts only from XI_MARGIN projected points, so near-ties don't alert."""
+    lines = []
+    if old["chip"] != new["chip"]:
+        lines.append(f"Chip: {new['chip'] or 'none'} (was {old['chip'] or 'none'})")
+    if old["cap"] != new["cap"]:
+        lines.append(f"Captain: {name(new['cap'])} (was {name(old['cap'])})")
+    if (old["in"], old["out"], old["hits"]) != (new["in"], new["out"], new["hits"]):
+        if new["in"]:
+            hit = f" (−{new['hits'] * 4})" if new["hits"] else ""
+            lines.append(f"Transfers: {', '.join(map(name, new['out']))} → {', '.join(map(name, new['in']))}{hit}")
+        else:
+            lines.append("Transfers: none, roll it")
+    if old["chip"] == new["chip"] == "Free Hit" and old["sq"] != new["sq"]:
+        out, come = [i for i in old["sq"] if i not in new["sq"]], [i for i in new["sq"] if i not in old["sq"]]
+        lines.append(f"Free Hit team: {', '.join(map(name, out))} → {', '.join(map(name, come))}")
+    elif old["sq"] == new["sq"] and old["xi"] != new["xi"]:
+        bench, start = [i for i in old["xi"] if i not in new["xi"]], [i for i in new["xi"] if i not in old["xi"]]
+        if lines or sum(xp.get(i, 0) for i in start) - sum(xp.get(i, 0) for i in bench) >= XI_MARGIN:
+            lines.append(f"Start {', '.join(map(name, start))}, bench {', '.join(map(name, bench))}")
+    return lines
+
+
+def _plan_change(sb, uid: str, gw: int) -> tuple[list[str], str] | None:
+    """(what changed since the plan the user last heard about, the new plan's push_log ref); None when there is
+    nothing to tell. The first plan of a GW, and one made after the user's own squad changed, is only recorded."""
+    cur = _plan_state(sb, uid)
+    if not cur:
+        return None
+    state, players = cur
+    ref = f"gw{gw}#" + json.dumps(state, separators=(",", ":"))
+    logs = sb.table("push_log").select("ref").eq("user_id", uid).eq("kind", "plan").like("ref", f"gw{gw}#%") \
+        .order("at", desc=True).limit(1).execute().data
+    old = json.loads(logs[0]["ref"].split("#", 1)[1]) if logs else None
+    if old is None or old["own"] != state["own"]:
+        _log(sb, uid, "plan", [ref], sent=False)
+        return None
+    if old == state:
+        return None
+    ids = {i for s in (old, state) for k in ("in", "out", "sq") for i in s[k]} | {old["cap"], state["cap"]} - {None}
+    names = {r["fpl_id"]: r["web_name"] for r in sb.table("players").select("fpl_id, web_name").in_("fpl_id", list(ids)).execute().data}
+    lines = plan_diff(old, state, lambda i: names.get(i, "none"), {i: p.get("xpn") or 0 for i, p in players.items()})
+    return (lines, ref) if lines else None
+
+
+def plan_changes(sb, key: str, user: str | None = None) -> None:
+    """Push what changed in a user's plan for the coming GW since they last heard about it; nothing if it's the same."""
     nd = _next_deadline(sb)
     if not nd:
         return
-    gw, dl = nd
-    if (dl - datetime.now(timezone.utc)).total_seconds() > PLAN_WINDOW_H * 3600:
-        return
+    gw = nd[0]
     for uid, subs in _subs(sb, "deadline").items():
-        if not has_access(sb, uid):
+        if (user and uid != user) or not has_access(sb, uid):
             continue
-        p = _plan(sb, uid)
-        if not p:
+        change = _plan_change(sb, uid, gw)
+        if not change:
             continue
-        text, sig = p
-        ref = f"gw{gw}:{sig}"
-        seen = {r for r in _logged(sb, uid, "plan") if r.startswith(f"gw{gw}:")}
-        if ref in seen:
-            continue
-        if not seen:  # first plan seen for this GW: the starting point, not a change
-            _log(sb, uid, "plan", [ref], sent=False)
-            continue
-        n = _send(sb, subs, {"title": f"Your GW{gw} plan changed", "body": text, "url": "/optimizer", "tag": f"plan-{gw}"}, key)
+        lines, ref = change
+        n = _send(sb, subs, {"title": f"Your GW{gw} plan changed", "body": "\n".join(lines)[:300], "url": "/optimizer", "tag": f"plan-{gw}"}, key)
         _log(sb, uid, "plan", [ref], sent=n > 0)
-        print(f"  notify: plan change GW{gw} → {uid[:8]} ({n} device(s))")
+        print(f"  notify: plan change GW{gw} → {uid[:8]} ({n} device(s)): {' · '.join(lines)}")
 
 
 def trial_ending(sb, key: str) -> None:
@@ -287,8 +349,7 @@ def email_deadline(sb) -> None:
             email = None
         if not email:
             continue
-        p = _plan(sb, uid)
-        plan = p[0] if p else "Check your team before the deadline"
+        plan = _plan(sb, uid) or "Check your team before the deadline"
         html = (
             f"<div style='font-family:system-ui,sans-serif;max-width:520px'>"
             f"<h2 style='margin:0 0 8px'>GW{gw} deadline in {h}h {m:02d}m</h2>"
@@ -406,6 +467,7 @@ def main() -> None:
     parser.add_argument("--injuries", action="store_true")
     parser.add_argument("--plan-changes", action="store_true")
     parser.add_argument("--news", action="store_true")
+    parser.add_argument("--user", help="with --plan-changes: only this user (on-demand optimize)")
     args = parser.parse_args()
     load_dotenv()
     sb = db.get_client()
@@ -426,8 +488,9 @@ def main() -> None:
     if args.injuries or args.news:
         newsfeed.link(sb)  # every alert, and other news on watched players, into each user's News tab
     if args.plan_changes:
-        plan_changes(sb, key)
-        trial_ending(sb, key)
+        plan_changes(sb, key, args.user or None)
+        if not args.user:
+            trial_ending(sb, key)
 
 
 if __name__ == "__main__":

@@ -1,3 +1,4 @@
+import { Notes } from "@/components/notes";
 import { createSupabaseServerClient } from "@/lib/supabase";
 import { createServerSupabase } from "@/lib/supabase/server";
 import Link from "next/link";
@@ -216,7 +217,7 @@ export default async function AccuracyPage() {
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-xs text-muted-foreground">Tap a gameweek for its card: the Best XI and captain against real points, hits and misses. GW1–5 aren&apos;t shown: GW1 was logged before a minutes fix and GW2–5 weren&apos;t logged.</p>
+            <Notes label="About this table" className="mt-2">Tap a gameweek for its card: the Best XI and captain against real points, hits and misses. GW1–5 aren&apos;t shown: GW1 was logged before a minutes fix and GW2–5 weren&apos;t logged.</Notes>
           </section>
         </>
       )}

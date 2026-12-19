@@ -1,5 +1,6 @@
 "use client";
 
+import { Notes } from "@/components/notes";
 import * as React from "react";
 import { Bell, BellOff, Loader2 } from "lucide-react";
 import { createBrowserSupabase } from "@/lib/supabase/client";
@@ -130,11 +131,12 @@ export function Notifications() {
   return (
     <section className="mt-6 rounded-2xl border border-border bg-card p-5">
       <h2 className="font-display text-lg">Notifications</h2>
-      <ul className="mt-0.5 space-y-0.5 text-sm text-muted-foreground">
+      <p className="mt-0.5 text-sm text-muted-foreground">Deadlines, plan changes, injuries and news for your players</p>
+      <Notes label="What you get and when" className="mt-1"><ul>
         <li>• Deadline reminder about 1½ hours before each deadline, with your plan</li>
-        <li>• Plan-change alert in the last 48 hours if team news changes your transfers, captain or chip</li>
+        <li>• Plan-change alert (Pro) whenever an update changes your transfers, captain, chip, Free Hit team or line-up; nothing if it stays the same</li>
         <li>• Injury and news alerts within ~20 minutes when FPL flags, downgrades or clears a player in your squad, your Free Hit team or your plan&apos;s buys, plus new articles about them; all kept in My Team → News</li>
-      </ul>
+      </ul></Notes>
 
       {support == null ? null : support === "app" ? (
         <div className="mt-3 space-y-2">

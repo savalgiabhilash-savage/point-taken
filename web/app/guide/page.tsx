@@ -47,6 +47,7 @@ const WHAT: Record<string, string> = {
   "/chips": "The best week for each chip, and the moves it needs",
   "/leagues": "Your mini-leagues: how to move up past any manager, gaps, rivals' captains and chips, your chance to win",
   "/rate": "A score out of 100 for any team, its 3 weakest spots, and why each suggested move helps",
+  "/review": "After each gameweek: your choices against the app's plan, in real points",
   "/players": "Every player ranked by projected points; tap one for why",
   "/form": "Who's in form, club by club",
   "/differentials": "Low-owned players we rate highly",
@@ -271,10 +272,10 @@ export default function GuidePage() {
             </More>
             <More title="Settings, alerts and your account">
               <B>Settings: the gear on your account card (your avatar on a phone)</B>
-              <B>Alerts: deadline reminders; injury and news alerts within ~20 minutes for your squad, your Free Hit team and the players your plan buys; plan changes in the last 48 hours</B>
+              <B>Alerts: deadline reminders; injury and news alerts within ~20 minutes for your squad, your Free Hit team and the players your plan buys; and whenever an update changes your transfers, captain, chip, Free Hit team or line-up (Pro)</B>
               <B>My Team → News keeps every alert and article about your players, by gameweek, with how each changed his projected points; All players shows everyone&apos;s. Tapping an alert opens that player&apos;s news</B>
               <B>Play style: Safe, Balanced or Bold changes how much risk your plan takes; fine-tune its four dials (captain, hits, upside, template) in Settings</B>
-              <B>Recommended style: Transfers, Settings and the quiz show which style scored most in season replays, with a one-tap switch; nothing changes unless you tap</B>
+              <B>Recommended style: Transfers, Settings and the quiz show which style scored most in season replays, and switching always asks first, because it re-makes your plan</B>
               <B>Points first: a style only decides close calls. If it would give up more than 0.5 expected points a gameweek, the plan goes by expected points alone and says so</B>
               <B>Any style but Balanced shows what it costs in expected points and which of your answers caused it; tap a transfer&apos;s ⓘ for each player&apos;s likely range (floor to ceiling)</B>
               <B>Dark, Light or Match device; Delete account at the bottom removes everything</B>

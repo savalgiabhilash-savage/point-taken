@@ -1,5 +1,6 @@
 "use client";
 
+import { Notes } from "@/components/notes";
 import * as React from "react";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
@@ -134,10 +135,10 @@ export function PlanCredits() {
         <h2 className="font-display text-lg">Plan &amp; credits</h2>
         <Link href="/pricing" className="text-xs text-sky-300 hover:underline">See plans</Link>
       </div>
-      <ul className="mt-1 space-y-0.5 text-sm text-muted-foreground">
+      <Notes label="What Pro and credits cover" className="mt-1"><ul>
         <li>• Pro unlocks the full transfer plan, chips, Planner, lock / ban, rivals deep-dive and plan-change alerts</li>
         <li>• Credits pay for what costs us money: Ask AI (1), screenshot import (2), Optimize my squad (1)</li>
-      </ul>
+      </ul></Notes>
 
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
         <Tile label="Plan" value={planName} sub={planSub} />

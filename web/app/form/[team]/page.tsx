@@ -1,3 +1,4 @@
+import { Notes } from "@/components/notes";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase";
@@ -39,13 +40,10 @@ export default async function TeamFormPage({ params }: { params: Promise<{ team:
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-8">
-      <PageHeader title={t.name}>
+      <PageHeader title={t.name} right={<Link href="/form" className="text-sm text-brand hover:underline">← All clubs</Link>}>
         <ul>
           <li>• Form over the last {FORM_GAMES} league games, ranked against the other 19 clubs</li>
           <li>• Tap a player card to compare him with a like-for-like rival</li>
-          <li>
-            • <Link href="/form" className="text-brand hover:underline">← All clubs</Link>
-          </li>
         </ul>
       </PageHeader>
 
@@ -90,7 +88,7 @@ export default async function TeamFormPage({ params }: { params: Promise<{ team:
               <CardTile key={c.id} p={c} f={formOf.get(c.id)} wide />
             ))}
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">• Ranked by card rating (next-5-GW projection); G A B = goals, assists, bonus in the club&apos;s last {FORM_GAMES}</p>
+          <Notes label="How these are ranked" className="mt-2">• Ranked by card rating (next-5-GW projection); G A B = goals, assists, bonus in the club&apos;s last {FORM_GAMES}</Notes>
         </section>
       ) : null}
 

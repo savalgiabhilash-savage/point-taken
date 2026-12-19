@@ -1,3 +1,4 @@
+import { Notes } from "@/components/notes";
 import { PlayerLink } from "@/components/player-link";
 import { createSupabaseServerClient, MODEL_VERSION, type Calibration, type GwPrediction } from "@/lib/supabase";
 import type { OutcomeRange } from "@/lib/insight";
@@ -96,10 +97,6 @@ export default async function BestPage() {
       {capPicks.length > 0 && capRange.size > 0 && (
         <section className="mt-8 rounded-2xl border border-border bg-card p-4">
           <h2 className="font-display text-lg">Captain call · GW{upcomingGw}</h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Captain goes on the highest average. Likely range = 8–9 weeks in 10 land inside it (2,000 simulated games,
-            tested on 89,550 past player-gameweeks); points before the captain doubles them.
-          </p>
           <div className="mt-3 grid gap-2 sm:grid-cols-3">
             {capPicks.map((p) => {
               const r = capRange.get(p.fpl_id);
@@ -122,6 +119,10 @@ export default async function BestPage() {
               );
             })}
           </div>
+          <Notes label="How to read this">
+            Captain goes on the highest average. Likely range = 8–9 weeks in 10 land inside it (2,000 simulated games,
+            tested on 89,550 past player-gameweeks); points before the captain doubles them.
+          </Notes>
         </section>
       )}
 

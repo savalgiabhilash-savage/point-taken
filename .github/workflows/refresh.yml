@@ -69,8 +69,7 @@ jobs:
         run: uv run python -m fpl_worker.optimize --plan
 
       # 7) Push alerts: a status change for a player a subscriber owns, plays in a Free Hit or plans to buy, and
-      #    (within 48 h of the deadline) a
-      #    changed plan for the coming GW (needs VAPID secrets; skips without).
+      #    a changed plan for the coming GW (needs VAPID secrets; skips without).
       - name: Notify (injury + plan-change alerts)
         continue-on-error: true
         run: uv run python -m fpl_worker.notify --injuries --plan-changes

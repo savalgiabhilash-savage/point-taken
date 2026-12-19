@@ -1,7 +1,9 @@
 "use client";
 
+import { Notes } from "@/components/notes";
 import { PlayerLink } from "@/components/player-link";
 import * as React from "react";
+import Link from "next/link";
 import type { LiveData, LiveLeague } from "@/lib/live";
 import { LocalTime } from "@/components/local-time";
 import { X, RefreshCw } from "lucide-react";
@@ -76,6 +78,7 @@ export function LiveGw() {
   const data = ctx?.data ?? null;
   const err = ctx?.err ?? null;
   const [openId, setOpenId] = React.useState<number | null>(null);
+  const [allLeagues, setAllLeagues] = React.useState(false);
 
   if (err && !data) return <p className="mt-6 text-xs text-muted-foreground">• {err}</p>;
   if (!data) return <p className="mt-6 text-xs text-muted-foreground">• Loading live points…</p>;
@@ -89,7 +92,10 @@ export function LiveGw() {
   ];
   const xi = data.players.filter((p) => p.mult > 0 || p.subbedOut);
   const bench = data.players.filter((p) => !(p.mult > 0 || p.subbedOut));
+  // Leagues projected from real rivals first; FPL's huge public ones (only FPL's own rank) stay folded.
   const leagues = [...data.leagues].sort((a, b) => Number(a.projRank == null) - Number(b.projRank == null));
+  const big = leagues.filter((l) => l.projRank == null);
+  const shown = allLeagues || big.length === leagues.length ? leagues : leagues.filter((l) => l.projRank != null);
 
   return (
     <section className="mt-6 rounded-2xl border border-border bg-card p-4">
@@ -171,7 +177,7 @@ export function LiveGw() {
             <div className="py-1.5 text-xs uppercase tracking-wide text-muted-foreground">League</div>
             <div className="py-1.5 text-right text-xs uppercase tracking-wide text-muted-foreground">GW{data.gw}<div className="normal-case tracking-normal">live → proj.</div></div>
             <div className="py-1.5 text-right text-xs uppercase tracking-wide text-muted-foreground">Overall<div className="normal-case tracking-normal">live → proj.</div></div>
-            {leagues.map((l) => (
+            {shown.map((l) => (
               <React.Fragment key={l.id}>
                 <div className="min-w-0 border-t border-border/40 py-1.5">
                   {l.table ? (
@@ -205,16 +211,24 @@ export function LiveGw() {
               </React.Fragment>
             ))}
           </div>
+          {big.length > 0 && big.length < leagues.length ? (
+            <button type="button" onClick={() => setAllLeagues(!allLeagues)} aria-expanded={allLeagues} className="mt-1 min-h-9 text-xs text-brand hover:underline">
+              {allLeagues ? "Hide public leagues" : `Show ${big.length} public league${big.length === 1 ? "" : "s"}`}
+            </button>
+          ) : null}
         </div>
       )}
 
-      <ul className="mt-3 space-y-0.5 text-xs text-muted-foreground">
+      {data.status === "final" ? (
+        <Link href="/review" className="mt-3 inline-flex min-h-9 items-center text-sm text-brand hover:underline">How your choices did against the app&apos;s plan</Link>
+      ) : null}
+      <Notes label="How live points and ranks work"><ul>
         <li>• Points from FPL&apos;s live feed, provisional bonus included; refreshes every minute while games are on</li>
         <li>• Projected = points so far + the pre-deadline projection for minutes still to play</li>
         <li>• Auto-subs and vice-captain applied once a player&apos;s games finish with 0 minutes</li>
         <li>• Leagues of up to 50 managers are projected from every rival&apos;s live team; tap one to see every team</li>
         <li>• GW rank = this gameweek&apos;s points only; overall = season total; bigger leagues show FPL&apos;s own rank (grey)</li>
-      </ul>
+      </ul></Notes>
       <LeagueDialog league={data.leagues.find((l) => l.id === openId) ?? null} gw={data.gw} onClose={() => setOpenId(null)} />
     </section>
   );

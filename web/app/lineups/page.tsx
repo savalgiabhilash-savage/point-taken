@@ -69,11 +69,11 @@ export default async function LineupsPage() {
         <ul>
           <li>• Each club&apos;s predicted starting XI{gw != null ? ` for GW${gw}` : ""}, read from published line-up predictions and used by the model for every player&apos;s chance of starting</li>
           <li>• <span className="text-emerald-400">new</span> = in the XI this week but not last week; &quot;Out&quot; = dropped since last week; amber = flagged by FPL{mine.size ? "; your players are highlighted" : ""}</li>
-          {gw != null && nextGw != null && gw < nextGw ? (
-            <li>• GW{nextGw} predictions usually appear 1–2 days before the deadline; until then these are last week&apos;s</li>
-          ) : null}
         </ul>
       </PageHeader>
+      {gw != null && nextGw != null && gw < nextGw ? (
+        <p className="mt-3 text-sm text-muted-foreground">These are last week&apos;s: GW{nextGw} predictions usually appear 1–2 days before the deadline</p>
+      ) : null}
       {gw == null ? (
         <p className="mt-6 text-sm text-muted-foreground">No predicted line-ups yet this week.</p>
       ) : (

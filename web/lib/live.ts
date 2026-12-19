@@ -22,10 +22,10 @@ async function fpl<T>(path: string, revalidate = 60): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-type Pick = { element: number; position: number; multiplier: number; is_captain: boolean; is_vice_captain: boolean; element_type: number };
-type Picks = { active_chip: string | null; picks: Pick[]; entry_history: { points: number; total_points: number; event_transfers_cost: number; rank: number | null; overall_rank: number | null } };
+export type Pick = { element: number; position: number; multiplier: number; is_captain: boolean; is_vice_captain: boolean; element_type: number };
+export type Picks = { active_chip: string | null; picks: Pick[]; entry_history: { points: number; total_points: number; event_transfers_cost: number; rank: number | null; overall_rank: number | null } };
 type Fixture = { id: number; team_h: number; team_a: number; started: boolean; finished: boolean; finished_provisional: boolean; minutes: number };
-type LiveEl = { id: number; stats: { minutes: number; total_points: number } };
+export type LiveEl = { id: number; stats: { minutes: number; total_points: number } };
 type Entry = { current_event: number | null; leagues: { classic: { id: number; name: string; league_type: string; entry_rank: number | null; rank_count: number | null }[] } };
 type Member = { entry: number; entry_name: string; player_name: string; rank: number };
 type Standings = { standings: { results: Member[] } };
@@ -55,7 +55,7 @@ export type LiveData = {
 };
 
 // Ctx: per-player facts every squad shares (live points, games left, projection).
-type Ctx = {
+export type Ctx = {
   live: Map<number, LiveEl["stats"]>;
   fx: Map<number, Fixture[]>; // team -> its fixtures this GW
   team: Map<number, number>; // player -> team
@@ -98,14 +98,16 @@ function playerState(ctx: Ctx, id: number) {
 }
 
 // Score one squad: live (as FPL shows now) and projected (with auto-subs / vice-captain applied).
-function scoreSquad(ctx: Ctx, p: Picks) {
+export function scoreSquad(ctx: Ctx, p: Picks) {
   const picks = [...p.picks].sort((a, b) => a.position - b.position);
   const st = new Map(picks.map((k) => [k.element, playerState(ctx, k.element)]));
   const live = picks.reduce((a, k) => a + k.multiplier * st.get(k.element)!.live, 0);
   const mult = new Map(picks.map((k) => [k.element, k.multiplier]));
   const subs: [number, number][] = [];
-  if (p.active_chip !== "bboost") {
-    const xi = picks.filter((k) => k.position <= 11);
+  // Bench Boost: all 15 play, so no auto-subs; the vice still takes over if the captain doesn't play.
+  const boost = p.active_chip === "bboost";
+  const xi = picks.filter((k) => boost || k.position <= 11);
+  if (!boost) {
     const bench = picks.filter((k) => k.position > 11);
     const count = (t: number) => xi.filter((k) => k.element_type === t).length;
     for (const out of [...xi]) {
@@ -125,12 +127,12 @@ function scoreSquad(ctx: Ctx, p: Picks) {
       mult.set(out.element, 0);
       subs.push([out.element, inn.element]);
     }
-    const cap = picks.find((k) => k.is_captain);
-    const vice = picks.find((k) => k.is_vice_captain);
-    if (cap && vice && st.get(cap.element)!.out && !st.get(vice.element)!.out && xi.includes(vice)) {
-      mult.set(vice.element, cap.multiplier);
-      if (!xi.includes(cap)) mult.set(cap.element, 0);
-    }
+  }
+  const cap = picks.find((k) => k.is_captain);
+  const vice = picks.find((k) => k.is_vice_captain);
+  if (cap && vice && st.get(cap.element)!.out && !st.get(vice.element)!.out && xi.includes(vice)) {
+    mult.set(vice.element, cap.multiplier);
+    if (!xi.includes(cap)) mult.set(cap.element, 0);
   }
   const projected = picks.reduce((a, k) => a + (mult.get(k.element) ?? 0) * st.get(k.element)!.proj, 0);
   const h = p.entry_history;

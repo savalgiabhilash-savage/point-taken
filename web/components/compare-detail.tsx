@@ -1,5 +1,6 @@
 "use client";
 
+import { Notes } from "@/components/notes";
 import { PlayerLink } from "@/components/player-link";
 import * as React from "react";
 import type { ComparePlayer } from "@/lib/compare";
@@ -42,7 +43,7 @@ function Card({ title, note, children, pending }: { title: string; note?: React.
   return (
     <section className={`rounded-xl border border-border bg-card p-4 transition-opacity ${pending ? "opacity-50" : ""}`} aria-busy={pending}>
       <h2 className="font-display text-lg">{title}</h2>
-      {note && <div className="mt-1 text-xs text-muted-foreground">{note}</div>}
+      {note && <Notes label="How to read this" className="">{note}</Notes>}
       <div className="mt-3">{children}</div>
     </section>
   );
@@ -163,7 +164,7 @@ function Recommendation({ ps, h, pending }: { ps: P[]; h: number; pending: boole
       <ul className="mt-2 space-y-1 text-sm">
         {bullets.map((b) => <li key={b}>• {b}</li>)}
       </ul>
-      <p className="mt-2 text-xs text-muted-foreground">• Picked on expected points over the {h === 1 ? "next GW" : `next ${h} GWs`}, the same goal the Optimizer uses; change the horizon above to re-check</p>
+      <Notes label="How it's picked" className="mt-2">• Picked on expected points over the {h === 1 ? "next GW" : `next ${h} GWs`}, the same goal the Optimizer uses; change the horizon above to re-check</Notes>
     </section>
   );
 }
