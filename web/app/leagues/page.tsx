@@ -3,7 +3,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/shell";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { myLeagues, rivalView, type KeyPlayer, type LeagueChoice, type RivalView } from "@/lib/rivals";
-import { asGoal, asLeagues } from "@/lib/play-style";
+import { asGoals, asLeagues } from "@/lib/play-style";
 import { MyLeagues, pct } from "@/components/my-leagues";
 import { playerHref } from "@/lib/player-slug";
 import { planOf } from "@/lib/rival-route";
@@ -75,7 +75,7 @@ export default async function LeaguesPage({ searchParams }: { searchParams: Prom
       sb.from("profiles").select("style_dials, goal").eq("id", auth.user.id).maybeSingle(),
     ]);
     // The leagues chosen for the mini-league goal come first.
-    const chosen = asGoal(prof?.goal) === "mini_league" ? asLeagues(prof?.style_dials) : [];
+    const chosen = asGoals(prof?.goal, prof?.style_dials).includes("mini_league") ? asLeagues(prof?.style_dials) : [];
     leagues = [...mine.leagues].sort((a, b) => Number(chosen.includes(b.id)) - Number(chosen.includes(a.id)));
     const pick = leagues.find((l) => String(l.id) === sp.l) ?? leagues[0];
     const gw = mine.gw;
@@ -111,7 +111,7 @@ export default async function LeaguesPage({ searchParams }: { searchParams: Prom
         </div>
       ) : null}
 
-      <section className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <section data-tour="rivals" className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
           ["Your rank", me ? `${me.rank} of ${view.rows.length}` : "—"],
           ["Gap to 1st", me ? (me.rank === 1 ? `+${me.total - (view.rows[1]?.total ?? me.total)} ahead` : `${me.total - leader.total} pts`) : "—"],

@@ -18,4 +18,4 @@ const signed = (v: number) => `${v < 0 ? "−" : "+"}${Math.abs(v).toFixed(1)}`;
 
 /** "Planned for GW21 · +15.3 pts" */
 export const briefStatus = (b: ChipBrief) =>
-  `${b.active ? `Active in GW${b.gw}` : b.status === "now" ? `Play it in GW${b.gw}` : b.status === "planned" ? `Planned for GW${b.gw}` : b.opens ? `Best so far GW${b.gw}` : `Hold · best GW${b.gw}`} · ${signed(b.gain)} pts`;
+  `${b.active ? `Active in GW${b.gw}` : b.status === "now" ? `Play it in GW${b.gw}` : b.status === "planned" ? `Planned for GW${b.gw}` : b.early ? "Too early to pick a week" : b.status === "hold" && b.gain <= 0 ? `No week worth it yet · best GW${b.gw}` : b.opens ? `Best so far GW${b.gw}` : `${b.keep} · best GW${b.gw}`}${b.early ? "" : ` · ${signed(b.gain)} pts`}`;

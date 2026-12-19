@@ -8,6 +8,15 @@ export type Release = { id: string; date: string; title: string; steps: Step[] }
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-20h",
+    date: "20 Dec 2026",
+    title: "Your tabs, and honest chips",
+    steps: [
+      { icon: "Target", title: "Only the pages you use", body: "Pick several goals in the interview, then keep it simple or see everything. Switch any page on or off in Settings. What you turn off stays in search and under More.", href: "/settings#my-tabs", cta: "Choose my tabs" },
+      { icon: "Layers", title: "Chips: what they're really worth", body: "\"Hold\" is now \"Keep for later\". Wildcard shows what it does for the weeks after it, and each chip says how often past ones went wrong. Free Hit's gain is lowered, because one-week teams usually score less than projected.", href: "/chips", cta: "Open Chips" },
+    ],
+  },
+  {
     id: "2026-12-20g",
     date: "20 Dec 2026",
     title: "A guided tour of the app",

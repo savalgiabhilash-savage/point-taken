@@ -15,7 +15,7 @@ import { loadThisWeek } from "@/lib/this-week";
 import { ThisWeekCard } from "@/components/this-week";
 import { PageHeader } from "@/components/shell";
 import { GoalStrip } from "@/components/play-style";
-import { asGoal } from "@/lib/play-style";
+import { asGoals } from "@/lib/play-style";
 import { DataFreshness } from "@/components/data-freshness";
 
 export const dynamic = "force-dynamic";
@@ -80,7 +80,7 @@ export default async function TeamPage() {
     .limit(1);
   const state = stateRows?.[0];
   // Play style (migration 0018); missing columns or row -> Balanced, no goal.
-  const { data: prof } = await supabase.from("profiles").select("goal, quiz_done_at, active_chip, active_chip_gw").eq("id", userId).maybeSingle();
+  const { data: prof } = await supabase.from("profiles").select("goal, style_dials, quiz_done_at, active_chip, active_chip_gw").eq("id", userId).maybeSingle();
   const picks = (state?.picks ?? []) as Pick[];
 
   if (!state || picks.length === 0) {
@@ -226,7 +226,7 @@ export default async function TeamPage() {
         ) : null}
       </div>
 
-      <GoalStrip goal={asGoal(prof?.goal)} quizDone={!!prof?.quiz_done_at} />
+      <GoalStrip goals={asGoals(prof?.goal, prof?.style_dials)} quizDone={!!prof?.quiz_done_at} />
       {thisWeek && <ThisWeekCard w={thisWeek} />}
       {state.fpl_entry_id != null && <div id="live" className="scroll-mt-20"><LiveGw /></div>}
 

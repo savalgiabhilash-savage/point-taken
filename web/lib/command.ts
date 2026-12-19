@@ -49,7 +49,7 @@ export const FEATURES: Feature[] = [
   // More & settings
   { href: "/more", label: "All features", where: "More › All features", desc: "Every feature in the app, grouped by tab, with a search box", words: "more all features every feature list map where find menu sitemap" },
   { href: "/setup?step=tour", label: "Take the tour", where: "More › Guide", desc: "Opens each page and explains it in a popup", words: "tour walkthrough onboarding welcome tutorial start where is everything tabs" },
-  { href: "/setup", label: "Set up", where: "Settings", desc: "Connect your team and answer the five questions, step by step", words: "setup set up first time start onboarding connect team quiz interview again" },
+  { href: "/setup", label: "Set up", where: "Settings", desc: "Connect your team and answer the six questions, step by step", words: "setup set up first time start onboarding connect team quiz interview again" },
   { href: "/guide#tour", label: "What's new", where: "More › Guide", desc: "The latest changes to the app", words: "what's new whats new updates release new features changelog" },
   { href: "/guide", label: "Guide", where: "More › Guide", desc: "How the app works and what every number means", words: "guide help how works explain faq install" },
   { href: "/pricing", label: "Pricing", where: "More › Pricing", desc: "Free vs Pro, the 7-day trial, Pro season pass, Own-key pass, credit top-ups", words: "pricing price plans pro upgrade subscribe subscription buy pay payment cost credits top-up topup own key season pass trial free trial paywall unlock" },
@@ -59,6 +59,7 @@ export const FEATURES: Feature[] = [
   { href: "/settings#invite", label: "Invite friends", where: "Settings", desc: "Your invite link: you both get 20 AI credits and you get 7 more Pro trial days when they connect their team", words: "invite friends referral refer share link free credits earn bonus code trial days" },
   { href: "/settings#team", label: "FPL team ID & sync", where: "Settings", desc: "Connect your FPL team and sync it", words: "sync fpl id entry connect account team id refresh" },
   { href: "/settings#play-style", label: "Play style", where: "Settings", desc: "Safe, Balanced or Bold; take the quiz, switch, or fine-tune four dials", words: "recommended style recommendation which style best play style risk safe balanced bold custom quiz goal appetite dials captain hits differentials template" },
+  { href: "/settings#my-tabs", label: "My tabs", where: "Settings", desc: "Choose which pages show in your tabs; turn any on or off", words: "my tabs pages hide show turn off on customise customize menu simple everything remove add" },
   { href: "/settings#appearance", label: "Appearance", where: "Settings", desc: "Dark, Light or Match device", words: "theme dark light mode appearance colour" },
   { href: "/settings#notifications", label: "Notifications", where: "Settings", desc: "Deadline reminders, alerts when an update changes your plan, and injury & news alerts for your squad, Free Hit team and planned buys", words: "notifications push alerts reminders deadline injury news flag doubtful planned buys free hit plan change" },
   { href: "/settings#ai-usage", label: "AI usage", where: "Settings", desc: "Your Ask AI use and its estimated cost (owner only)", words: "ai usage cost tokens spend", owner: true },

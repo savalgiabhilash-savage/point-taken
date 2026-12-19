@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 import { Info } from "lucide-react";
 import { pageFor, sectionFor, tint, visiblePages, type Page } from "@/lib/sections";
 import { useOwner } from "@/lib/use-owner";
+import { usePagesOff } from "@/lib/use-pages";
+import { AddTab } from "@/components/my-tabs";
 import { NewsBadge } from "@/components/player-news";
 
 /** Faint pitch markings (halfway line, centre circle, spot, penalty area) for header backgrounds. */
@@ -32,8 +34,10 @@ function PitchLines({ className }: { className: string }) {
 export function PageHeader({ title, right, children }: { title: React.ReactNode; right?: React.ReactNode; children?: React.ReactNode }) {
   const path = usePathname();
   const owner = useOwner();
+  const off = usePagesOff();
   const s = sectionFor(path);
   const color = s?.color ?? "#22d3ee";
+  const here = s && pageFor(s.pages, path);
   const [open, setOpen] = React.useState(false);
   const notesId = React.useId();
   return (
@@ -71,7 +75,12 @@ export function PageHeader({ title, right, children }: { title: React.ReactNode;
         </div>
         {children && <div id={notesId} hidden={!open} className="relative space-y-1.5 pb-5 pl-6 pr-5 text-sm text-muted-foreground [&_ul]:space-y-0.5">{children}</div>}
       </header>
-      {s && visiblePages(s, owner).length > 1 && <SubTabs pages={visiblePages(s, owner)} path={path} className="mt-3 hidden md:flex" />}
+      {s && visiblePages(s, owner, off, path).length > 1 && <SubTabs pages={visiblePages(s, owner, off, path)} path={path} className="mt-3 hidden md:flex" />}
+      {here && off.includes(here.href) && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+          This page isn&apos;t in your tabs <AddTab href={here.href} label={here.label} text="Add it" />
+        </div>
+      )}
     </>
   );
 }
@@ -80,11 +89,12 @@ export function PageHeader({ title, right, children }: { title: React.ReactNode;
 export function SectionPills() {
   const path = usePathname();
   const owner = useOwner();
+  const off = usePagesOff();
   const s = sectionFor(path);
-  if (!s || visiblePages(s, owner).length < 2) return null;
+  if (!s || visiblePages(s, owner, off, path).length < 2) return null;
   return (
     <div className="sticky top-14 z-20 border-b border-border/70 bg-background/80 px-4 py-2 backdrop-blur-xl md:hidden">
-      <SubTabs pages={visiblePages(s, owner)} path={path} className="flex" />
+      <SubTabs pages={visiblePages(s, owner, off, path)} path={path} className="flex" />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 // The short version of the chip case (PT-25), for Transfers, This week, Best XI and Ask AI. It picks from the same
 // sentences the Chips page shows (lib/chip-case.ts), so no two screens can give different reasons.
-import { chipStatus, type ChipStatus } from "@/lib/chips";
+import { chipStatus, keepLabel, type ChipStatus } from "@/lib/chips";
 import { NO_RISK, costLines, firmness, partText, reasons, riskLines, weekNote, type ChipEntry, type ChipFixtures } from "@/lib/chip-case";
 
 /** The chip part of a saved plan (optimizer_runs.transfers). */
@@ -10,6 +10,8 @@ export type ChipBrief = {
   chip: string; half: number; gw: number; gain: number;
   margin: number; // what it's worth today minus what it's worth saving for (orders the held chips)
   status: ChipStatus;
+  keep: string; // the label when it isn't planned (lib/chips.ts keepLabel)
+  early: boolean; // a Wildcard with too few weeks in view to name one
   opens: number | null; // the next half's set: the gameweek it opens
   active: boolean; // already activated in FPL for this gameweek
   call: string | null; // how firm the call is
@@ -30,7 +32,7 @@ export function chipBrief(c: ChipEntry, t: ChipPlan): ChipBrief | null {
   const fx = t.chip_fixtures ?? null;
   const status = chipStatus(c);
   return {
-    chip: c.chip, half: c.half ?? 1, gw: o.gw, gain: o.gain, status,
+    chip: c.chip, half: c.half ?? 1, gw: o.gw, gain: o.gain, status, keep: keepLabel(c), early: !!o.case.early,
     margin: (o.counts ?? o.gain) - (c.threshold ?? 0),
     opens: c.opens ?? null,
     active: status === "now" && t.chip_played === c.chip,
@@ -56,11 +58,12 @@ export function chipFacts(t: ChipPlan, only?: string) {
     const set = c.half === 2 ? "GW20-38" : "GW1-19";
     if (!c.available) return { chip: c.chip, set, status: "used" };
     const o = mainOption(c);
-    if (!o?.case) return { chip: c.chip, set, status: chipStatus(c), note: c.detail };
+    const status = chipStatus(c) === "hold" ? keepLabel(c).toLowerCase() : chipStatus(c);
+    if (!o?.case) return { chip: c.chip, set, status, note: c.detail };
     const { risks, change } = riskLines(c, o);
     return {
       chip: c.chip, set,
-      status: t.chip_played === c.chip && c.play_now ? "active now (the user already activated it)" : chipStatus(c),
+      status: t.chip_played === c.chip && c.play_now ? "active now (the user already activated it)" : status,
       opens_in_gw: c.opens ?? null,
       week: o.gw, gain_pts: o.gain,
       how_firm: c.pending ? null : firmness(c),

@@ -96,7 +96,7 @@ function PlayerCard({ p, opponents, liveGw, nextGw, onPick, codes }: Shared & { 
   const tag = "rounded-sm px-0.5 text-[8px] font-bold leading-[11px] text-white";
   return (
     // Outer wrapper is NOT clipped, so the corner badges can sit on the card edge.
-    <div className="group/card relative w-[calc((100%-1rem)/5)] max-w-[76px] sm:max-w-[104px]">
+    <div data-tour="player" className="group/card relative w-[calc((100%-1rem)/5)] max-w-[76px] sm:max-w-[104px]">
       <div className={`w-full overflow-hidden rounded-md text-center shadow-md transition-transform hover:scale-[1.04] ${p.isNew ? "ring-2 ring-emerald-300" : ""}`}>
         <PlayerLink id={p.fpl_id} name={p.web_name} className="block">
         <div className="relative h-[40px] overflow-hidden bg-emerald-950/45 sm:h-[62px]">

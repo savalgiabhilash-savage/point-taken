@@ -1296,7 +1296,7 @@ const CHIPS = [
   { c: "Bench Boost", gw: "GW15", gain: "+6.2", why: "Double gameweek for two of your bench" },
   { c: "Free Hit", gw: "GW16", gain: "+4.2", why: "Blank week: only 7 of your XI play" },
   { c: "Triple Captain", gw: "GW19", gain: "+3.8", why: "Your best forward plays twice" },
-  { c: "Wildcard", gw: "Second half", gain: "save", why: "Held: no week beats rolling transfers yet" },
+  { c: "Wildcard", gw: "Second half", gain: "save", why: "Keep for later: no week beats rolling transfers yet" },
 ];
 
 function TourChips() {

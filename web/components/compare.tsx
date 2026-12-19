@@ -134,7 +134,7 @@ export function Compare({ players, initial, gws, details, horizon }: { players: 
       </div>
 
       {/* cards */}
-      <div className="grid grid-cols-3 gap-2 sm:gap-6">
+      <div data-tour="compare" className="grid grid-cols-3 gap-2 sm:gap-6">
         {Array.from({ length: MAX }, (_, i) =>
           chosen[i] ? (
             <PlayerCard key={chosen[i].id} p={chosen[i]} color={SLOT_COLORS[i]} onRemove={() => remove(chosen[i].id)} />

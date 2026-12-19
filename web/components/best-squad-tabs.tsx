@@ -86,7 +86,7 @@ export function BestSquadTabs({
         </p>
       ) : (
         <>
-          <div className="mt-5 grid grid-cols-3 gap-3">
+          <div data-tour="best" className="mt-5 grid grid-cols-3 gap-3">
             {[
               { label: "Predicted pts", value: predicted?.toFixed(1) ?? "—" },
               { label: "Squad cost", value: `£${cost.toFixed(1)}m` },

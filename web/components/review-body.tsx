@@ -55,7 +55,7 @@ export function ReviewBody({ all, r }: { all: MyReview[]; r: MyReview }) {
         </nav>
       ) : null}
 
-      <section className="mt-4 rounded-2xl border border-border bg-card p-4">
+      <section data-tour="review" className="mt-4 rounded-2xl border border-border bg-card p-4">
         <h2 className="font-display text-xl">
           {r.diff > 0 ? `Your choices won GW${r.gw} by ${pts(r.diff)}` : r.diff < 0 ? `The app's plan was ${pts(-r.diff)} better in GW${r.gw}` : `GW${r.gw}: level with the app`}
         </h2>

@@ -202,7 +202,7 @@ export default async function PreviewPage({ params }: Props) {
         <p className="text-xs font-semibold uppercase tracking-widest text-brand">Gameweek {gw} preview</p>
         <h1 className="font-display mt-1 text-3xl sm:text-4xl">{p.title.replace(/^GW\d+ preview:\s*/i, "")}</h1>
         <p className="mt-2 max-w-3xl text-muted-foreground">{p.intro}</p>
-        <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        <div data-tour="preview" className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           {tiles.map((t) => (
             <div key={t.label} className="rounded-xl border border-border bg-card/70 p-3">
               <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{t.label}</div>

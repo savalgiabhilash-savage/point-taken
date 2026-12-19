@@ -11,9 +11,9 @@ const tone = (v: number) =>
   v > 0.05 ? "text-emerald-700 dark:text-emerald-300" : v < -0.05 ? "text-rose-700 dark:text-rose-300" : "text-muted-foreground";
 export type Moves = { gw: number; in: string[]; out: string[]; hits: number }[];
 
-function More({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+function More({ title, hint, open, children }: { title: string; hint?: string; open?: boolean; children: React.ReactNode }) {
   return (
-    <details className="group/more border-t border-border/60">
+    <details open={open} className="group/more border-t border-border/60">
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">
           <span className="block text-sm font-semibold">{title}</span>
@@ -101,7 +101,7 @@ export function ChipCaseView({ chip, opt, fixtures, gws, without, path, onWeek }
     return !p || p.in.join() !== w.in.join() || p.out.join() !== w.out.join();
   });
   const moves = (w?: Moves[number]) => (w && w.in.length ? `${w.out.join(", ")} → ${w.in.join(", ")}${w.hits ? ` (−${w.hits * 4})` : ""}` : "no transfer");
-  const tc = chip.chip === "Triple Captain";
+  const tc = chip.chip === "Triple Captain", wc = chip.chip === "Wildcard";
   return (
     <section className="overflow-hidden rounded-2xl border border-border bg-card">
       <div className="px-4 py-4">
@@ -124,9 +124,9 @@ export function ChipCaseView({ chip, opt, fixtures, gws, without, path, onWeek }
                 }`}
               >
                 <span className="font-semibold">GW{o.gw}</span>
-                <span className={`font-semibold tabular-nums ${tone(o.gain)}`}>{sgn(o.gain)}</span>
+                <span className={`font-semibold tabular-nums ${o.case?.early ? "text-muted-foreground" : tone(o.gain)}`}>{o.case?.early ? "–" : sgn(o.gain)}</span>
                 <span className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
-                  <span className={`block h-full rounded-full ${o.gain >= 0 ? "bg-emerald-500" : "bg-rose-500"}`} style={{ width: `${(100 * Math.abs(o.gain)) / widest}%` }} />
+                  <span className={`block h-full rounded-full ${o.gain >= 0 ? "bg-emerald-500" : "bg-rose-500"}`} style={{ width: `${o.case?.early ? 0 : (100 * Math.abs(o.gain)) / widest}%` }} />
                 </span>
                 <span className="col-span-3 mt-1 text-muted-foreground">{weekNote(chip.chip, o, fixtures)}</span>
               </button>
@@ -140,7 +140,11 @@ export function ChipCaseView({ chip, opt, fixtures, gws, without, path, onWeek }
       {fixtures ? (
         <More title="Fixtures it targets" hint="Who they play, and how their fixtures swing"><Fixtures opt={opt} fx={fixtures} gws={gws} /></More>
       ) : null}
-      <More title="Where the gain comes from" hint={`${k.old.toFixed(1)} pts without it, ${k.new.toFixed(1)} with it`}>
+      <More
+        title={wc ? "Week by week after it" : "Where the gain comes from"}
+        hint={`${k.old.toFixed(1)} pts without it, ${k.new.toFixed(1)} with it`}
+        open={wc}
+      >
         <ul className="space-y-2">
           {k.parts.map((p, i) => {
             const x = partText(p);

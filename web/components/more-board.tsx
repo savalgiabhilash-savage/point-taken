@@ -6,6 +6,7 @@ import { ArrowRight, BookOpen, ChevronDown, FlaskConical, Play, Search, Settings
 import { FEATURES, searchFeatures, type Feature } from "@/lib/command";
 import { SECTIONS, inkMix, tint } from "@/lib/sections";
 import { useOwner } from "@/lib/use-owner";
+import { TurnedOff } from "@/components/my-tabs";
 import { openWalkthrough } from "@/lib/walkthrough";
 
 // The More page: search, the Model Lab, quick links, then every feature in the app grouped by tab. The list is the
@@ -48,7 +49,7 @@ export function MoreBoard() {
   return (
     <div className="mt-5 space-y-6">
       <div>
-        <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-4 focus-within:border-brand">
+        <div data-tour="more-search" className="flex items-center gap-2 rounded-xl border border-border bg-card px-4 focus-within:border-brand">
           <Search aria-hidden className="size-5 shrink-0 text-muted-foreground" />
           <input
             value={q}
@@ -100,6 +101,8 @@ export function MoreBoard() {
               <span className="min-w-0"><span className="block text-sm font-semibold">What&apos;s new</span><span className="block text-xs text-muted-foreground">The latest changes</span></span>
             </button>
           </div>
+
+          <TurnedOff />
 
           <section>
             <h2 className="font-display text-xl sm:text-2xl">Every feature</h2>

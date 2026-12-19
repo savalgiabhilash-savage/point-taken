@@ -126,6 +126,8 @@ def build(entry: dict, ctx: dict) -> None:
             ncap, ocap = next((p for p in nxi if p["is_captain"]), nxi[0]), meta[v["cap_id"]]
             case["parts"] = _swaps(nxi, xi, xp, g)
             case["parts"].append({"t": "armband", "in": ncap["web_name"], "out": ocap["web_name"], "pts": _r(x(ncap) - x(ocap))})
+            if ctx["fh_correction"]:
+                case["parts"].append({"t": "correction", "pts": -ctx["fh_correction"]})
             case["alts"] = _alts(new, [p for p in nxi if p["fpl_id"] not in {q["fpl_id"] for q in base}],
                                  ctx["pool"], ctx["budget"], x)
             key = nxi
@@ -135,6 +137,10 @@ def build(entry: dict, ctx: dict) -> None:
             new15 = [meta[c["fpl_id"]] for c in o["squad"]]
             real = ctx.get("wc_gw") == g
             weeks = [w for w in ctx["wc_gws"] if w >= g and w != ctx.get("fh_gw")]
+            if not real and len(weeks) < ctx["wc_min_weeks"] and ctx["wc_gws"][-1] < ctx["last_gw"]:
+                case["early"] = True  # too few weeks after it in view to say anything about this week
+            if real:  # the chips this rebuild is planned together with
+                case["next"] = sorted((c for c in ctx["planned"] if c["gw"] > g), key=lambda c: c["gw"])
             parts, n_tot, o_tot = [], 0.0, 0.0
             for w in weeks:
                 a = val_at(ctx["wc_new"][at[w]] if real else new15, xp, w)["xi_cap"]

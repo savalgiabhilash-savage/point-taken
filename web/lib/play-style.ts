@@ -20,20 +20,11 @@ export const GOALS: Record<Goal, { label: string; links: { href: string; label: 
   chips: { label: "Get the most from my chips", links: [{ href: "/chips", label: "Chips" }, { href: "/optimizer", label: "Plan" }] },
 };
 
-export type Question = { q: string; options: { label: string; score: number; goal?: Goal }[] };
+export type Question = { q: string; options: { label: string; score: number }[] };
 
-// Five questions. Q1 sets the goal; the risk score is the sum of the other four (each −1 … +1).
+// The interview: goals (any number of them), these four questions (one per style dial, each −1 … +1), then how much of
+// the app to show (pagesOffFor in lib/sections.ts).
 export const QUIZ: Question[] = [
-  {
-    q: "What matters most to you right now?",
-    options: [
-      { label: "The best score this gameweek", score: 0, goal: "this_gw" },
-      { label: "Planning transfers for the coming weeks", score: 0, goal: "long_term" },
-      { label: "Beating my mini-league", score: 0, goal: "mini_league" },
-      { label: "Climbing my overall rank", score: 0, goal: "rank" },
-      { label: "Timing my chips well", score: 0, goal: "chips" },
-    ],
-  },
   {
     q: "Your captain blanks while the popular pick hauls. How does that feel?",
     options: [
@@ -68,7 +59,7 @@ export const QUIZ: Question[] = [
   },
 ];
 
-// Style dials (PS-1): one per quiz answer Q2–Q5, each −1 / 0 / +1 (the answer's score). Safe = all −1, Balanced =
+// Style dials (PS-1): one per question above, each −1 / 0 / +1 (the answer's score). Safe = all −1, Balanced =
 // all 0, Bold = all +1; any other mix is "custom". risk.py turns them into the plan's values.
 export type Dial = "captain" | "hits" | "rotation" | "template";
 export type DialValue = -1 | 0 | 1;
@@ -123,15 +114,18 @@ export function riskOf(d: Dials): Risk {
 export const styleLabel = (s: Style) => (s === "custom" ? "Custom" : RISK[s].label);
 export const styleBlurb = (s: Style) => (s === "custom" ? "Your own mix of the four dials" : RISK[s].blurb);
 
-export function scoreQuiz(answers: number[]): { risk: Risk; goal: Goal | null; dials: Dials } {
-  const goal = QUIZ[0].options[answers[0]]?.goal ?? null;
-  const score = (i: number) => (QUIZ[i + 1].options[answers[i + 1]]?.score ?? 0) as DialValue;
-  const dials: Dials = { captain: score(0), hits: score(1), rotation: score(2), template: score(3) };
-  return { risk: riskOf(dials), goal, dials };
+export function scoreQuiz(answers: number[]): Dials {
+  const score = (i: number) => (QUIZ[i].options[answers[i]]?.score ?? 0) as DialValue;
+  return { captain: score(0), hits: score(1), rotation: score(2), template: score(3) };
 }
 
 export const asRisk = (v: unknown): Risk => (v === "safe" || v === "bold" ? v : "balanced");
-export const asGoal = (v: unknown): Goal | null => (typeof v === "string" && v in GOALS ? (v as Goal) : null);
+/** The user's goals: style_dials.goals, or the single profiles.goal saved before there could be several. */
+export function asGoals(goal: unknown, styleDials: unknown): Goal[] {
+  const saved = (styleDials as { goals?: unknown } | null)?.goals;
+  const l: unknown[] = Array.isArray(saved) ? saved : [goal];
+  return (Object.keys(GOALS) as Goal[]).filter((g) => l.includes(g));
+}
 
 // Season replays behind the style recommendation (worker optimizer_backtest, 2026-12-18): 8-GW plans with chips and
 // the points-first rule (STYLE_MARGIN 0.5), 2023/24 · 2024/25 · 2025/26 · 2026/27 to GW15, real points scored.

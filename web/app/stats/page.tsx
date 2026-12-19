@@ -98,7 +98,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
               {[...finished].reverse().map((e) => <Link key={e.id} href={href({ gw: String(e.id) })} className={pill(e.id === ev.id)}>GW{e.id}</Link>)}
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div data-tour="stats" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {tiles.map((t) => (
               <div key={t.h} className="rounded-xl border border-border bg-card p-3">
                 <p className="text-xs text-muted-foreground">{t.h}</p>

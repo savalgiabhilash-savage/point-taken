@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SECTIONS, sectionFor, inkMix, tint, visiblePages, pageFor } from "@/lib/sections";
 import { useOwner } from "@/lib/use-owner";
+import { usePagesOff } from "@/lib/use-pages";
 import { AccountMenu } from "@/components/auth-button";
 import { ChevronDown } from "lucide-react";
 import { CommandButton } from "@/components/command-box";
@@ -95,6 +96,7 @@ const BARE = ["/", "/welcome", "/setup"];
 export function Sidebar() {
   const path = usePathname();
   const owner = useOwner();
+  const off = usePagesOff();
   const cur = sectionFor(path);
   // Tabs start collapsed; the one you select (or are on) opens to show its pages. Accordion: one open at a time.
   const [openKey, setOpenKey] = React.useState<string | null>(cur?.key ?? null);
@@ -109,7 +111,7 @@ export function Sidebar() {
           <div key={s.key}>
             <Item s={s} active={cur?.key === s.key} vertical open={openKey === s.key} onSelect={() => setOpenKey(s.key)} />
             <ul className={`mb-2 ml-[1.375rem] mt-0.5 border-l border-border pl-3 ${openKey === s.key ? "" : "hidden"}`}>
-              {visiblePages(s, owner).map((p, _i, all) => {
+              {visiblePages(s, owner, off, path).map((p, _i, all) => {
                 const on = pageFor(all, path)?.href === p.href;
                 return (
                   <li key={p.href}>

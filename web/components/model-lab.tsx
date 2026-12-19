@@ -162,7 +162,7 @@ export function ModelLab({ gw, rows, models: models0, past }: { gw: number | nul
           <button type="button" className={`${btn} border-border`} onClick={() => setDials(DEFAULT_DIALS)}><RotateCcw className="size-4" />Reset</button>
           {id ? <button type="button" aria-label="Delete model" className={`${btn} border-border text-rose-300`} disabled={!!busy} onClick={remove}><Trash2 className="size-4" /></button> : null}
         </div>
-        <div className="mt-3">
+        <div data-tour="lab-start" className="mt-3">
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Start from a model</p>
           <div className="mt-1.5 flex gap-2 overflow-x-auto pb-1">
             {PRESETS.map((p) => (

@@ -6,7 +6,7 @@ import * as React from "react";
 import { PlayerInfo } from "@/components/player-info";
 import { SquadPitch, type SquadPlayer } from "@/components/squad-pitch";
 import type { Position } from "@/lib/supabase";
-import { chipStatus, chipStatusLabel } from "@/lib/chips";
+import { chipStatus, chipStatusLabel, keepLabel } from "@/lib/chips";
 import { ChipCaseView, type Moves } from "@/components/chip-case";
 import { firmness, type ChipCase, type ChipFixtures } from "@/lib/chip-case";
 
@@ -41,7 +41,7 @@ export type ChipEntry = {
   threshold?: number;
   half?: number;
   gw_type?: string;
-  plan_gw?: number | null; // the week the chip schedule plays it (null = hold)
+  plan_gw?: number | null; // the week the chip schedule plays it (null = keep for later)
   play_now?: boolean;
   opens?: number; // next half's set: the gameweek it opens
   pending?: boolean; // next half's copy, not planned yet because this half's is still held
@@ -55,6 +55,9 @@ const STYLE: Record<string, string> = {
   Wildcard: "text-emerald-400",
   "Free Hit": "text-amber-400",
 };
+
+/** A Wildcard with too few gameweeks after it in view: no week is worth naming yet. */
+const early = (c: ChipEntry) => !!c.options.find((o) => o.gw === c.gw)?.case?.early;
 
 const signed = (v: number) => `${v < 0 ? "−" : "+"}${Math.abs(v).toFixed(1)}`;
 
@@ -103,7 +106,7 @@ export function ChipStrategy({
   const gws = [...new Set(Object.values(fixtures ?? {}).flatMap((f) => Object.keys(f).map(Number)))].sort((a, b) => a - b);
 
   const picker = (list: ChipEntry[]) => (
-    <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+    <div data-tour="chip-pick" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
       {list.map((c) => (
         <button
           key={key(c)}
@@ -119,7 +122,7 @@ export function ChipStrategy({
         >
           <div className={`font-semibold ${STYLE[c.chip] ?? ""}`}>{c.chip}</div>
           <div className={`text-xs ${chipStatus(c) === "now" ? "font-semibold text-emerald-300" : "text-muted-foreground"}`}>
-            {c.pending ? `best so far GW${c.gw}` : chipStatusLabel(c)} · {signed(c.gain)}
+            {early(c) ? "too early to pick a week" : `${c.pending || (c.opens && chipStatus(c) === "hold") ? `best so far GW${c.gw}` : chipStatusLabel(c)} · ${signed(c.gain)}`}
           </div>
         </button>
       ))}
@@ -153,10 +156,10 @@ export function ChipStrategy({
                   : "border-border text-muted-foreground"
             }`}
           >
-            {chip.pending ? `Opens in GW${chip.opens}` : status === "now" ? `Play it this GW (GW${chip.gw})` : status === "planned" ? `Planned for GW${chip.plan_gw}` : "Hold"}
+            {chip.pending ? `Opens in GW${chip.opens}` : status === "now" ? `Play it this GW (GW${chip.gw})` : status === "planned" ? `Planned for GW${chip.plan_gw}` : keepLabel(chip)}
           </span>
           <span className="text-sm font-semibold tabular-nums">
-            {signed(chip.gain)} pts{status === "hold" ? ` at best (GW${chip.gw})` : ""}
+            {early(chip) ? "Too early to pick a week" : <>{signed(chip.gain)} pts{status === "hold" ? ` at best (GW${chip.gw})` : ""}</>}
           </span>
           {chip.gw_type ? (
             <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[11px] font-semibold">{chip.gw_type === "DGW" ? "Double" : "Blank"} gameweek</span>

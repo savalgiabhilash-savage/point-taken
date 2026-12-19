@@ -68,7 +68,7 @@ export function Walkthrough() {
     return (
       <div className={corner}>
         <p className="text-sm font-semibold">Finish setting up</p>
-        <p className="mt-0.5 text-sm text-muted-foreground">Your team, five questions and a guided tour. Every step can be skipped.</p>
+        <p className="mt-0.5 text-sm text-muted-foreground">Your team, six questions and a guided tour. Every step can be skipped.</p>
         <div className="mt-3 flex gap-2">
           <Link href="/setup" className="press bg-grad rounded-md px-3 py-1.5 text-sm font-semibold">Continue</Link>
           <button className="rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground" onClick={() => { setSetup(false); save({ onboarded: true, seen_release: LATEST_RELEASE }); }}>Don&apos;t ask again</button>

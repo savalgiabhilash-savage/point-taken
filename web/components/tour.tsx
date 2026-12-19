@@ -5,23 +5,28 @@ import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeft, X } from "lucide-react";
 import { SECTIONS, inkMix } from "@/lib/sections";
 import { STOPS, TOUR_EVENT, TOUR_KEY, startTour, type Stop } from "@/lib/tour";
+import { usePagesOff } from "@/lib/use-pages";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 
-// The guided tour: one popup per page (lib/tour.ts), on the real page, with the part it describes lit up and the rest
-// dimmed. "Look around" shrinks it to a small button so the page can be used, then carries on from the same stop.
+// The guided tour: one popup per page (lib/tour.ts), on the real page, with the part it describes in a dotted box and the
+// rest dimmed. The popup always sits right under or over that box, its arrow on it, and the two move together. The page
+// is scrolled for the reader, not by them: "Look around" is for that. "Look around" shrinks it to a small button so the page can be used, then carries on from the same stop.
 // Where you are is kept for the browser session, so a reload doesn't lose it.
 
 type Box = { x: number; y: number; w: number; h: number };
 type At = { i: number; paused: boolean };
-const GAP = 12;
+type Spot = { target: Box | null; tabs: Box[]; left: number; top: number; w: number; maxH: number; arrow: number; below: boolean; h: number };
+const GAP = 12;   // from the screen's edges
+const NEAR = 14;  // box to popup, room for the arrow
+const GLIDE = 350; // ms from one stop's place to the next
 
 const visible = (el: Element | null): el is HTMLElement => !!el && el.getBoundingClientRect().height > 0;
 
-/** What the stop lights up: its target, or the first real block under the page's title. */
+/** What the stop lights up: the first of its targets that is there, or the first real block under the page's title. */
 function findTarget(s: Stop): HTMLElement | null {
-  if (s.target) {
-    const el = document.querySelector(s.target);
-    if (visible(el)) return el;
+  for (const t of s.targets) {
+    const el = [...document.querySelectorAll(t)].find(visible);
+    if (el) return el as HTMLElement;
   }
   const main = document.querySelector("main");
   if (!main) return null;
@@ -42,12 +47,14 @@ export function Tour() {
   const router = useRouter();
   const [at, setAt] = React.useState<At | null>(null);
   const [signedIn, setSignedIn] = React.useState(false);
-  const [view, setView] = React.useState<{ target: Box | null; tabs: Box[]; vw: number; vh: number; h: number; slide: boolean } | null>(null);
+  const [view, setView] = React.useState<Spot | null>(null);
   const root = React.useRef<HTMLDivElement>(null);
   const card = React.useRef<HTMLDivElement>(null);
   const arrived = React.useRef(-1);
+  const shownRef = React.useRef<Spot | null>(null); // where the last stop's box and popup were
 
-  const stops = React.useMemo(() => STOPS.filter((s) => signedIn || !s.signedIn), [signedIn]);
+  const off = usePagesOff(); // pages they turned off aren't toured
+  const stops = React.useMemo(() => STOPS.filter((s) => (signedIn || !s.signedIn) && !off.includes(s.href)), [signedIn, off]);
   const i = at ? Math.min(at.i, stops.length - 1) : 0;
   const stop = stops[i];
   const on = !!at && !at.paused;
@@ -87,39 +94,82 @@ export function Tour() {
     else go({ i, paused: true });
   }, [on, i, path, stop, router]);
 
-  // Find the target (the page may still be loading), bring it into view, then follow it.
+  // Find the target (the page may still be loading), scroll it to where the popup fits beside it, then keep both together.
   React.useEffect(() => {
     if (!on) return;
-    let raf = 0, last = "", scrolled = -1e9, theirs = false;
-    const took = () => { theirs = true; };
-    const began = performance.now();
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let began = performance.now();
+    let raf = 0, last = "", found = 0;
+    let side: "below" | "above" | null = null, from: Spot | null = null, shown: Spot | null = null;
     const tick = () => {
-      const here = isAt(window.location.pathname, stop);
-      // Wait for the named target before settling for the fallback: it can stream in after the rest.
-      const named = !stop.target || visible(document.querySelector(stop.target)) || performance.now() - began > 4000;
+      const now = performance.now(), vw = document.documentElement.clientWidth, vh = window.innerHeight;
+      const loading = [...document.querySelectorAll('main[aria-busy="true"]')].some(visible); // app/loading.tsx
+      const here = isAt(window.location.pathname, stop) && !loading;
+      if (loading) began = now;
+      // Wait for a named target before settling for the fallback: it can stream in after the rest.
+      const named = stop.targets.some((t) => [...document.querySelectorAll(t)].some(visible)) || now - began > 1500;
       const el = here && named ? findTarget(stop) : null;
-      // Line it up under the sticky bars, again if the page grows above it, until the reader scrolls for themselves.
-      if (el && !stop.fixed && !theirs && performance.now() - scrolled > 700 && performance.now() - began < 15000) {
-        const bars = [...document.querySelectorAll<HTMLElement>(".sticky.top-0, .sticky.top-14")].filter((b) => visible(b) && b.offsetWidth > window.innerWidth * 0.9);
-        const off = el.getBoundingClientRect().top - bars.reduce((n, b) => n + b.offsetHeight, 0) - 20;
-        if (Math.abs(off) > 8) {
-          scrolled = performance.now();
-          window.scrollTo({ top: window.scrollY + off, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-        }
-      }
       const tabs = here ? [...document.querySelectorAll<HTMLElement>('nav[aria-label="Main"] [aria-current="page"], nav[aria-label="Section"] [aria-current="page"]')].filter(visible).map((t) => boxOf(t, 2)) : [];
-      const next = { target: el ? boxOf(el, 6) : null, tabs, vw: document.documentElement.clientWidth, vh: window.innerHeight, h: card.current?.offsetHeight ?? 0 };
-      const key = JSON.stringify(next);
-      if (key !== last) { last = key; setView((v) => ({ ...next, slide: !!v?.h })); } // the first placing doesn't slide
+
+      // The free part of the screen: under the sticky bars, over the phone tab bar.
+      const bars = [...document.querySelectorAll<HTMLElement>(".sticky.top-0, .sticky.top-14")].filter((b) => visible(b) && b.offsetWidth > vw * 0.9);
+      const ceil = bars.reduce((n, b) => n + b.offsetHeight, 0) + GAP;
+      const nav = [...document.querySelectorAll('nav[aria-label="Main"]')].map((n) => n.getBoundingClientRect()).find((r) => r.height > 0 && r.width > vw * 0.8 && r.top > vh / 2);
+      const floor = (nav ? nav.top : vh) - GAP;
+      const h = card.current?.offsetHeight ?? 0, w = Math.min(400, vw - GAP * 2);
+      const maxH = Math.max(180, floor - ceil - NEAR - 64);
+
+      setView((prev) => {
+        if (!el || !h) return { target: null, tabs, w, maxH, h, below: true, arrow: -1, left: prev?.left ?? (vw - w) / 2, top: prev?.h ? Math.min(prev.top, Math.max(GAP, floor - h)) : Math.max(GAP, (vh - h) / 2) };
+        return prev;
+      });
+      if (el && h) {
+        if (!found) { found = now; from = shownRef.current; }
+        let raw = boxOf(el, 6);
+        const x = Math.max(4, raw.x), bw = Math.min(vw - 4, raw.x + raw.w) - x;
+        // A part too tall to sit beside the popup is boxed from its top down, as far as it fits.
+        const bh = Math.min(raw.h, Math.max(60, floor - ceil - NEAR - h));
+        const under = () => raw.y >= ceil - 1 && raw.y + bh + NEAR + h <= floor + 1;
+        const over = () => raw.y - NEAR - h >= ceil - 1 && raw.y + Math.min(raw.h, 60) <= floor + 1;
+        if (side === "above" && !over()) side = null;
+        side ??= under() ? "below" : over() && raw.y + raw.h <= floor + 1 ? "above" : "below";
+        if (side === "below" && !under() && !stop.fixed) {
+          window.scrollBy({ top: raw.y - ceil, behavior: "instant" }); // at once, so the popup never trails its box
+          raw = boxOf(el, 6);
+          if (!under() && over()) side = "above"; // the end of the page: no more to scroll
+        }
+        const below = side === "below";
+        const target = { x, y: raw.y, w: bw, h: below ? bh : Math.min(raw.h, Math.max(60, floor - raw.y)) };
+        const top = below ? Math.max(GAP, Math.min(floor - h, raw.y + bh + NEAR)) : raw.y - NEAR - h;
+        const left = Math.max(GAP, Math.min(vw - w - GAP, x + bw / 2 - w / 2));
+        let next: Spot = { target, tabs, w, maxH, h, below, left, top, arrow: Math.max(22, Math.min(w - 22, x + bw / 2 - left)) };
+        // Glide from the last stop's place, then follow exactly. Changing sides it jumps: gliding would cross the box.
+        const t = calm || !from || from.below !== below ? 1 : Math.min(1, (now - found) / GLIDE), k = 1 - (1 - t) ** 3;
+        if (from && k < 1) {
+          const mix = (a: number, b: number) => a + (b - a) * k, a = from.target;
+          next = { ...next, left: mix(from.left, left), top: mix(from.top, top), target: a ? { x: mix(a.x, target.x), y: mix(a.y, target.y), w: mix(a.w, target.w), h: mix(a.h, target.h) } : target };
+        }
+        const key = JSON.stringify(next);
+        if (key !== last) { last = key; shown = next; setView(next); }
+      } else last = "";
+      if (shown) shownRef.current = shown;
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-    window.addEventListener("wheel", took, { passive: true });
-    window.addEventListener("touchmove", took, { passive: true });
-    return () => { cancelAnimationFrame(raf); window.removeEventListener("wheel", took); window.removeEventListener("touchmove", took); };
+    return () => cancelAnimationFrame(raf);
   }, [on, stop]);
 
-  // While a popup is open the page behind it can be seen and scrolled, not tapped or tabbed into.
+  // The page doesn't scroll under an open popup, so the box and its text can't drift apart.
+  React.useEffect(() => {
+    const el = root.current;
+    if (!on || !el) return;
+    const hold = (e: Event) => { if (!card.current?.contains(e.target as Node) || card.current.scrollHeight <= card.current.clientHeight) e.preventDefault(); };
+    el.addEventListener("wheel", hold, { passive: false });
+    el.addEventListener("touchmove", hold, { passive: false });
+    return () => { el.removeEventListener("wheel", hold); el.removeEventListener("touchmove", hold); };
+  }, [on]);
+
+  // While a popup is open the page behind it can be seen, not tapped or tabbed into.
   React.useEffect(() => {
     if (!on) return;
     const rest = [...document.body.children].filter((el) => el !== root.current && el instanceof HTMLElement && !el.inert) as HTMLElement[];
@@ -152,16 +202,8 @@ export function Tour() {
 
   const tab = SECTIONS.find((s) => s.key === stop.tab)!;
   const last = i === stops.length - 1;
-  const { vw = 0, vh = 0, h = 0, target = null, tabs = [], slide = false } = view ?? {};
-  const wide = vw >= 768;
-  // Below the lit part if it fits, else above it, else over its lower end (clear of the phone tab bar).
-  const floor = vh - (wide ? GAP : 100);
-  const w = Math.min(400, vw - GAP * 2);
-  let top = Math.max(GAP, floor - h);
-  if (target && target.y + target.h + GAP + h <= floor) top = Math.max(GAP, target.y + target.h + GAP);
-  else if (target && target.y - GAP - h >= GAP) top = Math.min(floor - h, target.y - GAP - h);
-  const left = Math.max(GAP, Math.min(vw - w - GAP, target ? target.x + target.w / 2 - w / 2 : (vw - w) / 2));
-  const hole = (b: Box, k: string) => <rect key={k} x={b.x} y={b.y} width={b.w} height={b.h} rx="14" fill="black" />;
+  const { target = null, tabs = [], left = 0, top = 0, w, maxH, h = 0, arrow = -1, below = true } = view ?? {};
+  const hole = (b: Box, k: string) => <rect key={k} x={b.x} y={b.y} width={Math.max(0, b.w)} height={Math.max(0, b.h)} rx="12" fill="black" />;
 
   return (
     <div ref={root} role="dialog" aria-modal="true" aria-label={`Tour: ${stop.title}`} className="fixed inset-0 z-[70]">
@@ -172,13 +214,14 @@ export function Tour() {
           {tabs.map((b, k) => hole(b, `n${k}`))}
         </mask>
         <rect width="100%" height="100%" fill="rgba(3,7,20,.72)" mask="url(#tour-mask)" />
-        {target ? <rect x={target.x} y={target.y} width={target.w} height={target.h} rx="14" fill="none" stroke={tab.color} strokeWidth="2.5" /> : null}
+        {target ? <rect data-tour-box x={target.x} y={target.y} width={Math.max(0, target.w)} height={Math.max(0, target.h)} rx="12" fill="none" stroke={tab.color} strokeWidth="4" strokeLinecap="round" strokeDasharray="0.1 8" /> : null}
       </svg>
+      <div className="absolute" style={{ top, left, width: w, visibility: h ? "visible" : "hidden" }}>
       <div
         ref={card}
         tabIndex={-1}
-        style={{ top, left, width: w || undefined, borderColor: tab.color, visibility: h ? "visible" : "hidden" }}
-        className={`absolute rounded-2xl border-2 bg-card p-4 shadow-2xl outline-none ${slide ? "transition-[top,left] duration-300 motion-reduce:transition-none" : ""}`}
+        style={{ borderColor: tab.color, maxHeight: maxH }}
+        className="overflow-y-auto overscroll-contain rounded-2xl border-2 bg-card p-4 shadow-2xl outline-none"
       >
         <div className="flex items-center gap-2">
           <tab.Icon aria-hidden className="size-4 shrink-0" style={{ color: inkMix(tab.color) }} />
@@ -187,7 +230,7 @@ export function Tour() {
           <button type="button" aria-label="Close the tour" onClick={() => go(null)} className="-mr-2 -mt-2 grid size-11 place-items-center text-muted-foreground hover:text-foreground"><X className="size-5" /></button>
         </div>
         <div aria-live="polite">
-          <p className="font-display text-2xl leading-tight">{stop.title}</p>
+          <p className="font-display text-xl leading-tight sm:text-2xl">{stop.title}</p>
           <p className="mt-1 text-sm text-muted-foreground">{stop.body}</p>
         </div>
         <div className="mt-3 flex gap-1" role="group" aria-label="Jump to a tab">
@@ -195,9 +238,9 @@ export function Tour() {
             const first = stops.findIndex((x) => x.tab === s.key), all = stops.filter((x) => x.tab === s.key).length;
             const done = Math.max(0, Math.min(all, i - first + 1));
             return (
-              <button key={s.key} type="button" onClick={() => go({ i: first, paused: false })} aria-current={s.key === tab.key ? "step" : undefined} className={`min-h-9 min-w-0 flex-1 text-center text-[11px] ${s.key === tab.key ? "font-semibold" : "text-muted-foreground hover:text-foreground"}`}>
+              <button key={s.key} type="button" onClick={() => go({ i: first, paused: false })} aria-current={s.key === tab.key ? "step" : undefined} className={`min-h-6 min-w-0 flex-1 text-center sm:min-h-9 text-[11px] ${s.key === tab.key ? "font-semibold" : "text-muted-foreground hover:text-foreground"}`}>
                 <span className="block h-1.5 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full" style={{ width: `${(done / all) * 100}%`, backgroundColor: s.color }} /></span>
-                <span className="mt-1 block truncate">{s.label}</span>
+                <span className="mt-1 block truncate max-sm:sr-only">{s.label}</span>
               </button>
             );
           })}
@@ -207,6 +250,8 @@ export function Tour() {
           <button type="button" onClick={() => go({ i, paused: true })} className="min-h-11 px-2 text-sm text-muted-foreground hover:text-foreground">Look around</button>
           <button type="button" onClick={() => go(last ? null : { i: i + 1, paused: false })} className="press ml-auto min-h-11 rounded-md bg-grad px-5 text-sm font-bold">{last ? "Finish" : "Next"}</button>
         </div>
+      </div>
+      {target && arrow >= 0 ? <span aria-hidden className={`absolute size-3.5 rotate-45 bg-card ${below ? "-top-[7px] border-l-2 border-t-2" : "-bottom-[7px] border-b-2 border-r-2"}`} style={{ left: arrow - 7, borderColor: tab.color }} /> : null}
       </div>
     </div>
   );

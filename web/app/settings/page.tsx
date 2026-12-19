@@ -5,7 +5,7 @@ import Link from "next/link";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { TeamUpload } from "@/components/team-upload";
 import { toast } from "@/components/toast";
-import { Loader2, Lock, RefreshCw, Users, CreditCard, SlidersHorizontal, Bell, Palette, Gift, Cpu, ShieldAlert, ChevronDown, type LucideIcon } from "lucide-react";
+import { Loader2, Lock, RefreshCw, Users, CreditCard, SlidersHorizontal, PanelsTopLeft, Bell, Palette, Gift, Cpu, ShieldAlert, ChevronDown, type LucideIcon } from "lucide-react";
 import { isOwnerUser } from "@/lib/owner";
 import { PageHeader, ThemePicker } from "@/components/shell";
 import { AiUsage } from "@/components/ai-usage";
@@ -133,6 +133,7 @@ export default function SettingsPage() {
     { id: "team", label: "FPL team", Icon: Users },
     { id: "plan", label: "Plan & credits", Icon: CreditCard },
     { id: "play-style", label: "Play style", Icon: SlidersHorizontal },
+    { id: "my-tabs", label: "My tabs", Icon: PanelsTopLeft },
     { id: "notifications", label: "Notifications", Icon: Bell },
     { id: "appearance", label: "Appearance", Icon: Palette },
     { id: "invite", label: "Invite friends", Icon: Gift },
@@ -204,7 +205,7 @@ export default function SettingsPage() {
           </section>
 
           <div id="plan" className="scroll-mt-28"><PlanCredits /></div>
-          <PlayStyleSection userId={userId} />{/* has its own id="play-style" */}
+          <PlayStyleSection userId={userId} />{/* Play style and My tabs, with their own ids */}
           <div className="grid gap-6 md:grid-cols-2">
             <div id="notifications" className="scroll-mt-28 [&>section]:h-full"><Notifications /></div>
             <div id="appearance" className="scroll-mt-28"><Appearance /></div>

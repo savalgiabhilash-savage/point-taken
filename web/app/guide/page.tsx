@@ -266,6 +266,8 @@ export default function GuidePage() {
               <B>Plan → Chips: each chip opens with its main reasons and main risk; tap a week to see that week&apos;s case</B>
               <B>Open the sections below it for the fixtures targeted, where the gain comes from and what would change the call</B>
               <B>Transfers, This week and Best XI show the short version, with a link to the full case; Ask AI answers from the same facts</B>
+              <B>&quot;Keep for later&quot;: you still have the chip, and no week in view is worth it yet</B>
+              <B>A Wildcard is judged on the weeks after it: the fixtures it buys for, week by week, and the chips it sets up</B>
               <B>Chips come in two sets, GW1–19 and GW20–38; the next set shows early so you can plan ahead</B>
             </More>
             <More title="Already played a chip in FPL?">
@@ -277,7 +279,9 @@ export default function GuidePage() {
               <B>Alerts: deadline reminders; injury and news alerts within ~20 minutes for your squad, your Free Hit team and the players your plan buys; and whenever an update changes your transfers, captain, chip, Free Hit team or line-up (Pro)</B>
               <B>My Team → News keeps every alert and article about your players, by gameweek, with how each changed his projected points; All players shows everyone&apos;s. Tapping an alert opens that player&apos;s news</B>
               <B>Play style: Safe, Balanced or Bold changes how much risk your plan takes; fine-tune its four dials (captain, hits, upside, template) in Settings</B>
-              <B>Recommended style: Transfers, Settings and the quiz show which style scored most in season replays, and switching always asks first, because it re-makes your plan</B>
+              <B>Goals: pick as many as you like; they set your shortcuts on My Team and which pages you see</B>
+              <B>My tabs (Settings): turn any page on or off. What you turn off stays in search and under More</B>
+              <B>Recommended style: Transfers, Settings and the interview show which style scored most in season replays, and switching always asks first, because it re-makes your plan</B>
               <B>Points first: a style only decides close calls. If it would give up more than 0.5 expected points a gameweek, the plan goes by expected points alone and says so</B>
               <B>Any style but Balanced shows what it costs in expected points and which of your answers caused it; tap a transfer&apos;s ⓘ for each player&apos;s likely range (floor to ceiling)</B>
               <B>Dark, Light or Match device; Delete account at the bottom removes everything</B>

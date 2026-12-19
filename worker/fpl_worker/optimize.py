@@ -80,6 +80,11 @@ JOINT_CHIPS = True
 CHIP_TAIL = True     # look ahead (squad held, no transfers) to the end of the chip's half
 HOLD_SCALE = 1.0     # cost of using a chip while its half's end is out of view = its CHIP_THRESHOLDS bar x this
 HOLD_VISIBLE = 0.0   # ... and once the end is in view: bar x this x (GWs left in the half / 19)
+# A Free Hit team is the 11 highest projections of one week, so it collects the players the model has most overrated.
+# Played at each of 125 past deadlines (2023-24 .. 2026-27 GW15, 2026-12-20) it was projected +5.1 over the planned team
+# and really gained +0.3; the other chips matched (Triple Captain 8.1 / 7.8, Bench Boost 10.8 / 10.3, Wildcard 9.4 / 9.2).
+FH_CORRECTION = 5.0  # points taken off every Free Hit's projected gain
+WC_MIN_WEEKS = 4     # a Wildcard week needs this many GWs in view from it before it's named the best one
 FT_VALUE = 0.0       # worth of each FT still banked when the transfer plan ends
 
 # Map our chip display names to FPL's internal codes (as they appear in chips_available).
@@ -605,6 +610,7 @@ def _plan_chips(universe, fh_pool, budget, current_ids, ft0, gws, xp_by_gw, held
             v, sq = _fh_squad(fh_pool, budget, xp_by_gw, gws[gi])
         except RuntimeError:  # no legal 15 from the players who play that week: no Free Hit there
             continue
+        v -= FH_CORRECTION
         fh_opts[gi] = (v, sq, v - _plan_val_at(base["all_squads"][gi], xp_by_gw, gws[gi])["xi_cap"])
     for gi in sorted(fh_opts, key=lambda k: -fh_opts[k][2])[:3]:
         r, v = run({**base_s, "Free Hit": gi}, fh_opts[gi])
@@ -817,6 +823,8 @@ def _chip_wildcard(plan_squads, hits_by_gw, universe, budget, xp_by_gw, gws, idx
         hits_saved = sum(hits_by_gw[gj] for gj in range(gi, len(gws)))
         gain = round(fresh_val - plan_val + HIT_COST * hits_saved, 2)
         options.append({"gw": g, "gain": gain, **_squad_option(fresh, plan_squads[gi])})
+        if len(window) < WC_MIN_WEEKS and gws[-1] < LAST_GW and best is not None:
+            continue  # too few weeks after it in view to compare with the earlier ones
         if best is None or gain > best["gain"]:
             detail = (f"a free rebuild adds {gain:.1f} pts over your planned transfers for the next "
                       f"{len(window)} GW{'s' if len(window) != 1 else ''}"
@@ -844,7 +852,8 @@ def _chip_free_hit(plan_squads, universe, budget, xp_by_gw, gws, idxs, fh_pool=N
             uni = [{**u, "xp5": xp_by_gw.get(u["fpl_id"], {}).get(g, 0.0),
                     "xpn": xp_by_gw.get(u["fpl_id"], {}).get(g, 0.0)} for u in universe]
             fh = _solve(uni, budget, current_count=0, free_transfers=15)["squad"]
-        gain = round(_plan_val_at(fh, xp_by_gw, g)["xi_cap"] - _plan_val_at(plan_squads[gi], xp_by_gw, g)["xi_cap"], 2)
+        gain = round(_plan_val_at(fh, xp_by_gw, g)["xi_cap"] - _plan_val_at(plan_squads[gi], xp_by_gw, g)["xi_cap"]
+                     - FH_CORRECTION, 2)
         options.append({"gw": g, "gain": gain, **_squad_option(fh, plan_squads[gi])})
         if best is None or gain > best["gain"]:
             detail = (f"a one-week squad beats your team by {gain:.1f} here"
@@ -944,7 +953,7 @@ def _chip_plan(plan_squads, hits_by_gw, universe, budget, xp_by_gw, gws, chips_a
           and chip_allowed(c["chip"], c["gw"])]
     pick = max(ok, key=lambda c: c["gain"] - c["threshold"]) if ok else None
     for c in chips:
-        c["plan_gw"] = c["gw"] if c is pick else None      # the week to play it (None = hold)
+        c["plan_gw"] = c["gw"] if c is pick else None      # the week to play it (None = keep for later)
         c["play_now"] = c is pick and c["gw"] == gws[0]
     for c in chips:
         # Only attach Double/Blank-GW language to a gameweek the FIXTURE DATA actually confirms as one.
@@ -972,14 +981,14 @@ def _chip_plan(plan_squads, hits_by_gw, universe, budget, xp_by_gw, gws, chips_a
     elif planned:
         reco = f"No chip this GW (GW{gws[0]}). Planned: {later_txt}."
     elif gws[0] <= CHIP_HALF_END and avail is not None and avail and gws[-1] < CHIP_HALF_END:
-        reco = (f"Hold your chips — no window clears the bar over the next {len(gws)} GWs. Your first-half "
+        reco = (f"Keep your chips for later — no window clears the bar over the next {len(gws)} GWs. Your first-half "
                 f"chips ({', '.join(n for n, code in CHIP_CODES.items() if code in avail)}) expire after GW{CHIP_HALF_END}; extend the horizon to "
                 f"GW{CHIP_HALF_END} to see where to use them.")
     elif any_special:
-        reco = f"Hold your chips — no window over the next {len(gws)} GWs clears the bar yet."
+        reco = f"Keep your chips for later — no window over the next {len(gws)} GWs clears the bar yet."
     else:
         reco = (
-            f"Hold your chips — no window clears the bar over the next {len(gws)} GWs, and no "
+            f"Keep your chips for later — no window clears the bar over the next {len(gws)} GWs, and no "
             "Double/Blank gameweeks are scheduled. Those only appear in the second half of the season "
             "(fixtures rearranged around the FA Cup, usually from late February); the app flags them "
             "automatically once the fixture list confirms it."
@@ -1027,7 +1036,7 @@ def _apply_sched(chips: dict, path_res: dict, gws: list[int], xp: dict, played: 
                 base = path_res["all_squads"][path_res["sched_gws"].index(g)]
                 opt = _squad_option(path_res["fh_squad"], base)
                 o["gain"] = round(fielded(path_res["fh_squad"], {p["fpl_id"]: xp.get(p["fpl_id"], {}).get(g, 0.0) for p in path_res["fh_squad"]})
-                                  - _plan_val_at(base, xp, g)["xi_cap"], 2)
+                                  - _plan_val_at(base, xp, g)["xi_cap"] - FH_CORRECTION, 2)
                 o["out"] = [card(i, g) for i in opt["out"]]
                 o["in"] = [card(i, g) for i in opt["in"]]
                 o["squad"] = [card(x["id"], g, is_start=x["start"], is_captain=x["cap"]) for x in opt["squad"]]
@@ -1043,11 +1052,13 @@ def _apply_sched(chips: dict, path_res: dict, gws: list[int], xp: dict, played: 
             away = path_res["sched_gws"].index(c["gw"]) if c["gw"] in path_res["sched_gws"] else 0
             now_worth = counts(c, c, 0)
             c["detail"] = (
-                f"hold: not worth playing in the weeks in view (best GW{c['gw']}, {c['gain']:+.1f}, "
+                f"not worth playing yet: even its best week, GW{c['gw']}, isn't expected to beat playing normally "
+                f"({c['gain']:+.1f})" if c["threshold"] <= 0 and c["gain"] <= 0 else
+                f"keep for later: not worth playing in the weeks in view (best GW{c['gw']}, {c['gain']:+.1f}, "
                 f"below the {c['threshold']:.1f} it's worth keeping it for)" if c["threshold"] > c["gain"] else
-                f"hold: GW{c['gw']} is {away} gameweeks away, so its {c['gain']:+.1f} counts as {now_worth:+.1f} today, "
+                f"keep for later: GW{c['gw']} is {away} gameweeks away, so its {c['gain']:+.1f} counts as {now_worth:+.1f} today, "
                 f"below the {c['threshold']:.1f} it's worth keeping it for" if c["threshold"] > now_worth else
-                f"hold: playing it (best GW{c['gw']}, {c['gain']:+.1f}) doesn't raise your plan's total once your "
+                f"keep for later: playing it (best GW{c['gw']}, {c['gain']:+.1f}) doesn't raise your plan's total once your "
                 f"transfers and other chips are counted")
         for k, o in enumerate(c["options"]):
             o["counts"] = round(counts(c, o, k), 2)
@@ -1069,7 +1080,7 @@ def _apply_sched(chips: dict, path_res: dict, gws: list[int], xp: dict, played: 
         chips["reco"] = ("You've used every chip for this half." + opens
                          + (f"; early plan: {soon}." if opens and soon else "." if opens else ""))
     else:
-        chips["reco"] = f"Hold your chips — none adds enough in the weeks in view (GW{gws[0]} onwards)."
+        chips["reco"] = f"Keep your chips for later — none adds enough in the weeks in view (GW{gws[0]} onwards)."
     chips["now"], chips["best"] = now, now or (planned[0] if planned else None)
     chips["played"] = played
 
@@ -1108,6 +1119,8 @@ def _chip_cases(sb, chips: dict, path_res: dict, gws: list[int], scan: list[int]
         "wc_new": hold(path_res["plan_squads"]), "wc_new_hits": hits,
         "wc_gw": path_res.get("sched", {}).get("Wildcard") if old else None,
         "fh_gw": path_res.get("sched", {}).get("Free Hit") if old else None,
+        "fh_correction": FH_CORRECTION, "wc_min_weeks": WC_MIN_WEEKS, "last_gw": LAST_GW,
+        "planned": [{"chip": c["chip"], "gw": c["plan_gw"], "gain": c["gain"]} for c in entries if c.get("plan_gw")],
         "facts": chip_case.player_facts(sb, ids, ext),
     }
     for c in entries:
@@ -1300,7 +1313,7 @@ def _restate_chips(chips: dict, plan_squads, hits_by_gw, ext_gws: list[int], n_p
             elif c["chip"] == "Bench Boost":
                 o["gain"] = round(sum(b["xp"] for b in o.get("bench", [])), 2)
             elif c["chip"] == "Free Hit" and i is not None:
-                o["gain"] = round(xi_cap(o["squad"]) - _plan_val_at(squads[i], xp, g)["xi_cap"], 2)
+                o["gain"] = round(xi_cap(o["squad"]) - _plan_val_at(squads[i], xp, g)["xi_cap"] - FH_CORRECTION, 2)
             elif c["chip"] == "Wildcard" and i is not None:
                 new15 = [{"fpl_id": x["fpl_id"], "web_name": x["web_name"], "position": x["position"],
                           "team_short": x["team_short"]} for x in o["squad"]]
@@ -1308,6 +1321,10 @@ def _restate_chips(chips: dict, plan_squads, hits_by_gw, ext_gws: list[int], n_p
                 o["gain"] = round(sum(_plan_val_at(new15, xp, ext_gws[j])["xi_cap"]
                                       - _plan_val_at(wc_squads[j], xp, ext_gws[j])["xi_cap"] for j in window)
                                   + 4 * sum(wc_hits[j] for j in window), 2)
+        if JOINT_CHIPS and c["options"]:  # the best week in the points shown, not in the style's values
+            full = [o for o in c["options"] if c["chip"] != "Wildcard" or ext_gws[n_plan - 1] >= LAST_GW
+                    or n_plan - at.get(o["gw"], n_plan) >= WC_MIN_WEEKS]
+            c["gw"] = max(full or c["options"], key=lambda o: o["gain"])["gw"]
         best = next((o for o in c["options"] if o["gw"] == c["gw"]), None)
         if best:
             c["gain"] = best["gain"]
