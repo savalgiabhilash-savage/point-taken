@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 // Chips tab: for every chip, when it's worth playing and exactly what to change if you play it in any
 // gameweek of your plan. The worker computes each option (optimize.py _chip_plan -> transfers.chips).
-export default async function ChipsPage() {
+export default async function ChipsPage({ searchParams }: { searchParams: Promise<{ chip?: string; half?: string; gw?: string }> }) {
   const supabase = await createServerSupabase();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) {
@@ -69,7 +69,7 @@ export default async function ChipsPage() {
         <li>• Gains are extra projected points compared with playing that week normally</li>
         <li>• Chips are planned together with your transfers, looking ahead to the end of each half; several can be planned, each in its own week</li>
         <li>• A chip not planned is held; chips expire at GW19 and GW38</li>
-        <li>• The same verdict shows on the Optimizer, This week and in the assistant</li>
+        <li>• The same verdict and reasons show on Transfers, This week, Best XI and in Ask AI</li>
         <li>• Tap the i on any player for why he&apos;s in the chip squad</li>
       </ul>
       </PageHeader>
@@ -89,7 +89,7 @@ export default async function ChipsPage() {
       ) : null}
 
       {chips.length ? (
-        <ChipStrategy chips={chips} next={next} ownership={ownership} opponentsByGw={opponentsByGw} fixtures={t.chip_fixtures ?? null} without={t.chip_without ?? null} path={path} />
+        <ChipStrategy chips={chips} next={next} ownership={ownership} opponentsByGw={opponentsByGw} fixtures={t.chip_fixtures ?? null} without={t.chip_without ?? null} path={path} start={await searchParams} />
       ) : (
         <ul className="mt-6 space-y-0.5 text-sm text-muted-foreground">
           <li>• No chip guidance yet for your squad</li>

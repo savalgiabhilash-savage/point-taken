@@ -1,4 +1,5 @@
 import { chipStatus, type ChipVerdictInput } from "@/lib/chips";
+import { chipFacts, type ChipPlan } from "@/lib/chip-brief";
 import { proAccess } from "@/lib/billing";
 import { createServerSupabase } from "@/lib/supabase/server";
 
@@ -98,6 +99,15 @@ export const TOOLS = [
     description:
       "Get the optimizer's recommendation for the user's team: recommended captain, this-week transfers, the multi-week transfer path, chip timing, and expected points gain. Use this for 'what should I do', transfers, hits, and chip questions.",
     input_schema: { type: "object", properties: {} },
+  },
+  {
+    name: "get_chip_case",
+    description:
+      "The full case behind each chip call, the same facts the Chips page shows: why that gameweek, the fixtures targeted, where the gain comes from, every week compared, the cost, the risks and what would change the call. Call it, after get_optimizer_plan, for any question about why, when or whether to play a chip. Pass chip to compare that chip's other weeks in detail.",
+    input_schema: {
+      type: "object",
+      properties: { chip: { type: "string", enum: ["Wildcard", "Free Hit", "Bench Boost", "Triple Captain"], description: "Only this chip, with the reasons for and against every week" } },
+    },
   },
   {
     name: "get_best_xi",
@@ -352,6 +362,18 @@ export async function runTool(name: string, input: unknown, userId = "me", clien
         hits: s.hits,
       })),
     };
+  }
+
+  if (name === "get_chip_case") {
+    if (!(await proAccess(sb)).access) return { note: "Chip timing is a Pro feature (Pricing page); don't guess it." };
+    const { data } = await sb
+      .from("optimizer_runs")
+      .select("gw, chips:transfers->chips, chips_next:transfers->chips_next, chip_fixtures:transfers->chip_fixtures, chip_played:transfers->chip_played")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(1);
+    if (!data?.[0]) return { error: "No optimizer run available yet." };
+    return { plan_for_gw: data[0].gw, chips: chipFacts(data[0] as ChipPlan, args.chip as string | undefined) };
   }
 
   if (name === "get_best_xi") {

@@ -149,7 +149,7 @@ how much detail; short tour + page tips. Listed in the order to build. Page addr
       the four old addresses still open their view.
 - [x] **PT-24 · More page** — every feature grouped with a one-line description and a search box; large Model Lab card;
       Accuracy, Guide, Pricing, Settings, Take the tour.
-- [ ] **PT-25 · Same chip case on every screen** — short version + link on Transfers, This week and Best XI; Ask AI answers
+- [x] **PT-25 · Same chip case on every screen** — short version + link on Transfers, This week and Best XI; Ask AI answers
       from the same facts. Needs PT-20.
 - [ ] **PT-26 · First-time setup** — connect team, interview, tour; each can be skipped. Replaces the nine-card popup.
 - [ ] **PT-27 · Guided tour** — six stops on the real tabs, highlighting the real item; Back, Next, Skip, resumes; example

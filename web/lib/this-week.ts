@@ -1,4 +1,5 @@
 import { chipStatus } from "@/lib/chips";
+import { chipBriefs, type ChipBrief, type ChipPlan } from "@/lib/chip-brief";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 // The "This week" card on My Team: everything to set before the next deadline, from the user's latest
@@ -22,6 +23,7 @@ export type ThisWeek = {
   bench: string[];
   chip: { name: string; gain: number } | null;
   chipNext: { name: string; gw: number } | null; // the next planned chip when none is played this GW
+  chipCase: ChipBrief | null; // the short case for the chip that matters most now (null on older plans)
   chipsUsed: boolean; // every chip of this half has been played
   stale: boolean; // the squad changed since this plan was made
   planTime: string | null;
@@ -85,6 +87,7 @@ export async function loadThisWeek(sb: SupabaseClient, userId: string, currentId
     bench,
     chip: play ? { name: play.chip, gain: play.gain } : null,
     chipNext: next ? { name: next.chip, gw: next.plan_gw! } : null,
+    chipCase: chipBriefs(t as ChipPlan)[0] ?? null,
     chipsUsed: !!t.chips?.length && t.chips.every((c) => !c.available),
     stale,
     planTime: (run.created_at as string | null) ?? null,

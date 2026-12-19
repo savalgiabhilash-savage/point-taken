@@ -6,6 +6,10 @@ import { BestSquadTabs } from "@/components/best-squad-tabs";
 import { opponentLabels } from "@/lib/fixtures";
 import { PageHeader } from "@/components/shell";
 import { freeHitVsBest, loadFreeHitTeam } from "@/lib/free-hit";
+import { createServerSupabase } from "@/lib/supabase/server";
+import { proAccess } from "@/lib/billing";
+import { chipBriefs, type ChipBrief, type ChipPlan } from "@/lib/chip-brief";
+import { ChipBriefLines, briefStatus } from "@/components/chip-brief";
 
 
 import { pageMeta } from "@/lib/seo";
@@ -13,6 +17,18 @@ export const metadata = pageMeta("/best", "FPL Best XI This Gameweek", "The best
 export const dynamic = "force-dynamic";
 
 const POS_ORDER = ["GK", "DEF", "MID", "FWD"];
+
+/** The short case for the signed-in user's chip that matters most now, from their saved plan (Pro). */
+async function loadChip(): Promise<ChipBrief | null> {
+  const sb = await createServerSupabase();
+  const { data: auth } = await sb.auth.getUser();
+  if (!auth.user || !(await proAccess(sb)).access) return null;
+  const { data } = await sb
+    .from("optimizer_runs")
+    .select("chips:transfers->chips, chips_next:transfers->chips_next, chip_fixtures:transfers->chip_fixtures, chip_played:transfers->chip_played")
+    .eq("user_id", auth.user.id).order("created_at", { ascending: false }).limit(1);
+  return data?.[0] ? chipBriefs(data[0] as ChipPlan)[0] ?? null : null;
+}
 
 export default async function BestPage() {
   const supabase = createSupabaseServerClient();
@@ -32,7 +48,7 @@ export default async function BestPage() {
   const opponents = upcomingGw != null ? ((await opponentLabels(supabase, [upcomingGw]))[upcomingGw] ?? {}) : undefined;
 
   // A signed-in user with an active Free Hit sees that team first, from their saved plan.
-  const freeHit = upcomingGw != null ? await loadFreeHitTeam(upcomingGw) : null;
+  const [freeHit, chip] = await Promise.all([upcomingGw != null ? loadFreeHitTeam(upcomingGw) : null, loadChip()]);
   const shownIds = [...new Set([freeHit?.squad, capped?.squad, uncapped?.squad].flatMap((s) => (s ?? []).map((p) => p.fpl_id)))];
   const { data: statusRows } = shownIds.length ? await supabase.from("players").select("fpl_id, status").in("fpl_id", shownIds) : { data: [] };
   const statuses = Object.fromEntries((statusRows ?? []).map((r) => [r.fpl_id as number, (r.status as string | null) ?? "a"]));
@@ -125,6 +141,14 @@ export default async function BestPage() {
           </Notes>
         </section>
       )}
+
+      {chip ? (
+        <section className="mt-4 rounded-2xl border border-border bg-card p-4">
+          <h2 className="font-display text-lg">{chip.status === "now" ? `Your chip · GW${chip.gw}` : `No chip in GW${upcomingGw ?? ""}`}</h2>
+          <p className="mt-1 text-sm">{chip.status === "now" ? "" : "Next up: "}<b>{chip.chip}</b> <span className="text-muted-foreground">· {briefStatus(chip)}</span></p>
+          <ChipBriefLines b={chip} className="mt-1" />
+        </section>
+      ) : null}
 
       {/* Prediction accuracy */}
       <div className="mt-10 grid gap-8 lg:grid-cols-2">

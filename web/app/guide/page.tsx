@@ -265,6 +265,7 @@ export default function GuidePage() {
             <More title="Why that chip, why that week?">
               <B>Plan → Chips: each chip opens with its main reasons and main risk; tap a week to see that week&apos;s case</B>
               <B>Open the sections below it for the fixtures targeted, where the gain comes from and what would change the call</B>
+              <B>Transfers, This week and Best XI show the short version, with a link to the full case; Ask AI answers from the same facts</B>
               <B>Chips come in two sets, GW1–19 and GW20–38; the next set shows early so you can plan ahead</B>
             </More>
             <More title="Already played a chip in FPL?">

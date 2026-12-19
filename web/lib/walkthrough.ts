@@ -21,6 +21,14 @@ export const ONBOARDING: Step[] = [
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-20e",
+    date: "20 Dec 2026",
+    title: "The same chip reasons on every screen",
+    steps: [
+      { icon: "Layers", title: "Why this chip, wherever you see it", body: "Transfers, This week and Best XI now show the main reasons and the main risk for your next chip, with a link straight to its full case. Ask AI answers chip questions from the same facts.", href: "/optimizer", cta: "Open Transfers" },
+    ],
+  },
+  {
     id: "2026-12-20d",
     date: "20 Dec 2026",
     title: "Find anything in one place",

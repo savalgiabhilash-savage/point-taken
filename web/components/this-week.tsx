@@ -5,6 +5,7 @@ import { LocalTime } from "@/components/local-time";
 import Link from "next/link";
 import { Check, ExternalLink, AlertTriangle } from "lucide-react";
 import type { ThisWeek } from "@/lib/this-week";
+import { ChipBriefLines, briefStatus } from "@/components/chip-brief";
 import { ModelUsed } from "@/components/model-used";
 
 // "This week" checklist: what to set in FPL before the deadline. Ticks are saved on this device per GW.
@@ -58,13 +59,15 @@ export function ThisWeekCard({ w }: { w: ThisWeek }) {
     {
       id: "chip",
       title: w.chip ? `Play ${w.chip.name}` : "No chip this week",
-      detail: w.chip ? (
+      detail: <>{w.chip ? (
         <>• +{w.chip.gain.toFixed(1)} projected pts; this is its planned week</>
       ) : w.chipNext ? (
         <>• Save your chips; next planned: {w.chipNext.name} in GW{w.chipNext.gw}</>
       ) : (
         <>• {w.chipsUsed ? "You've used every chip for this half" : "Save your chips; no week clears the bar yet"}</>
-      ),
+      )}
+      {w.chipCase?.opens ? <div>• Next set opens in GW{w.chipCase.opens}. First up: <b>{w.chipCase.chip}</b> · {briefStatus(w.chipCase)}</div> : null}
+      {w.chipCase ? <ChipBriefLines b={w.chipCase} /> : null}</>,
     },
     {
       id: "bench",

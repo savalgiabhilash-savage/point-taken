@@ -24,8 +24,10 @@ type Opt = {
   gw: number; gain: number; counts?: number; case?: ChipCase;
   captain?: Card | null; bench?: Card[]; squad?: Card[]; in?: Card[]; out?: Card[];
 };
-type Entry = {
-  chip: string; gw: number; gain: number; available: boolean; threshold?: number; half?: number; gw_type?: string;
+export const NO_RISK = "Nobody it relies on is flagged or likely to be rotated; the projections themselves can still be wrong";
+
+export type ChipEntry = {
+  chip: string; detail?: string; gw: number; gain: number; available: boolean; threshold?: number; half?: number; gw_type?: string;
   plan_gw?: number | null; play_now?: boolean; opens?: number; pending?: boolean; options: Opt[];
 };
 
@@ -85,15 +87,15 @@ const fixtureText = (r: FixtureRow, fx: ChipFixtures | null, gw: number) =>
     : `${r.club} ${versus(fx, r.club, gw)}, ${score(fx, r.club, gw, false).toFixed(1)} expected goals (${top(r.rank, "most")})`;
 
 /** The best other week, for "why this one". */
-const rival = (c: Entry, o: Opt) => c.options.filter((x) => x.gw !== o.gw).sort((a, b) => b.gain - a.gain)[0];
+const rival = (c: ChipEntry, o: Opt) => c.options.filter((x) => x.gw !== o.gw).sort((a, b) => b.gain - a.gain)[0];
 
-const discount = (c: Entry) =>
+const discount = (c: ChipEntry) =>
   c.chip === "Bench Boost" ? "some bench points would come from auto-subs anyway and later weeks are less certain" : "later weeks are less certain";
 const firm = (d: number) => (d < CLOSE ? "Close call" : d < 2 * CLOSE ? "Fairly clear" : "Clear call");
 
 /** How firm the call is: play = its lead over the next-best week, hold = its distance from the bar.
  *  null = held for another reason (the worker's own detail line says which). */
-export function firmness(c: Entry): string | null {
+export function firmness(c: ChipEntry): string | null {
   const planned = chipStatus(c) !== "hold";
   const best = c.options.find((o) => o.gw === (planned ? c.plan_gw ?? c.gw : c.gw)) ?? c.options[0];
   if (planned) {
@@ -112,7 +114,7 @@ export function firmness(c: Entry): string | null {
 }
 
 /** The reasons for (or against) one week, most important first. */
-export function reasons(c: Entry, o: Opt, fx: ChipFixtures | null, gws: number[]): string[] {
+export function reasons(c: ChipEntry, o: Opt, fx: ChipFixtures | null, gws: number[]): string[] {
   const k = o.case;
   if (!k) return [];
   const out: string[] = [];
@@ -178,7 +180,7 @@ export function partText(p: CasePart): { label: string; note: string } {
 }
 
 /** What playing it costs. */
-export function costLines(c: Entry, o: Opt): string[] {
+export function costLines(c: ChipEntry, o: Opt): string[] {
   const bar = c.threshold ?? 0;
   const out = [bar > 0
     ? `You give up a chip worth saving for about ${bar.toFixed(1)} pts in the weeks not in view yet`
@@ -191,7 +193,7 @@ export function costLines(c: Entry, o: Opt): string[] {
 }
 
 /** Risks (most serious first), then what would change the call. */
-export function riskLines(c: Entry, o: Opt): { risks: string[]; change: string[] } {
+export function riskLines(c: ChipEntry, o: Opt): { risks: string[]; change: string[] } {
   const k = o.case;
   if (!k) return { risks: [], change: [] };
   const risks: string[] = [], change: string[] = [];
@@ -205,7 +207,7 @@ export function riskLines(c: Entry, o: Opt): { risks: string[]; change: string[]
   if (rot.length) risks.push(`Might not start: ${list(rot.slice(0, 4).map((p) => `${p.name} (${pct(p.start!)} to start)`))}`);
   if (c.chip === "Triple Captain" && k.players[0]?.blank != null) risks.push(`${k.players[0].name} scores 2 or fewer ${pct(k.players[0].blank)} of the time, which would nearly waste the chip`);
   if (c.opens && c.options.length < 6) risks.push(`Early look: only ${c.options.length} of the 19 gameweeks from GW${c.opens} are in view`);
-  if (!risks.length) risks.push("Nobody it relies on is flagged or likely to be rotated; the projections themselves can still be wrong");
+  if (!risks.length) risks.push(NO_RISK);
 
   const worst = k.alts[0];
   if (c.chip === "Triple Captain" && worst) change.push(`If ${k.players[0].name} is ruled out, ${worst.alt} takes it and the gain becomes ${sgn(worst.alt_xp)}`);

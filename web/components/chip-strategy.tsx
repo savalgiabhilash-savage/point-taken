@@ -66,6 +66,7 @@ export function ChipStrategy({
   fixtures = null,
   without = null,
   path = [],
+  start,
 }: {
   chips: ChipEntry[];
   next?: ChipEntry[]; // the GW20-38 set while still in GW1-19 (an early look)
@@ -74,6 +75,7 @@ export function ChipStrategy({
   fixtures?: ChipFixtures | null;
   without?: Moves | null; // the transfers the plan would make without its chips
   path?: Moves;
+  start?: { chip?: string; half?: string; gw?: string }; // opened from a link on another screen (lib/chip-brief.ts)
 }) {
   const byChip = (a: ChipEntry, b: ChipEntry) => ORDER.indexOf(a.chip) - ORDER.indexOf(b.chip);
   const left = chips.filter((c) => c.available).sort(byChip);
@@ -83,10 +85,11 @@ export function ChipStrategy({
   // Open on the chip to play this GW, else the next planned one, else the first you still hold.
   const rank = { now: 0, planned: 1, hold: 2, used: 3 } as const;
   const open = [...left, ...later];
-  const first = [...open].sort((a, b) => rank[chipStatus(a)] - rank[chipStatus(b)] || (a.plan_gw ?? 99) - (b.plan_gw ?? 99))[0];
+  const linked = open.find((c) => c.chip === start?.chip && (!start.half || String(c.half ?? 1) === start.half));
+  const first = linked ?? [...open].sort((a, b) => rank[chipStatus(a)] - rank[chipStatus(b)] || (a.plan_gw ?? 99) - (b.plan_gw ?? 99))[0];
   const [sel, setSel] = React.useState(first ? key(first) : "");
   const chip = open.find((c) => key(c) === sel) ?? first;
-  const [gw, setGw] = React.useState<number>(first?.gw ?? 0);
+  const [gw, setGw] = React.useState<number>((linked && Number(start?.gw)) || (first?.gw ?? 0));
   const usedLine = used.length ? (
     <p className="text-sm text-muted-foreground">
       • Already used this half: {used.map((c) => c.chip).join(", ")}

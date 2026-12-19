@@ -17,6 +17,8 @@ import { StyleRecommendation } from "@/components/play-style";
 import { PlanWeeks } from "@/components/planner";
 import { loadPlanData } from "@/lib/planner-data";
 import { current, type Chip as PlanChip, type Plan } from "@/lib/planner";
+import { ChipBriefLines, briefStatus } from "@/components/chip-brief";
+import { chipBrief, chipBriefs, type ChipPlan } from "@/lib/chip-brief";
 import { DecisionLines } from "@/components/decision-lines";
 import { Paywall, type Locked } from "@/components/paywall";
 import { proAccess } from "@/lib/billing";
@@ -350,6 +352,8 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
   const chipReco = free ? null : ((run.chip_reco as string | null) ?? transfers?.chip_reco ?? null);
   const path = free ? (transfers?.path ?? []).slice(0, 1) : (transfers?.path ?? null);
   const chips = free ? [] : (transfers?.chips ?? null);
+  const nextChips = free ? [] : chipBriefs((transfers ?? {}) as ChipPlan).filter((b) => b.opens);
+  const usedChips = (chips ?? []).filter((c) => !c.available).map((c) => c.chip);
   const hasSpecialGw = (chips ?? []).some((c) => c.gw_type === "DGW" || c.gw_type === "BGW");
 
   const toSP = (p: OptPlayer): SquadPlayer => ({
@@ -679,8 +683,10 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
           </div>
           {chips && chips.length > 0 ? (
             <ul className="space-y-2">
-              {chips.map((c) => {
+              {usedChips.length ? <li className="text-sm text-muted-foreground">• Already used this half: {usedChips.join(", ")}</li> : null}
+              {chips.filter((c) => c.available).map((c) => {
                 const status = chipStatus(c);
+                const brief = chipBrief(c as unknown as NonNullable<ChipPlan["chips"]>[number], (transfers ?? {}) as ChipPlan);
                 const isBest = status === "now" || status === "planned";
                 return (
                   <li
@@ -715,18 +721,28 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
                           </span>
                         ) : null}
                         <span>
-                          {c.available ? <>GW{c.gw} · <span className="text-foreground">{c.gain < 0 ? "−" : "+"}{Math.abs(c.gain).toFixed(1)}</span></> : null}
+                          {<>GW{c.gw} · <span className="text-foreground">{c.gain < 0 ? "−" : "+"}{Math.abs(c.gain).toFixed(1)}</span></>}
                         </span>
                       </span>
                     </div>
-                    {c.available && isBest ? (
+                    {brief ? <ChipBriefLines b={brief} className="mt-1" /> : isBest ? (
                       <div className="mt-1">
                         <DecisionLines lines={chipLines(c, pitchGw, bench.map((p) => p.fpl_id), captain?.fpl_id ?? null, info)} />
                       </div>
-                    ) : c.available ? <div className="mt-0.5 text-xs text-muted-foreground">{c.detail}</div> : null}
+                    ) : <div className="mt-0.5 text-xs text-muted-foreground">{c.detail}</div>}
                   </li>
                 );
               })}
+              {nextChips.length ? <li className="pt-1 text-sm font-semibold">Next set · from GW{nextChips[0].opens} <span className="font-normal text-muted-foreground">(an early look)</span></li> : null}
+              {nextChips.map((b) => (
+                <li key={`next-${b.chip}`} className="rounded-lg border border-border/50 bg-card px-3 py-2">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                    <span className={`text-sm font-semibold ${CHIP_STYLE[b.chip] ?? ""}`}>{b.chip}</span>
+                    <span className="text-xs tabular-nums text-muted-foreground">{briefStatus(b)}</span>
+                  </div>
+                  <ChipBriefLines b={b} className="mt-1" />
+                </li>
+              ))}
             </ul>
           ) : free ? (
             <p className="text-sm text-muted-foreground">Chip timing is part of Pro: when to play Wildcard, Free Hit, Bench Boost and Triple Captain{locked?.chips ? ` (${locked.chips} chip${locked.chips === 1 ? "" : "s"} planned for you)` : ""}.</p>
