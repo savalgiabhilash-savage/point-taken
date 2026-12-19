@@ -3,6 +3,7 @@ import type { OutcomeRange } from "@/lib/insight";
 import { BestSquadTabs } from "@/components/best-squad-tabs";
 import { opponentLabels } from "@/lib/fixtures";
 import { PageHeader } from "@/components/shell";
+import { freeHitVsBest, loadFreeHitTeam } from "@/lib/free-hit";
 
 
 import { pageMeta } from "@/lib/seo";
@@ -27,6 +28,12 @@ export default async function BestPage() {
   const capped = preds.find((p) => p.gw === upcomingGw && p.variant === "capped") ?? null;
   const uncapped = preds.find((p) => p.gw === upcomingGw && p.variant === "uncapped") ?? null;
   const opponents = upcomingGw != null ? ((await opponentLabels(supabase, [upcomingGw]))[upcomingGw] ?? {}) : undefined;
+
+  // A signed-in user with an active Free Hit sees that team first, from their saved plan.
+  const freeHit = upcomingGw != null ? await loadFreeHitTeam(upcomingGw) : null;
+  const shownIds = [...new Set([freeHit?.squad, capped?.squad, uncapped?.squad].flatMap((s) => (s ?? []).map((p) => p.fpl_id)))];
+  const { data: statusRows } = shownIds.length ? await supabase.from("players").select("fpl_id, status").in("fpl_id", shownIds) : { data: [] };
+  const statuses = Object.fromEntries((statusRows ?? []).map((r) => [r.fpl_id as number, (r.status as string | null) ?? "a"]));
 
   // Captain call: the three highest-projected starters with their simulated ranges (worker outcomes.py).
   const capPicks = (capped?.squad ?? []).filter((p) => p.is_start).sort((a, b) => b.xpn - a.xpn).slice(0, 3);
@@ -75,7 +82,14 @@ export default async function BestPage() {
       )}
 
       <div className="mt-6">
-        <BestSquadTabs capped={capped} uncapped={uncapped} opponents={opponents} />
+        <BestSquadTabs
+          capped={capped}
+          uncapped={uncapped}
+          opponents={opponents}
+          statuses={statuses}
+          freeHit={freeHit}
+          freeHitNote={freeHit && capped ? freeHitVsBest(freeHit, capped.squad) : null}
+        />
       </div>
 
       {capPicks.length > 0 && capRange.size > 0 && (

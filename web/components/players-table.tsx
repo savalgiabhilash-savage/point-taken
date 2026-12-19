@@ -94,13 +94,19 @@ const NEWS_STYLES: Record<string, { label: string; cls: string }> = {
   transfer: { label: "transfer", cls: "bg-violet-500/15 text-violet-600 ring-violet-500/30 dark:text-violet-400" },
   "off-pitch": { label: "news", cls: "bg-zinc-500/15 text-zinc-600 ring-zinc-500/30 dark:text-zinc-400" },
 };
+// Red is for what FPL itself has flagged. The topic comes from a headline, so without a flag it is only news.
+const UNFLAGGED: Record<string, string> = { "injury-risk": "fitness news", suspension: "ban news" };
 const NEWS_PRIORITY = [
   "injury-risk", "suspension", "rotation", "return-from-injury", "form-buzz", "transfer", "off-pitch",
 ];
 
-function newsBadge(news: NewsSignal): { label: string; cls: string } {
+function newsBadge(news: NewsSignal, status: string | null): { label: string; cls: string } {
   const topics = news.topics ?? [];
-  for (const t of NEWS_PRIORITY) if (topics.includes(t)) return NEWS_STYLES[t];
+  for (const t of NEWS_PRIORITY) {
+    if (!topics.includes(t)) continue;
+    if (UNFLAGGED[t] && (status ?? "a") === "a") return { ...NEWS_STYLES.rotation, label: UNFLAGGED[t] };
+    return NEWS_STYLES[t];
+  }
   if (news.sentiment === "negative")
     return { label: "news", cls: "bg-amber-500/15 text-amber-600 ring-amber-500/30 dark:text-amber-400" };
   if (news.sentiment === "positive")
@@ -108,8 +114,8 @@ function newsBadge(news: NewsSignal): { label: string; cls: string } {
   return { label: "news", cls: "bg-zinc-500/15 text-zinc-600 ring-zinc-500/30 dark:text-zinc-400" };
 }
 
-function NewsChip({ news }: { news: NewsSignal }) {
-  const b = newsBadge(news);
+function NewsChip({ news, status }: { news: NewsSignal; status: string | null }) {
+  const b = newsBadge(news, status);
   return (
     <span
       className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-medium ring-1 ring-inset ${b.cls}`}
@@ -132,7 +138,7 @@ const columns: ColumnDef<PlayerRow>[] = [
           <span className="flex items-center gap-1.5">
             <span className="font-medium">{r.web_name}</span>
             <PlayerInfo playerId={r.fpl_id} name={r.web_name} />
-            {r.news ? <NewsChip news={r.news} /> : null}
+            {r.news ? <NewsChip news={r.news} status={r.status} /> : null}
           </span>
           <span className="text-xs text-muted-foreground">{r.team?.short_name ?? ""}</span>
         </div>

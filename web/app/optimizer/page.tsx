@@ -355,7 +355,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
     position: p.position,
     team_short: p.team_short,
     now_cost: p.now_cost,
-    status: "a",
+    status: statusOf.get(p.fpl_id) ?? "a",
     is_captain: p.is_captain,
     is_vice_captain: !!p.is_vice,
     xp_next: p.xpn,
@@ -368,9 +368,10 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
 
   const { data: ownRows } = await supabase
     .from("players")
-    .select("fpl_id, selected_by_percent")
+    .select("fpl_id, selected_by_percent, status")
     .in("fpl_id", squad.map((p) => p.fpl_id));
   const ownership = new Map((ownRows ?? []).map((r) => [r.fpl_id as number, Number(r.selected_by_percent ?? 0)]));
+  const statusOf = new Map((ownRows ?? []).map((r) => [r.fpl_id as number, r.status as string | null]));
 
   const starters = squad.filter((p) => p.is_start);
   const bench = squad.filter((p) => !p.is_start).sort((a, b) => (a.bench_order ?? 9) - (b.bench_order ?? 9));

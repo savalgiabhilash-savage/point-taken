@@ -20,6 +20,15 @@ export const ONBOARDING: Step[] = [
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-19",
+    date: "19 Dec 2026",
+    title: "Your Free Hit on Best XI",
+    steps: [
+      { icon: "Shirt", title: "One Free Hit team everywhere", body: "With a Free Hit active, Best XI opens on your own team, the same one as Transfers, and says how and why it differs from the £100m team.", href: "/best", cta: "Open Best XI" },
+      { icon: "Bell", title: "Red means flagged by FPL", body: "A headline about a player's fitness now shows as amber \"fitness news\". Red \"injury\" is only for players FPL has flagged." },
+    ],
+  },
+  {
     id: "2026-12-18b",
     date: "18 Dec 2026",
     title: "Your news, saved",

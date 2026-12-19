@@ -56,7 +56,7 @@ const WHAT: Record<string, string> = {
   "/set-pieces": "Who takes penalties, corners and free kicks",
   "/market": "Price rises and falls (FPL's own predictor) and the most bought and sold",
   "/stats": "Each gameweek's average, top scores, captain, chips and Dream Team; season leaders",
-  "/best": "The best team this week and the top captain picks",
+  "/best": "The best team this week (your own Free Hit team first, if one is active) and the top captain picks",
   "/preview": "A short write-up before each deadline",
   "/accuracy": "How our predictions scored, week by week",
   "/lab": "Build your own model: 29 dials or 15 ready-made ones (Pro)",
@@ -68,8 +68,9 @@ const WHAT: Record<string, string> = {
 };
 
 const CHIPS: { label: string; cls: string; meaning: string }[] = [
-  { label: "injury", cls: "bg-rose-500/15 text-rose-600 ring-rose-500/30 dark:text-rose-400", meaning: "A knock, doubt, or fitness concern: real risk of missing out" },
-  { label: "susp.", cls: "bg-rose-500/15 text-rose-600 ring-rose-500/30 dark:text-rose-400", meaning: "Suspension news: likely unavailable" },
+  { label: "injury", cls: "bg-rose-500/15 text-rose-600 ring-rose-500/30 dark:text-rose-400", meaning: "Flagged by FPL, with injury news: real risk of missing out" },
+  { label: "fitness news", cls: "bg-amber-500/15 text-amber-600 ring-amber-500/30 dark:text-amber-400", meaning: "A headline about his fitness, but FPL lists him as available" },
+  { label: "susp.", cls: "bg-rose-500/15 text-rose-600 ring-rose-500/30 dark:text-rose-400", meaning: "Flagged by FPL, with suspension news: likely unavailable (amber \"ban news\" if not flagged)" },
   { label: "rotation", cls: "bg-amber-500/15 text-amber-600 ring-amber-500/30 dark:text-amber-400", meaning: "Squad-depth or benching risk: may not start" },
   { label: "return", cls: "bg-sky-500/15 text-sky-600 ring-sky-500/30 dark:text-sky-400", meaning: "Coming back from injury: minutes trending up" },
   { label: "buzz", cls: "bg-emerald-500/15 text-emerald-600 ring-emerald-500/30 dark:text-emerald-400", meaning: "Positive form or hype around the player" },

@@ -210,7 +210,10 @@ export async function buildInsight(playerId: number): Promise<Insight | null> {
   const news = newsRows?.[0];
   if (news) {
     const nb: string[] = [];
-    const topics = (news.topics ?? []).filter((t: string) => t !== "none");
+    const topics = (news.topics ?? [])
+      .filter((t: string) => t !== "none")
+      // A headline tag, not an injury, unless FPL has flagged him.
+      .map((t: string) => (t === "injury-risk" && (p.status ?? "a") === "a" ? "fitness news (no FPL flag)" : t));
     nb.push(`Tone: ${news.sentiment ?? "neutral"}${topics.length ? ` · ${topics.join(", ")}` : ""}`);
     if (news.summary) nb.push(news.summary);
     if (why && why.news_adj < 0) {
