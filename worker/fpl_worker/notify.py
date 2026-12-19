@@ -352,6 +352,7 @@ def email_deadline(sb) -> None:
         plan = _plan(sb, uid) or "Check your team before the deadline"
         html = (
             f"<div style='font-family:system-ui,sans-serif;max-width:520px'>"
+            f"<img src='{SUBJECT}/icon-192.png' width='48' height='48' alt='Point Taken' style='border-radius:10px;margin-bottom:12px'>"
             f"<h2 style='margin:0 0 8px'>GW{gw} deadline in {h}h {m:02d}m</h2>"
             f"<p style='font-size:16px;margin:0 0 16px'>{_esc(plan)}</p>"
             f"<p><a href='{SUBJECT}/team' style='background:#22d3ee;color:#0a1024;padding:10px 16px;border-radius:6px;"

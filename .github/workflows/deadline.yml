@@ -33,7 +33,7 @@ jobs:
       VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
       VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-      EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+      EMAIL_FROM: Point Taken <noreply@pointtakenfpl.com>
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     steps:
       - uses: actions/checkout@v4
@@ -86,7 +86,7 @@ jobs:
         run: uv run python -m fpl_worker.optimize --plan
 
       # Push: deadline reminder with the fresh plan, plus any new injury flags (needs VAPID secrets); the same
-      # reminder by email for users who opted in (needs RESEND_API_KEY + EMAIL_FROM; skipped without).
+      # reminder by email for users who opted in (needs the RESEND_API_KEY secret; skipped without).
       - name: Notify (deadline reminder + injury alerts)
         if: steps.near.outputs.go == 'true'
         continue-on-error: true

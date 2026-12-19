@@ -194,13 +194,10 @@ export function Notifications() {
           )}
         </>
       )}
-      {EMAIL_ON ? <EmailDigest /> : null}
+      <EmailDigest />
     </section>
   );
 }
-
-// Email reminders are on hold until a sending domain is set up; flip to true to show the Settings toggle.
-const EMAIL_ON = false;
 
 /** Opt-in email version of the deadline reminder (profiles.email_digest, migration 0025). */
 function EmailDigest() {
