@@ -6,22 +6,21 @@
 export type Step = { icon: string; title: string; body: string; href?: string; cta?: string };
 export type Release = { id: string; date: string; title: string; steps: Step[] };
 
-/** The setup's tour: one line for each tab (keys from lib/sections.ts). */
-export const TAB_TOUR: Record<string, string> = {
-  team: "Your squad on a pitch, what to set before the deadline, news on your players, live points and your mini-league rivals.",
-  plan: "Which transfers to make over the coming weeks, when to play each chip, and why.",
-  players: "Every player by projected points, high ceiling, form or low ownership. Compare any of them.",
-  gameweek: "The week ahead: fixtures, predicted line-ups and a preview, then stats once it's played.",
-  more: "Every feature with a search box, the Model Lab, the Guide and Settings.",
-};
-
 export const RELEASES: Release[] = [
+  {
+    id: "2026-12-20g",
+    date: "20 Dec 2026",
+    title: "A guided tour of the app",
+    steps: [
+      { icon: "Sparkles", title: "Let us show you around", body: "The tour now opens each part of the app, lights up what matters and explains it in a popup. Jump between tabs, stop to look around, or close it at any point.", href: "/setup?step=tour", cta: "Start the tour" },
+    ],
+  },
   {
     id: "2026-12-20f",
     date: "20 Dec 2026",
     title: "Set up in three steps",
     steps: [
-      { icon: "Sparkles", title: "A simpler start", body: "New accounts now connect a team, answer five questions and see where everything is. Every step can be skipped. You're already set up, but the new one-screen tour shows where things are.", href: "/setup?step=tour", cta: "Open the tour" },
+      { icon: "Sparkles", title: "A simpler start", body: "New accounts now connect a team, answer five questions and take a tour. Every step can be skipped.", href: "/guide", cta: "Open the Guide" },
     ],
   },
   {

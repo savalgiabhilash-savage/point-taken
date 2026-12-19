@@ -152,8 +152,8 @@ how much detail; short tour + page tips. Listed in the order to build. Page addr
 - [x] **PT-25 · Same chip case on every screen** — short version + link on Transfers, This week and Best XI; Ask AI answers
       from the same facts. Needs PT-20.
 - [x] **PT-26 · First-time setup** — connect team, interview, tour; each can be skipped. Replaces the nine-card popup.
-- [ ] **PT-27 · Guided tour** — six stops on the real tabs, highlighting the real item; Back, Next, Skip, resumes; example
-      data when no team is connected; start any time from More, Settings, Guide, search. Needs PT-22 to PT-24.
+- [x] **PT-27 · Guided tour** — every sub-tab in turn on the real page, the key part lit up with a popup; Back, Next, jump to a
+      tab, Look around, Close; resumes. Start from setup, More, Guide, search. Left out: example data when no team is connected.
 - [ ] **PT-28 · "Show me this page"** — a short tour of the main pages, behind the page's i. Needs PT-27.
 - [ ] **PT-29 · Interview** — several goals, the 4 risk questions, then "Keep it simple" or "Show me everything".
 - [ ] **PT-30 · Tabs that fit each user** — pages follow the goals; Settings → My tabs switches any page on or off; turned-off

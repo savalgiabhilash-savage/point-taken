@@ -148,6 +148,7 @@ export function AskBubble() {
 
       <button
         type="button"
+        data-tour="ask"
         aria-label={open ? "Close Ask AI" : "Ask AI"}
         aria-expanded={open}
         onClick={() => setOpen(!open)}

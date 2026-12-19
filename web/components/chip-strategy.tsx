@@ -127,7 +127,7 @@ export function ChipStrategy({
   );
 
   return (
-    <div className="mt-6 space-y-5">
+    <div data-tour="chips" className="mt-6 space-y-5">
       {usedLine}
       {left.length ? picker(left) : null}
       {later.length ? (

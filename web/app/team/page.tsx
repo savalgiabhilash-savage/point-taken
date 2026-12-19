@@ -211,7 +211,7 @@ export default async function TeamPage() {
       </PageHeader>
       <DataFreshness />
 
-      <div className="mt-4">
+      <div className="mt-4" data-tour="squad">
         <SquadPitch gk={byPos("GK")} def={byPos("DEF")} mid={byPos("MID")} fwd={byPos("FWD")} bench={bench} opponents={opponents} liveGw={state.fpl_entry_id != null && !fhBack ? state.gw : undefined} gw={nextGw} chip={chip} />
         {chip === "freehit" || chip === "wildcard" ? (
           <p className="mt-2 text-xs text-muted-foreground">

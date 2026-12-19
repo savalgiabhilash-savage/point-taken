@@ -625,7 +625,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
 
       <div className="mt-8 grid gap-8 lg:grid-cols-2">
         {/* Transfer path */}
-        <section>
+        <section data-tour="transfers">
           <div className="mb-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
             {free ? "This week" : "Transfer path"}
           </div>

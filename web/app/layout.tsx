@@ -5,6 +5,7 @@ import { Toaster } from "@/components/toast";
 import { SectionPills } from "@/components/shell";
 import { AskBubble } from "@/components/ask-bubble";
 import { Walkthrough } from "@/components/walkthrough";
+import { Tour } from "@/components/tour";
 import { NativeBridge } from "@/components/native-bridge";
 import "./globals.css";
 import { OG_IMAGE } from "@/lib/seo";
@@ -64,6 +65,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <MobileTabs />
         <AskBubble />
         <Walkthrough />
+        <Tour />
         <Toaster />
         <NativeBridge />
       </body>

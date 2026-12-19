@@ -93,7 +93,7 @@ export function MoreBoard() {
             ))}
             <Link href="/setup?step=tour" className={tile}>
               <Play aria-hidden className="size-5 shrink-0 text-brand" />
-              <span className="min-w-0"><span className="block text-sm font-semibold">Take the tour</span><span className="block text-xs text-muted-foreground">Where everything is, on one screen</span></span>
+              <span className="min-w-0"><span className="block text-sm font-semibold">Take the tour</span><span className="block text-xs text-muted-foreground">A popup on each page shows what it&apos;s for</span></span>
             </Link>
             <button type="button" onClick={() => openWalkthrough("new")} className={tile}>
               <Sparkles aria-hidden className="size-5 shrink-0 text-brand" />

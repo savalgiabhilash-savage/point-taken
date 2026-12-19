@@ -1,18 +1,17 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Bell, Brain, Check, ChevronDown, Loader2 } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, Loader2 } from "lucide-react";
 import { LogoMark } from "@/components/nav";
 import { PlayStyleQuiz } from "@/components/play-style";
 import { TeamUpload } from "@/components/team-upload";
 import { asDials, asGoal, asLeagues, asRisk, styleOf, type Goal, type Style } from "@/lib/play-style";
-import { SECTIONS } from "@/lib/sections";
 import { createBrowserSupabase } from "@/lib/supabase/client";
-import { LATEST_RELEASE, SETUP_SEEN, TAB_TOUR, openWalkthrough } from "@/lib/walkthrough";
+import { startTour } from "@/lib/tour";
+import { LATEST_RELEASE, SETUP_SEEN, openWalkthrough } from "@/lib/walkthrough";
 
-// First-time setup (PT-26): connect a team, answer the interview, see where things are. Every step can be skipped,
+// First-time setup (PT-26): connect a team, answer the interview, take the guided tour (components/tour.tsx). Every step can be skipped,
 // and leaving halfway is fine: the "Finish setting up" card (walkthrough.tsx) returns to the first step not done.
 
 const STEPS = ["Your team", "Your style", "The tour"];
@@ -27,7 +26,7 @@ export function teamId(text: string): number | null {
 
 type State = { userId: string | null; team: number | null; style: Style; goal: Goal | null; leagues: number[]; quizDone: boolean };
 
-export function Setup({ tourOnly }: { tourOnly: boolean }) {
+export function Setup() {
   const router = useRouter();
   const [s, setS] = React.useState<State | null>(null);
   const [step, setStep] = React.useState(0);
@@ -37,59 +36,52 @@ export function Setup({ tourOnly }: { tourOnly: boolean }) {
       const sb = createBrowserSupabase();
       const { data } = await sb.auth.getUser();
       const u = data.user;
-      if (!u) {
-        if (!tourOnly) return router.replace("/login");
-        return setS({ userId: null, team: null, style: "balanced", goal: null, leagues: [], quizDone: false });
-      }
+      if (!u) return router.replace("/login");
       const { data: p } = await sb.from("profiles").select("*").eq("id", u.id).maybeSingle();
       const team = (p?.fpl_entry_id as number | null) ?? null, quizDone = !!p?.quiz_done_at;
-      if (!tourOnly && !u.user_metadata?.onboarded) {
+      if (!u.user_metadata?.onboarded) {
         try { sessionStorage.setItem(SETUP_SEEN, "1"); } catch {}
         openWalkthrough("pending");
       }
       setS({ userId: u.id, team, style: styleOf(asDials(p?.style_dials, asRisk(p?.risk))), goal: asGoal(p?.goal), leagues: asLeagues(p?.style_dials), quizDone });
       setStep(!team ? 0 : !quizDone ? 1 : 2);
     })();
-  }, [router, tourOnly]);
+  }, [router]);
 
-  const finish = async () => {
-    if (s?.userId && !tourOnly) {
+  const finish = async (tour: boolean) => {
+    if (s?.userId) {
       try { await createBrowserSupabase().auth.updateUser({ data: { onboarded: true, seen_release: LATEST_RELEASE } }); } catch {}
       openWalkthrough("done");
     }
+    if (tour) startTour();
     router.push("/team");
   };
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col px-4 py-5 sm:px-6 sm:py-10">
       <header className="flex items-center justify-between gap-3">
-        <span className="flex items-center gap-2.5 font-display text-lg"><LogoMark className="size-8" />{tourOnly ? "The tour" : "Set up"}</span>
-        {tourOnly
-          ? <button type="button" onClick={() => (window.history.length > 1 ? router.back() : router.push("/more"))} className={quiet}>Close</button>
-          : <button type="button" onClick={finish} disabled={!s} className={quiet}>Skip setup</button>}
+        <span className="flex items-center gap-2.5 font-display text-lg"><LogoMark className="size-8" />Set up</span>
+        <button type="button" onClick={() => finish(false)} disabled={!s} className={quiet}>Skip setup</button>
       </header>
 
-      {tourOnly ? null : (
-        <ol className="mt-5 grid grid-cols-3 gap-2" aria-label="Setup steps">
-          {STEPS.map((label, i) => {
-            const done = i === 0 ? s?.team != null : i === 1 ? !!s?.quizDone : false;
-            return (
-              <li key={label}>
-                <button type="button" disabled={!s} onClick={() => setStep(i)} aria-current={i === step ? "step" : undefined} className="w-full py-1 text-left">
-                  <span className={`block h-1.5 rounded-full ${i === step ? "bg-brand" : done ? "bg-brand/50" : "bg-muted"}`} />
-                  <span className={`mt-1.5 flex items-center gap-1 text-xs ${i === step ? "font-semibold" : "text-muted-foreground"}`}>
-                    {done ? <Check aria-label="Done" className="size-3.5 shrink-0 text-brand" /> : null}{i + 1}. {label}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-      )}
+      <ol className="mt-5 grid grid-cols-3 gap-2" aria-label="Setup steps">
+        {STEPS.map((label, i) => {
+          const done = i === 0 ? s?.team != null : i === 1 ? !!s?.quizDone : false;
+          return (
+            <li key={label}>
+              <button type="button" disabled={!s} onClick={() => setStep(i)} aria-current={i === step ? "step" : undefined} className="w-full py-1 text-left">
+                <span className={`block h-1.5 rounded-full ${i === step ? "bg-brand" : done ? "bg-brand/50" : "bg-muted"}`} />
+                <span className={`mt-1.5 flex items-center gap-1 text-xs ${i === step ? "font-semibold" : "text-muted-foreground"}`}>
+                  {done ? <Check aria-label="Done" className="size-3.5 shrink-0 text-brand" /> : null}{i + 1}. {label}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
 
       <div className="mt-6 flex-1">
         {!s ? <p className="text-sm text-muted-foreground">Loading…</p>
-          : tourOnly ? <Tour />
           : step === 0 ? <TeamStep s={s} onTeam={(team) => setS({ ...s, team })} onNext={() => setStep(1)} />
           : step === 1 ? (
             <section>
@@ -106,13 +98,15 @@ export function Setup({ tourOnly }: { tourOnly: boolean }) {
               </div>
             </section>
           ) : (
-            <>
-              <Tour />
-              <div className="mt-5 flex items-center justify-between">
+            <section>
+              <h1 className="font-display text-3xl">Take a look around</h1>
+              <p className="mt-2 text-muted-foreground">We&apos;ll open each part of the app with you and say what it&apos;s for, one popup at a time. Stop whenever you like, and take it again from More.</p>
+              <button type="button" onClick={() => finish(true)} className={`${primary} mt-6 w-full`}>Start the tour</button>
+              <div className="mt-4 flex items-center justify-between">
                 <button type="button" onClick={() => setStep(1)} className={quiet}><ArrowLeft className="mr-1 size-4" />Back</button>
-                <button type="button" onClick={finish} className={primary}>Go to My Team</button>
+                <button type="button" onClick={() => finish(false)} className={quiet}>Skip the tour</button>
               </div>
-            </>
+            </section>
           )}
       </div>
     </main>
@@ -217,33 +211,6 @@ function TeamStep({ s, onTeam, onNext }: { s: State; onTeam: (id: number | null)
           ? <button type="button" onClick={() => setEditing(false)} className={quiet}>Keep my current team</button>
           : <button type="button" onClick={onNext} className={loaded ? primary : quiet}>{loaded ? "Next" : "Skip for now"}</button>}
       </div>
-    </section>
-  );
-}
-
-/** One screen: what each tab is for, then Ask AI and alerts. */
-function Tour() {
-  const row = "flex gap-3 px-4 py-3";
-  return (
-    <section>
-      <h1 className="font-display text-3xl">Where everything is</h1>
-      <p className="mt-2 text-muted-foreground">Five tabs, one for each job. You can open this again from More.</p>
-      <ul className="mt-5 divide-y divide-border/60 rounded-2xl border border-border bg-card">
-        {SECTIONS.map((t) => (
-          <li key={t.key} className={row}>
-            <t.Icon aria-hidden className="mt-0.5 size-5 shrink-0 text-brand" />
-            <div><p className="font-semibold">{t.label}</p><p className="text-sm text-muted-foreground">{TAB_TOUR[t.key]}</p></div>
-          </li>
-        ))}
-        <li className={row}>
-          <Brain aria-hidden className="mt-0.5 size-5 shrink-0 text-brand" />
-          <div><p className="font-semibold">Ask AI</p><p className="text-sm text-muted-foreground">The round button, bottom right. Ask about captains, hits or chips; it answers from the app&apos;s own numbers.</p></div>
-        </li>
-        <li className={row}>
-          <Bell aria-hidden className="mt-0.5 size-5 shrink-0 text-brand" />
-          <div><p className="font-semibold">Alerts</p><p className="text-sm text-muted-foreground">Deadlines, injuries and changes to your plan. <Link href="/settings#notifications" className="font-semibold text-brand hover:underline">Turn them on in Settings</Link></p></div>
-        </li>
-      </ul>
     </section>
   );
 }

@@ -78,7 +78,7 @@ export function ThisWeekCard({ w }: { w: ThisWeek }) {
   const ticked = items.filter((i) => done[i.id]).length;
 
   return (
-    <section className="mt-6 overflow-hidden rounded-xl border border-border bg-card">
+    <section data-tour="this-week" className="mt-6 overflow-hidden rounded-xl border border-border bg-card">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
         <div>
           <span className="inline-block -skew-x-12 bg-grad px-2 py-0.5">

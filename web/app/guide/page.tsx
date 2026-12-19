@@ -135,7 +135,7 @@ export default function GuidePage() {
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3">
-            <span className="text-sm text-muted-foreground">Prefer a tour? One screen, or just what&apos;s new:</span>
+            <span className="text-sm text-muted-foreground">Prefer to be shown? A guided tour of every page, or just what&apos;s new:</span>
             <WalkthroughButtons />
           </div>
         </section>

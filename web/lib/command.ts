@@ -48,7 +48,7 @@ export const FEATURES: Feature[] = [
   { href: "/accuracy", label: "Accuracy", where: "More › Accuracy", desc: "How our Best XI, top picks, captain and projections scored against actual points", words: "captain record crowd best xi record accuracy accurate predictions track record how good" },
   // More & settings
   { href: "/more", label: "All features", where: "More › All features", desc: "Every feature in the app, grouped by tab, with a search box", words: "more all features every feature list map where find menu sitemap" },
-  { href: "/setup?step=tour", label: "Take the tour", where: "More › Guide", desc: "What each tab is for, on one screen", words: "tour walkthrough onboarding welcome tutorial start where is everything tabs" },
+  { href: "/setup?step=tour", label: "Take the tour", where: "More › Guide", desc: "Opens each page and explains it in a popup", words: "tour walkthrough onboarding welcome tutorial start where is everything tabs" },
   { href: "/setup", label: "Set up", where: "Settings", desc: "Connect your team and answer the five questions, step by step", words: "setup set up first time start onboarding connect team quiz interview again" },
   { href: "/guide#tour", label: "What's new", where: "More › Guide", desc: "The latest changes to the app", words: "what's new whats new updates release new features changelog" },
   { href: "/guide", label: "Guide", where: "More › Guide", desc: "How the app works and what every number means", words: "guide help how works explain faq install" },
