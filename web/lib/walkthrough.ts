@@ -20,6 +20,14 @@ export const ONBOARDING: Step[] = [
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-19h",
+    date: "19 Dec 2026",
+    title: "Your own squad is back after a Free Hit",
+    steps: [
+      { icon: "Wand2", title: "Plans start from your real team", body: "Once a Free Hit week's deadline passes, transfers are planned from the squad you had before it, not the one-week team.", href: "/optimizer", cta: "See my plan" },
+    ],
+  },
+  {
     id: "2026-12-19g",
     date: "19 Dec 2026",
     title: "How good are our picks?",

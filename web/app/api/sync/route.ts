@@ -58,7 +58,10 @@ export async function POST() {
     const entry = await fpl(`entry/${entryId}/`);
     const history = await fpl(`entry/${entryId}/history/`);
     const currentEvent: number | null = entry.current_event ?? null;
-    const picksData = currentEvent ? await fpl(`entry/${entryId}/event/${currentEvent}/picks/`).catch(() => null) : null;
+    const played = currentEvent ? await fpl(`entry/${entryId}/event/${currentEvent}/picks/`).catch(() => null) : null;
+    // A Free Hit team goes back after its gameweek: save the squad owned before it (mirrors worker sync_team.py).
+    const freeHit = played?.active_chip === "freehit" && currentEvent! > 1;
+    const picksData = freeHit ? await fpl(`entry/${entryId}/event/${currentEvent! - 1}/picks/`) : played;
 
     if (!picksData?.picks?.length) {
       // Preseason: FPL keeps the squad private on the public API until GW1's deadline. Recover the
@@ -106,8 +109,8 @@ export async function POST() {
         user_id: user.id,
         fpl_entry_id: entryId,
         gw: currentEvent,
-        bank: eh.bank ?? null,
-        team_value: eh.value ?? null,
+        bank: (freeHit ? picksData.entry_history?.bank : eh.bank) ?? null,
+        team_value: (freeHit ? picksData.entry_history?.value : eh.value) ?? null,
         free_transfers: freeTransfersNext(history),
         chips_available: chipsAvailable,
         picks: picksData.picks,
@@ -120,7 +123,7 @@ export async function POST() {
 
     return Response.json({
       synced: true,
-      message: `Synced "${entry.name ?? entryId}" — ${picksData.picks.length} players, GW${currentEvent}.`,
+      message: `Synced "${entry.name ?? entryId}" — ${picksData.picks.length} players, GW${currentEvent}.${freeHit ? " Your Free Hit team has gone back, so this is your squad from before it." : ""}`,
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);

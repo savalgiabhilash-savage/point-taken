@@ -8,6 +8,7 @@ import { TeamUpload } from "@/components/team-upload";
 import { LiveGw, LiveProvider } from "@/components/live-gw";
 import { PullToRefresh } from "@/components/pull-refresh";
 import { opponentLabels } from "@/lib/fixtures";
+import { fplGet } from "@/lib/fpl-public";
 import type { OutcomeRange } from "@/lib/insight";
 import Link from "next/link";
 import { loadThisWeek } from "@/lib/this-week";
@@ -102,7 +103,7 @@ export default async function TeamPage() {
   }
 
   const els = picks.map((p) => p.element);
-  const [playersRes, projRes, thisWeek] = await Promise.all([
+  const [playersRes, projRes, thisWeek, played] = await Promise.all([
     supabase
       .from("players")
       .select("fpl_id, web_name, position, now_cost, status, team:teams(short_name)")
@@ -113,7 +114,13 @@ export default async function TeamPage() {
       .eq("model_version", MODEL)
       .in("player_id", els),
     loadThisWeek(supabase, userId, els),
+    state.fpl_entry_id != null && state.gw > 0
+      ? fplGet<{ active_chip: string | null }>(`entry/${state.fpl_entry_id}/event/${state.gw}/picks/`, 3600)
+      : null,
   ]);
+  // After a Free Hit the saved squad is the one from before it (sync_team.py); that week's points belong to the
+  // Free Hit team, which the live panel shows, so the pitch leaves them out.
+  const fhBack = played?.active_chip === "freehit";
 
   const projs = projRes.data ?? [];
   const nextGw = projs.length ? Math.min(...projs.map((p) => p.gw)) : null;
@@ -205,18 +212,23 @@ export default async function TeamPage() {
       <DataFreshness />
 
       <div className="mt-4">
-        <SquadPitch gk={byPos("GK")} def={byPos("DEF")} mid={byPos("MID")} fwd={byPos("FWD")} bench={bench} opponents={opponents} liveGw={state.fpl_entry_id != null ? state.gw : undefined} gw={nextGw} chip={chip} />
+        <SquadPitch gk={byPos("GK")} def={byPos("DEF")} mid={byPos("MID")} fwd={byPos("FWD")} bench={bench} opponents={opponents} liveGw={state.fpl_entry_id != null && !fhBack ? state.gw : undefined} gw={nextGw} chip={chip} />
         {chip === "freehit" || chip === "wildcard" ? (
           <p className="mt-2 text-xs text-muted-foreground">
             • {chip === "freehit" ? "Free Hit" : "Wildcard"} is on for GW{nextGw}: this is your squad from the last deadline. The team to enter, with its own total, is on{" "}
             <Link href="/optimizer" className="text-brand hover:underline">Transfers</Link>
+          </p>
+        ) : fhBack ? (
+          <p className="mt-2 text-xs text-muted-foreground">
+            • Your own squad, back after your GW{state.gw} Free Hit. The Free Hit team and its points are under{" "}
+            <a href="#live" className="text-brand hover:underline">GW{state.gw}</a>
           </p>
         ) : null}
       </div>
 
       <GoalStrip goal={asGoal(prof?.goal)} quizDone={!!prof?.quiz_done_at} />
       {thisWeek && <ThisWeekCard w={thisWeek} />}
-      {state.fpl_entry_id != null && <LiveGw />}
+      {state.fpl_entry_id != null && <div id="live" className="scroll-mt-20"><LiveGw /></div>}
 
       <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {stats.map((s) => (
@@ -256,7 +268,7 @@ export default async function TeamPage() {
         </ul>
       ) : (
         <p className="mt-4 text-xs text-muted-foreground">
-          Live team · GW{state.gw} — synced from your FPL account.
+          {fhBack ? `Your squad from before the GW${state.gw} Free Hit, synced from your FPL account.` : `Live team · GW${state.gw} — synced from your FPL account.`}
         </p>
       )}
 

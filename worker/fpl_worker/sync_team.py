@@ -90,11 +90,20 @@ def free_transfers_next(history: dict) -> int:
     return ft
 
 
+def owned_picks(client, entry_id: int, gw: int) -> dict:
+    """The 15 the manager owns after `gw`'s deadline, with their bank and value. A Free Hit team goes back after
+    its gameweek, so in a Free Hit week that is the week before's squad, not the team FPL shows for `gw`."""
+    picks = client._get(f"entry/{entry_id}/event/{gw}/picks/")
+    if picks and picks.get("active_chip") == "freehit" and gw > 1:
+        picks = client._get(f"entry/{entry_id}/event/{gw - 1}/picks/")
+    return picks
+
+
 def _sync_one(sb, client: FplClient, entry_id: int, user_id: str) -> None:
     entry = client._get(f"entry/{entry_id}/")
     history = client._get(f"entry/{entry_id}/history/")
     current_event = entry.get("current_event")
-    picks_data = client._get(f"entry/{entry_id}/event/{current_event}/picks/") if current_event else None
+    picks_data = owned_picks(client, entry_id, current_event) if current_event else None
 
     chips = chips_available_for(history, (current_event or 0) + 1)  # half of the next deadline
     label = user_id[:8]
@@ -128,7 +137,7 @@ def _sync_one(sb, client: FplClient, entry_id: int, user_id: str) -> None:
         "team_value": eh.get("value"),
         "free_transfers": free_transfers_next(history),
         "chips_available": chips,
-        "rank": eh.get("overall_rank"),
+        "rank": (history.get("current") or [eh])[-1].get("overall_rank"),
         "picks": picks_data.get("picks"),
     }
     sb.table("user_team_state").upsert(row, on_conflict="user_id,gw").execute()
