@@ -62,6 +62,7 @@ export const SECTIONS: Section[] = [
     // one pill; its own step bar (components/lab-shell.tsx) moves between them.
     key: "more", label: "More", Icon: Ellipsis, color: "#7dd3fc",
     pages: [
+      { href: "/more", label: "All features" },
       { href: "/guide", label: "Guide" },
       { href: "/lab", label: "Model Lab" },
       { href: "/accuracy", label: "Accuracy" },

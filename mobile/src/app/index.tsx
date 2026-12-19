@@ -29,7 +29,7 @@ const TABS = [
   { key: 'plan', label: 'Plan', ios: 'list.clipboard', android: 'assignment', home: '/optimizer', pages: ['/optimizer', '/chips', '/best', '/rate'] },
   { key: 'players', label: 'Players', ios: 'person.2', android: 'group', home: '/players', pages: ['/players', '/player', '/ceiling', '/form', '/differentials', '/compare', '/set-pieces', '/market'] },
   { key: 'gameweek', label: 'Gameweek', ios: 'calendar', android: 'calendar_month', home: '/preview', pages: ['/preview', '/fixtures', '/lineups', '/stats'] },
-  { key: 'more', label: 'More', ios: 'ellipsis', android: 'more_horiz', home: '/guide', pages: ['/guide', '/lab', '/accuracy', '/pricing', '/settings', '/docs', '/control', '/privacy', '/terms', '/refunds'] },
+  { key: 'more', label: 'More', ios: 'ellipsis', android: 'more_horiz', home: '/more', pages: ['/more', '/guide', '/lab', '/accuracy', '/pricing', '/settings', '/docs', '/control', '/privacy', '/terms', '/refunds'] },
 ] as const;
 const tabFor = (path: string) => TABS.find((t) => t.pages.some((p) => path === p || path.startsWith(p + '/')))?.key ?? null;
 

@@ -47,6 +47,7 @@ export const FEATURES: Feature[] = [
   { href: "/accuracy", label: "We said / it happened", where: "More › Accuracy", desc: "A shareable card per gameweek: our predictions against actual points", words: "we said it happened gameweek review weekly accuracy card hits misses share" },
   { href: "/accuracy", label: "Accuracy", where: "More › Accuracy", desc: "How our Best XI, top picks, captain and projections scored against actual points", words: "captain record crowd best xi record accuracy accurate predictions track record how good" },
   // More & settings
+  { href: "/more", label: "All features", where: "More › All features", desc: "Every feature in the app, grouped by tab, with a search box", words: "more all features every feature list map where find menu sitemap" },
   { href: "/guide#tour", label: "Welcome tour & what's new", where: "More › Guide", desc: "Replay the feature walkthrough or see what's new", words: "tour walkthrough onboarding welcome tutorial what's new whats new updates release new features changelog" },
   { href: "/guide", label: "Guide", where: "More › Guide", desc: "How the app works and what every number means", words: "guide help how works explain faq install" },
   { href: "/pricing", label: "Pricing", where: "More › Pricing", desc: "Free vs Pro, the 7-day trial, Pro season pass, Own-key pass, credit top-ups", words: "pricing price plans pro upgrade subscribe subscription buy pay payment cost credits top-up topup own key season pass trial free trial paywall unlock" },

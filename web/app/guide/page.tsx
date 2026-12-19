@@ -60,6 +60,7 @@ const WHAT: Record<string, string> = {
   "/preview": "A short write-up before each deadline",
   "/accuracy": "How our Best XI, top picks and captain really scored, week by week",
   "/lab": "Build your own model, set how you plan, compare plans and test them on last season (Pro)",
+  "/more": "Every feature in the app with a search box, and the Model Lab up front",
   "/guide": "This page",
   "/pricing": "Free vs Pro, and AI credits",
 };

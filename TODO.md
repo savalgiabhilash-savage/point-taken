@@ -147,7 +147,7 @@ how much detail; short tour + page tips. Listed in the order to build. Page addr
       logo open My Team. New names in search, Guide, page headers and the phone app's tab list.
 - [x] **PT-23 · One All players page** — switch: Projected, Ceiling, In form, Differentials. Nothing removed from any view;
       the four old addresses still open their view.
-- [ ] **PT-24 · More page** — every feature grouped with a one-line description and a search box; large Model Lab card;
+- [x] **PT-24 · More page** — every feature grouped with a one-line description and a search box; large Model Lab card;
       Accuracy, Guide, Pricing, Settings, Take the tour.
 - [ ] **PT-25 · Same chip case on every screen** — short version + link on Transfers, This week and Best XI; Ask AI answers
       from the same facts. Needs PT-20.

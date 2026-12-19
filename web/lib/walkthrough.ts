@@ -21,6 +21,14 @@ export const ONBOARDING: Step[] = [
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-20d",
+    date: "20 Dec 2026",
+    title: "Find anything in one place",
+    steps: [
+      { icon: "Search", title: "The new More page", body: "Every feature in the app, grouped, with one line on what it does. Type what you want to do and it finds the page. The Model Lab and the tour are there too.", href: "/more", cta: "Open More" },
+    ],
+  },
+  {
     id: "2026-12-20c",
     date: "20 Dec 2026",
     title: "One page for every player",

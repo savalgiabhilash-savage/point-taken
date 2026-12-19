@@ -33,6 +33,7 @@ export const PUBLIC_PAGES: { path: string; priority: number; freq: "hourly" | "d
   { path: "/stats", priority: 0.6, freq: "daily" },
   { path: "/accuracy", priority: 0.6, freq: "weekly" },
   { path: "/preview", priority: 0.8, freq: "daily" },
+  { path: "/more", priority: 0.5, freq: "weekly" },
   { path: "/guide", priority: 0.5, freq: "monthly" },
   { path: "/pricing", priority: 0.5, freq: "monthly" },
   { path: "/terms", priority: 0.2, freq: "monthly" },
