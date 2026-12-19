@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { SECTIONS, sectionFor, inkMix, tint, visiblePages } from "@/lib/sections";
+import { SECTIONS, sectionFor, inkMix, tint, visiblePages, pageFor } from "@/lib/sections";
 import { useOwner } from "@/lib/use-owner";
 import { AccountMenu } from "@/components/auth-button";
 import { ChevronDown } from "lucide-react";
@@ -107,9 +107,7 @@ export function Sidebar() {
             <Item s={s} active={cur?.key === s.key} vertical open={openKey === s.key} onSelect={() => setOpenKey(s.key)} />
             <ul className={`mb-2 ml-[1.375rem] mt-0.5 border-l border-border pl-3 ${openKey === s.key ? "" : "hidden"}`}>
               {visiblePages(s, owner).map((p, _i, all) => {
-                // longest match wins (/lab/decisions is Decisions, not also My model)
-                const best = all.filter((x) => path === x.href || path.startsWith(x.href + "/")).sort((a, b) => b.href.length - a.href.length)[0];
-                const on = best?.href === p.href;
+                const on = pageFor(all, path)?.href === p.href;
                 return (
                   <li key={p.href}>
                     <Link

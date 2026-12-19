@@ -8,7 +8,7 @@ import {
 import { PlayersTable } from "@/components/players-table";
 import { InstallCard } from "@/components/install-card";
 import { ModelTile } from "@/components/active-model";
-import { PageHeader } from "@/components/shell";
+import { PlayersHeader } from "@/components/players-header";
 import { DataFreshness } from "@/components/data-freshness";
 
 
@@ -222,12 +222,12 @@ export default async function PlayersPage() {
 
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6 sm:py-8">
-      <PageHeader title="All players">
+      <PlayersHeader view="/players">
         <ul>
           <li>• Projected points (xPts) for every player, adjusted for minutes, form and fixtures</li>
           <li>• Click a row for the breakdown; tap the i for the full reasoning</li>
         </ul>
-      </PageHeader>
+      </PlayersHeader>
       <DataFreshness />
 
       <InstallCard />

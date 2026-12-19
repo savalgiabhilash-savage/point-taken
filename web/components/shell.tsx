@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Info } from "lucide-react";
-import { sectionFor, tint, visiblePages } from "@/lib/sections";
+import { pageFor, sectionFor, tint, visiblePages, type Page } from "@/lib/sections";
 import { useOwner } from "@/lib/use-owner";
 import { NewsBadge } from "@/components/player-news";
 
@@ -89,9 +89,8 @@ export function SectionPills() {
   );
 }
 
-function SubTabs({ pages, path, className }: { pages: { href: string; label: string }[]; path: string; className: string }) {
-  // The longest matching page is the active one (/lab/decisions is Decisions, not also My model at /lab).
-  const current = pages.filter((p) => path === p.href || path.startsWith(p.href + "/")).sort((a, b) => b.href.length - a.href.length)[0]?.href;
+function SubTabs({ pages, path, className }: { pages: Page[]; path: string; className: string }) {
+  const current = pageFor(pages, path)?.href;
   // Bring the active page's pill fully into view (it could sit half hidden at the edge).
   const nav = React.useRef<HTMLElement>(null);
   React.useEffect(() => {

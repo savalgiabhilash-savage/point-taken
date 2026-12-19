@@ -1,4 +1,4 @@
-import { PageHeader } from "@/components/shell";
+import { PlayersHeader } from "@/components/players-header";
 import { CeilingBoard } from "@/components/ceiling-board";
 import { loadCeiling } from "@/lib/ceiling";
 import { pageMeta } from "@/lib/seo";
@@ -10,15 +10,15 @@ export const revalidate = 1800;
 export default async function CeilingPage() {
   const { players, gws } = await loadCeiling();
   return (
-    <main className="mx-auto w-full max-w-4xl px-4 py-5 sm:px-6 sm:py-8">
-      <PageHeader title="Ceiling">
+    <main className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6 sm:py-8">
+      <PlayersHeader view="/ceiling">
         <ul>
           <li>• Ceiling: the points he has at least a 1 in 10 chance of reaching</li>
           <li>• Over several gameweeks it covers the whole run together. It is lower than adding up each week&apos;s ceiling, because big weeks rarely all land</li>
           <li>• Checked on four seasons: real scores went past the ceiling about 1 time in 10, for 1 to 8 gameweeks</li>
           <li>• Good for captains, Triple Captain and chasing rivals. Your transfer plan still picks on expected points</li>
         </ul>
-      </PageHeader>
+      </PlayersHeader>
       <CeilingBoard players={players} gws={gws} />
     </main>
   );

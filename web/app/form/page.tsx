@@ -2,7 +2,7 @@ import { Notes } from "@/components/notes";
 import Link from "next/link";
 import { createSupabaseServerClient } from "@/lib/supabase";
 import { getForm, FORM_GAMES } from "@/lib/form";
-import { PageHeader } from "@/components/shell";
+import { PlayersHeader } from "@/components/players-header";
 import { NextChips, PlayerRows, ResultChips, Tags, TeamLink } from "@/components/form-bits";
 import { CardTile, Crest } from "@/components/form-cards";
 import { loadCompare } from "@/lib/compare";
@@ -28,15 +28,15 @@ export default async function FormPage({ searchParams }: { searchParams: Promise
   const hot = players.filter((p) => p.hot && cardOf.has(p.id)).sort((a, b) => b.xp - a.xp).slice(0, 10);
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-8">
-      <PageHeader title="Form">
+    <main className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6 sm:py-8">
+      <PlayersHeader view="/form">
         <ul>
           <li>• Which clubs and players are in form, from the last {FORM_GAMES} league games</li>
           <li>• Tags show what a club is doing well (or badly) compared with the rest of the league</li>
           <li>• Hot picks: in form (FPL form 5+) and among the model&apos;s top projections for the next {gws} GWs</li>
           <li>• Tap a club for its profile: results, scorers, strengths, weak spots and its hot picks</li>
         </ul>
-      </PageHeader>
+      </PlayersHeader>
 
       {hot.length ? (
         <section className="mt-6">

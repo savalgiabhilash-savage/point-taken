@@ -7,8 +7,18 @@ export type Section = {
   label: string;
   Icon: LucideIcon;
   color: string;
-  pages: { href: string; label: string; owner?: boolean }[];
+  pages: Page[];
 };
+/** `views`: other addresses that are part of the same page (the four views of All players). */
+export type Page = { href: string; label: string; owner?: boolean; views?: string[] };
+
+/** All players is one page with a switch (components/players-header.tsx); each view keeps its own address. */
+export const PLAYER_VIEWS = [
+  { href: "/players", label: "Projected", what: "Everyone, by projected points" },
+  { href: "/ceiling", label: "Ceiling", what: "Who can score the most on a good day" },
+  { href: "/form", label: "In form", what: "Clubs and players doing well lately" },
+  { href: "/differentials", label: "Differentials", what: "Low-owned players we rate highly" },
+] as const;
 
 export const SECTIONS: Section[] = [
   {
@@ -32,10 +42,7 @@ export const SECTIONS: Section[] = [
   {
     key: "players", label: "Players", Icon: Users, color: "#60a5fa",
     pages: [
-      { href: "/players", label: "All players" },
-      { href: "/ceiling", label: "Ceiling" },
-      { href: "/form", label: "Form" },
-      { href: "/differentials", label: "Differentials" },
+      { href: "/players", label: "All players", views: PLAYER_VIEWS.map((v) => v.href) },
       { href: "/compare", label: "Compare" },
       { href: "/set-pieces", label: "Set pieces" },
       { href: "/market", label: "Prices" },
@@ -66,7 +73,11 @@ export const SECTIONS: Section[] = [
 ];
 
 export const sectionFor = (path: string) =>
-  SECTIONS.find((s) => s.pages.some((p) => path === p.href || path.startsWith(p.href + "/")));
+  SECTIONS.find((s) => pageFor(s.pages, path));
+
+/** The page a path belongs to, its views and sub-pages included. */
+export const pageFor = (pages: Page[], path: string) =>
+  pages.find((p) => (p.views ?? [p.href]).some((h) => path === h || path.startsWith(h + "/")));
 
 /** A section colour used as text: mixed toward the text colour so it stays readable in both themes. */
 export const inkMix = (hex: string, pct = 70) => `color-mix(in srgb, ${hex} var(--ink, ${pct}%), var(--foreground))`;

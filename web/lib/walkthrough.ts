@@ -13,13 +13,21 @@ export const ONBOARDING: Step[] = [
   { icon: "Wand2", title: "3. Plan: your transfers", body: "The optimizer plans when to transfer, roll or take a hit over the weeks ahead. Every move shows Why it helps and how risky it is. Re-planned every 2 hours.", href: "/optimizer", cta: "See my plan" },
   { icon: "Layers", title: "4. Plan: your chips", body: "The best week for Wildcard, Free Hit, Bench Boost and Triple Captain, timed together with your transfers.", href: "/chips", cta: "Open Chips" },
   { icon: "Gauge", title: "5. Plan: rate my team", body: "A score out of 100, your 3 weakest spots and the best transfer for each. Share it with your mini-league.", href: "/rate", cta: "Rate my team" },
-  { icon: "Search", title: "6. Players", body: "Every player and how his projection is built, highest ceilings, form, differentials, compare, set-piece takers and price changes.", href: "/players", cta: "Open Players" },
+  { icon: "Search", title: "6. Players", body: "Every player and how his projection is built. Switch the view to highest ceiling, in form or differentials. Also compare, set-piece takers and price changes.", href: "/players", cta: "Open Players" },
   { icon: "CalendarCheck", title: "7. Gameweek", body: "The week ahead: a short preview, how easy each club's fixtures are, predicted line-ups, and stats once it's played.", href: "/fixtures", cta: "Open Fixtures" },
   { icon: "Brain", title: "8. Ask AI", body: "The round chat button, bottom right: ask about captains, hits or chips. It answers from the app's real numbers.", },
   { icon: "Bell", title: "9. Never miss a deadline", body: "Turn on notifications for deadline reminders, plan changes after team news and injury alerts.", href: "/settings#notifications", cta: "Turn on reminders" },
 ];
 
 export const RELEASES: Release[] = [
+  {
+    id: "2026-12-20c",
+    date: "20 Dec 2026",
+    title: "One page for every player",
+    steps: [
+      { icon: "Search", title: "Switch how you see players", body: "All players now has four views: Projected, Ceiling, In form and Differentials. Same information, one place. Old links still work.", href: "/players", cta: "Open All players" },
+    ],
+  },
   {
     id: "2026-12-20b",
     date: "20 Dec 2026",

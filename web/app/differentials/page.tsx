@@ -2,7 +2,7 @@ import { createSupabaseServerClient, MODEL_VERSION, type Position } from "@/lib/
 import { DIFFERENTIAL_OWNERSHIP } from "@/lib/insight";
 import { loadCompare } from "@/lib/compare";
 import { DifferentialsBoard, type Differential } from "@/components/differentials-board";
-import { PageHeader } from "@/components/shell";
+import { PlayersHeader } from "@/components/players-header";
 
 
 import { pageMeta } from "@/lib/seo";
@@ -153,8 +153,8 @@ export default async function DifferentialsPage() {
   });
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-8">
-      <PageHeader title="Differentials">
+    <main className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6 sm:py-8">
+      <PlayersHeader view="/differentials">
         <ul>
         <li>• Players owned by under {DIFFERENTIAL_OWNERSHIP}% whom the model rates highly over the next {HORIZON} GWs</li>
         <li>• Only players with at least a {Math.round(MIN_START * 100)}% chance to start</li>
@@ -162,7 +162,7 @@ export default async function DifferentialsPage() {
         <li>• Your Optimizer still picks on projected points; differentials get a D badge wherever they appear</li>
         <li>• Tap a card for the full player page, &quot;All details&quot; for every number, or the i for the full reasoning</li>
       </ul>
-      </PageHeader>
+      </PlayersHeader>
       <DifferentialsBoard picks={picks} horizon={HORIZON} nextGw={nextGw} />
     </main>
   );
