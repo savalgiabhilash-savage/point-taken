@@ -13,7 +13,6 @@ Tickets: PT-n. Priority P1 (do next) · P2 (soon) · P3 (when convenient). "You"
 | PT-5 | ML correction on residuals (Phase 7) | Model | P2 | 1–2 sessions |
 | PT-6 | Minutes from late team news | Model | P2 | 1 session |
 | PT-7 | Show decision accuracy to users | Web | P3 | ½ session |
-| PT-8 | Turn off auto-confirm for emails (H7) — parked | Security · you | P3 | 5 min |
 | PT-9 | Owner gate by user id, not email | Security | P2 | ½ session |
 | PT-10 | Order Dodo subscription events by time | Payments | P2 | ½ session |
 | PT-11 | Atomic projection writes | Pipeline | P3 | ½ session |
@@ -109,8 +108,8 @@ users lose points beyond the PT-1 noise band. Order: PS-1 → PS-6 → PS-2/PS-3
 
 ## Other open tickets
 
-- [ ] **PT-8 · Turn off auto-confirm for emails (H7)** — parked 2026-12-16 (was P1), you. `mailer_autoconfirm` is on, so anyone can register any
-      address. Supabase dashboard → Authentication → Email: turn on "Confirm email". Blueprint Known issues H7.
+- [x] **PT-8 · Turn off auto-confirm for emails (H7)** — done 2026-12-19: "Confirm email" is on in Supabase. Sign-up emails go
+      through Resend (noreply@pointtakenfpl.com) with the template in `supabase/templates/confirm-signup.html`.
 - [x] **PT-9 · Owner gate by user id** — the owner check matches the email address; switch to the owner's user id
       (web `lib/current-user.ts`, SQL `has_access`, `billing_is_owner`, `admin_*`).
       Done 2026-12-17 (migration 0035): `OWNER_ID` / `isOwnerUser` in the web, `owner_uid()` in the database.

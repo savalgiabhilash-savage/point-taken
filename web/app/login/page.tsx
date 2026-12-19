@@ -26,10 +26,14 @@ export default function LoginPage() {
     return () => clearTimeout(t);
   }, []);
 
-  // Coming back from a failed Google sign-in (/auth/callback sends ?error=google).
+  // Coming back from a sign-in or confirmation link that failed (/auth/callback sends ?error=signin or link).
   React.useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("error") !== "google") return;
-    const t = setTimeout(() => setMsg("Google sign-in didn't finish. Please try again."), 0);
+    const err = new URLSearchParams(window.location.search).get("error");
+    if (!err) return;
+    const text = err === "link"
+      ? "That link has expired or was already used. If you've confirmed your email, log in here."
+      : "Sign-in didn't finish. If you've just confirmed your email, log in here; otherwise try again.";
+    const t = setTimeout(() => setMsg(text), 0);
     return () => clearTimeout(t);
   }, []);
 
@@ -57,9 +61,13 @@ export default function LoginPage() {
     const sb = createBrowserSupabase();
     try {
       if (mode === "signup") {
-        const { error } = await sb.auth.signUp({ email, password });
+        const { error } = await sb.auth.signUp({
+          email,
+          password,
+          options: { emailRedirectTo: `${window.location.origin}/auth/callback?next=/team` },
+        });
         if (error) throw error;
-        setMsg("Account created. If email confirmation is on, check your inbox — otherwise sign in now.");
+        setMsg(`Check your inbox: we've sent a link to ${email}. Open it to confirm your email (look in spam too). Already have an account? Log in here.`);
         setMode("signin");
       } else {
         const { error } = await sb.auth.signInWithPassword({ email, password });
