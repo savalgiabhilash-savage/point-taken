@@ -61,7 +61,7 @@ const WHAT: Record<string, string> = {
   "/stats": "Each gameweek's average, top scores, captain, chips and Dream Team; season leaders",
   "/best": "The best team this week (your own Free Hit team first, if one is active) and the top captain picks",
   "/preview": "A short write-up before each deadline",
-  "/accuracy": "How our predictions scored, week by week",
+  "/accuracy": "How our Best XI, top picks and captain really scored, week by week",
   "/lab": "Build your own model: 29 dials or 15 ready-made ones (Pro)",
   "/lab/decisions": "How you plan: weeks ahead, hits, captain style, chip rules (Pro)",
   "/lab/plans": "Your plan next to Point Taken's (Pro)",

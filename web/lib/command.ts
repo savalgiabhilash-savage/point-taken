@@ -44,7 +44,7 @@ export const FEATURES: Feature[] = [
   { href: "/optimizer", label: "Chip played this GW", where: "My Team › Transfers", desc: "Already activated a chip in FPL? Tell the plan so it's built around it", words: "chip played active activated free hit freehit fh wildcard wc bench boost bb triple captain tc already used this week" },
   { href: "/optimizer", label: "Lock / ban players", where: "My Team › Transfers", desc: "Force a player into your plan or keep one out, then re-plan", words: "lock ban force exclude keep must have avoid optimizer plan" },
   { href: "/accuracy", label: "We said / it happened", where: "Predict › Accuracy", desc: "A shareable card per gameweek: our predictions against actual points", words: "we said it happened gameweek review weekly accuracy card hits misses share" },
-  { href: "/accuracy", label: "Accuracy", where: "Predict › Accuracy", desc: "How the predictions scored against actual points", words: "accuracy accurate predictions track record how good" },
+  { href: "/accuracy", label: "Accuracy", where: "Predict › Accuracy", desc: "How our Best XI, top picks, captain and projections scored against actual points", words: "captain record crowd best xi record accuracy accurate predictions track record how good" },
   // Help & settings
   { href: "/guide#tour", label: "Welcome tour & what's new", where: "Help › Guide", desc: "Replay the feature walkthrough or see what's new", words: "tour walkthrough onboarding welcome tutorial what's new whats new updates release new features changelog" },
   { href: "/guide", label: "Guide", where: "Help › Guide", desc: "How the app works and what every number means", words: "guide help how works explain faq install" },

@@ -3,7 +3,7 @@ import { createSupabaseServerClient } from "@/lib/supabase";
 import { createServerSupabase } from "@/lib/supabase/server";
 import Link from "next/link";
 import { LocalTime } from "@/components/local-time";
-import { ArrowRight, ChevronDown, Ruler, Target, Trophy, Crosshair } from "lucide-react";
+import { ArrowRight, ChevronDown, Crown, Ruler, Target, Trophy, Crosshair } from "lucide-react";
 import { PageHeader } from "@/components/shell";
 import { isOwner } from "@/lib/current-user";
 import { fplBootstrap } from "@/lib/fpl-public";
@@ -13,12 +13,12 @@ export const metadata = pageMeta("/accuracy", "FPL Prediction Accuracy", "How Po
 export const dynamic = "force-dynamic";
 
 // Weekly post-mortem: the app's pre-deadline predictions (prediction_log, worker predict.py) scored against the
-// points players actually scored (actual points are the only benchmark). Leads with four plain results (top-20
-// picks vs the average player, Best XI vs FPL's average manager, players put in the right order, typical miss),
-// then week by week, then the technical numbers and (owner only) data health in fold-outs.
+// points players actually scored (actual points are the only benchmark). Leads with the decisions (top-20 picks vs
+// the average player, Best XI vs FPL's average manager, our captain vs the most captained player), then the
+// projections (players put in the right order, typical miss), then week by week, then the technical numbers and (owner only) data health in fold-outs.
 
-type LogRow = { gw: number; position: string; predicted_xp: number; actual_pts: number | null; minutes: number | null };
-type GwPred = { gw: number; variant: string; predicted_pts: number | null; actual_pts: number | null; scored: boolean };
+type LogRow = { gw: number; player_id: number; position: string; predicted_xp: number; actual_pts: number | null; minutes: number | null };
+type GwPred = { gw: number; variant: string; predicted_pts: number | null; actual_pts: number | null; scored: boolean; squad: { fpl_id: number; is_captain: boolean }[] | null };
 
 const TOP = 20;
 const CALIB_FROM_GW = 6; // GW1-5 logs predate the minutes fix / weren't kept (worker predict.CALIB_FROM_GW)
@@ -85,7 +85,7 @@ export default async function AccuracyPage() {
   for (let from = 0; ; from += 1000) {
     const { data, error } = await sb
       .from("prediction_log")
-      .select("gw, position, predicted_xp, actual_pts, minutes")
+      .select("gw, player_id, position, predicted_xp, actual_pts, minutes")
       .eq("scored", true)
       .order("gw")
       .order("player_id") // unique order, so pages don't overlap or skip rows
@@ -96,7 +96,7 @@ export default async function AccuracyPage() {
   }
   const nowIso = new Date().toISOString();
   const [bestRes, lastLog, lastPlan, lastParams, lineups, news, nextDl, lastDl] = await Promise.all([
-    sb.from("gw_predictions").select("gw, variant, predicted_pts, actual_pts, scored").order("gw"),
+    sb.from("gw_predictions").select("gw, variant, predicted_pts, actual_pts, scored, squad").order("gw"),
     sb.from("prediction_log").select("updated_at").order("updated_at", { ascending: false }).limit(1),
     owner && auth.user ? authed.from("optimizer_runs").select("created_at").order("created_at", { ascending: false }).limit(1) : Promise.resolve({ data: [] as { created_at: string }[] }),
     sb.from("model_params").select("updated_at").order("updated_at", { ascending: false }).limit(1),
@@ -109,6 +109,9 @@ export default async function AccuracyPage() {
   const best = (bestRes.data ?? []) as GwPred[];
   const avgManager = new Map((boot?.events ?? []).filter((e) => e.finished).map((e) => [e.id, e.average_entry_score]));
 
+  const crowdCap = new Map((boot?.events ?? []).filter((e) => e.finished).map((e) => [e.id, e.most_captained]));
+  const nameOf = new Map((boot?.elements ?? []).map((e) => [e.id, e.web_name]));
+
   const gws = [...new Set(rows.map((r) => r.gw))].sort((a, b) => b - a);
   const perGw = gws.map((gw) => {
     const g = rows.filter((r) => r.gw === gw && r.actual_pts != null);
@@ -120,7 +123,13 @@ export default async function AccuracyPage() {
     const avgPlayer = played.reduce((x, r) => x + (r.actual_pts as number), 0) / (played.length || 1);
     const order = rightOrder(played.map((r) => r.predicted_xp), played.map((r) => r.actual_pts as number));
     const capped = best.find((b) => b.gw === gw && b.variant === "capped" && b.scored);
-    return { gw, n: g.length, ours, ceiling, avgPlayer, order, capped, avgMgr: avgManager.get(gw) ?? null };
+    // Captain: the Best XI's (fixed before the deadline) against the player most managers captained. Points before doubling.
+    const ptsOf = (id: number | null | undefined) => (id == null ? null : g.find((r) => r.player_id === id)?.actual_pts ?? null);
+    const capId = capped?.squad?.find((p) => p.is_captain)?.fpl_id, crowdId = crowdCap.get(gw);
+    const capPts = ptsOf(capId), crowdPts = ptsOf(crowdId);
+    const cap = capPts != null && crowdPts != null
+      ? { pts: capPts, crowd: crowdPts, same: capId === crowdId, name: nameOf.get(capId!) ?? "Ours", crowdName: nameOf.get(crowdId!) ?? "the crowd's" } : null;
+    return { gw, cap, n: g.length, ours, ceiling, avgPlayer, order, capped, avgMgr: avgManager.get(gw) ?? null };
   });
 
   // Headline numbers: gameweeks from CALIB_FROM_GW (earlier logs predate the minutes fix).
@@ -136,6 +145,10 @@ export default async function AccuracyPage() {
   const xiBeat = xiWeeks.filter((g) => (g.capped!.actual_pts as number) > (g.avgMgr as number)).length;
   const xiPts = mean(xiWeeks.map((g) => g.capped!.actual_pts as number));
   const mgrPts = mean(xiWeeks.map((g) => g.avgMgr as number));
+
+  const caps = valid.flatMap((g) => (g.cap ? [g.cap] : []));
+  const capSame = caps.filter((c) => c.same).length;
+  const capBetter = caps.filter((c) => !c.same && c.pts > c.crowd).length, capWorse = caps.filter((c) => !c.same && c.pts < c.crowd).length;
 
   const byPos = ["GK", "DEF", "MID", "FWD"].map((pos) => {
     const g = rows.filter((r) => r.position === pos && r.actual_pts != null && r.gw >= CALIB_FROM_GW);
@@ -156,9 +169,12 @@ export default async function AccuracyPage() {
   const f3 = (x: number) => x.toFixed(3);
   const maxBar = Math.max(1, ...valid.map((g) => g.ceiling));
 
-  const tiles = [
-    { icon: Target, big: `${f1(top20)} pts`, h: "from our top 20 picks, per player", sub: `The average player who played scored ${f1(avgPl)}: our picks scored ${f1(top20 / (avgPl || 1))}× as much. The best possible 20 scored ${f1(ceil)}.` },
+  const picks = [
     { icon: Trophy, big: xiWeeks.length ? `${xiBeat} of ${xiWeeks.length}` : "—", h: "weeks our Best XI beat the average manager", sub: xiWeeks.length ? `${f1(xiPts)} pts a week vs ${f1(mgrPts)} for FPL's average manager. Our XI is picked fresh each week (£100m), so it shows how well we pick, not a real team's season.` : "Shows once FPL's averages load." },
+    { icon: Target, big: `${f1(top20)} pts`, h: "from our top 20 picks, per player", sub: `The average player who played scored ${f1(avgPl)}: our picks scored ${f1(top20 / (avgPl || 1))}× as much. The best possible 20 scored ${f1(ceil)}.` },
+    { icon: Crown, big: caps.length ? `${f1(mean(caps.map((c) => c.pts)))} pts` : "—", h: "a week from our captain, before doubling", sub: caps.length ? `The player most managers captained scored ${f1(mean(caps.map((c) => c.crowd)))}. Over ${caps.length} weeks we picked the same player in ${capSame}, a better one in ${capBetter} and a worse one in ${capWorse}.` : "Shows once FPL's captain data loads." },
+  ];
+  const projections = [
     { icon: Crosshair, big: `${Math.round(orderPct)}%`, h: "of player pairs put in the right order", sub: "Take any two players who played: this is how often the one we rated higher really scored more. A coin toss gets 50%." },
     { icon: Ruler, big: `±${f1(miss)}`, h: "points: the typical miss per player", sub: "Football is noisy: one goal is 4–6 points. What counts is ranking players right, above." },
   ];
@@ -176,16 +192,21 @@ export default async function AccuracyPage() {
         <p className="mt-6 text-sm text-muted-foreground">No scored gameweeks yet.</p>
       ) : (
         <>
-          <section className="mt-6 grid gap-3 sm:grid-cols-2">
-            {tiles.map((t) => (
-              <div key={t.h} className="rounded-2xl border border-border bg-card p-4">
-                <t.icon className="size-5 text-brand" />
-                <p className="mt-2 font-display text-4xl text-grad">{t.big}</p>
-                <p className="font-semibold">{t.h}</p>
-                <p className="mt-1 text-sm text-muted-foreground">{t.sub}</p>
+          {([["Our picks", picks, "md:grid-cols-3"], ["Our projections", projections, "sm:grid-cols-2"]] as const).map(([title, tiles, cols]) => (
+            <section key={title} className="mt-6">
+              <h2 className="font-display text-xl">{title}</h2>
+              <div className={`mt-3 grid gap-3 ${cols}`}>
+                {tiles.map((t) => (
+                  <div key={t.h} className="rounded-2xl border border-border bg-card p-4">
+                    <t.icon className="size-5 text-brand" />
+                    <p className="mt-2 font-display text-4xl text-grad">{t.big}</p>
+                    <p className="font-semibold">{t.h}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">{t.sub}</p>
+                  </div>
+                ))}
               </div>
-            ))}
-          </section>
+            </section>
+          ))}
 
           <section className="mt-8">
             <h2 className="font-display text-xl">Week by week</h2>
@@ -210,6 +231,7 @@ export default async function AccuracyPage() {
                       <span className="block text-xs text-muted-foreground">
                         Top 20 <b className="text-foreground">{f1(g.ours.top)}</b> vs {f1(g.avgPlayer)} average
                         {g.capped?.actual_pts != null ? <> · Best XI <b className="text-foreground">{g.capped.actual_pts}</b>{g.avgMgr != null ? <> vs {g.avgMgr} average manager</> : null}</> : null}
+                        {g.cap ? <> · Captain {g.cap.name} <b className="text-foreground">{g.cap.pts}</b>{g.cap.same ? ", same as most managers" : <> vs {g.cap.crowdName} {g.cap.crowd}</>}</> : null}
                       </span>
                     </span>
                     <span className="hidden items-center gap-1 text-xs text-brand sm:inline-flex">The card <ArrowRight className="size-3.5" /></span>

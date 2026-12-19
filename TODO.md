@@ -65,10 +65,9 @@ stop model work for the season and keep rules-v9. Reject any change that raises 
       (press-conference news, carrying injury-flag impact forward). Gate: P(start) Brier score better, fewer
       top-20 picks who don't play.
       Done 2026-12-17: line-up factor already learned live (weight 0.54, start Brier 0.098 vs 0.110). FPL flag now logged with each snapshot (migration 0038) to check flagged players' start chances next.
-- [ ] **PT-7 · Show it to users** (½ session, only alongside a model change that passed): Accuracy page leads with decision
+- [x] **PT-7 · Show it to users** (done 2026-12-19 without a model change, at the owner's request) (½ session, only alongside a model change that passed): Accuracy page leads with decision
       results ("captain beat the crowd X of Y weeks", "picks scored 2× the average"); haul % on player cards; update
       the blueprint, Guide and search index.
-      Not started: no model change passed (PT-4, PT-5 failed their gates).
 
 Order: 1–2 together first; 4 and 5 in parallel after that; 6 before the January deadlines. About 6–7 sessions in all,
 with no new running costs.

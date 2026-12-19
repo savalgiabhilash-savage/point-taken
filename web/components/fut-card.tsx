@@ -68,7 +68,7 @@ export function FutCard({ p }: { p: ComparePlayer }) {
         </div>
 
         {/* six attributes, two columns */}
-        <div className="absolute inset-x-[12cqw] top-[85cqw] grid grid-cols-2 gap-x-[6cqw] gap-y-[1.5cqw]">
+        <div className="absolute inset-x-[12cqw] top-[82.5cqw] grid grid-cols-2 gap-x-[6cqw] gap-y-[1.5cqw]">
           {ATTRS.map((a) => (
             <div key={a.key} className="flex items-baseline gap-[2cqw] leading-none">
               <span className="font-display text-[10cqw] tabular-nums">{p.attrs[a.key]}</span>
@@ -78,8 +78,9 @@ export function FutCard({ p }: { p: ComparePlayer }) {
         </div>
 
         {/* price at the point of the shield */}
-        <div className="absolute inset-x-0 top-[122cqw] text-center text-[6.5cqw] font-bold" style={{ color: t.sub }}>
+        <div className="absolute inset-x-0 top-[118.5cqw] text-center text-[6.5cqw] font-bold leading-none" style={{ color: t.sub }}>
           £{p.price.toFixed(1)}m · {t.label}
+          {p.haul != null ? <div className="mt-[1.5cqw] text-[6cqw]" title="Chance of 10 or more points next gameweek">10+ pts {Math.round(p.haul * 100)}%</div> : null}
         </div>
       </div>
     </div>

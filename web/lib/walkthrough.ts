@@ -20,6 +20,15 @@ export const ONBOARDING: Step[] = [
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-19g",
+    date: "19 Dec 2026",
+    title: "How good are our picks?",
+    steps: [
+      { icon: "Gauge", title: "Our picks, scored", body: "Accuracy now opens with the decisions: our Best XI against the average manager, our top 20, and our captain against the one most managers chose. Good weeks and bad.", href: "/accuracy", cta: "See the record" },
+      { icon: "Search", title: "Chance of 10+ on every card", body: "Player cards now show the chance of 10 or more points next gameweek.", href: "/form", cta: "See cards" },
+    ],
+  },
+  {
     id: "2026-12-19f",
     date: "19 Dec 2026",
     title: "All your mini-leagues in one place",

@@ -38,6 +38,7 @@ export type ComparePlayer = {
   xp1: number; // next GW
   xp5: number; // next 5 GWs
   start: number; // chance to start next GW, 0–1
+  haul: number | null; // chance of 10+ points next GW, 0–1 (worker outcomes.py)
   mins: number; // expected minutes per game over the next 5
   csdef5: number; // next-5 clean-sheet + DefCon points
   fdr: number | null; // average custom fixture difficulty next 5
@@ -47,7 +48,7 @@ export type ComparePlayer = {
 };
 
 // p_start, exp_minutes and n_fixtures live in the projection's components JSON (the same-named columns are empty).
-type ProjRow = { player_id: number; gw: number; x_pts: number | null; p_start: number | null; exp_minutes: number | null; n_fixtures: number | null; x_cs_pts: number | null; x_defcon_pts: number | null };
+type ProjRow = { player_id: number; gw: number; x_pts: number | null; p_start: number | null; exp_minutes: number | null; n_fixtures: number | null; x_cs_pts: number | null; x_defcon_pts: number | null; p_haul: number | null };
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
 const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -80,7 +81,7 @@ export async function loadCompare(): Promise<{ players: ComparePlayer[]; gws: nu
     for (let from = 0; ; from += 1000) {
       const { data } = await sb
         .from("projections")
-        .select("player_id, gw, x_pts, x_cs_pts, x_defcon_pts, p_start:components->p_start, exp_minutes:components->exp_minutes, n_fixtures:components->n_fixtures")
+        .select("player_id, gw, x_pts, x_cs_pts, x_defcon_pts, p_start:components->p_start, exp_minutes:components->exp_minutes, n_fixtures:components->n_fixtures, p_haul:components->range->p_haul")
         .eq("model_version", MODEL_VERSION)
         .gte("gw", nextGw)
         .lt("gw", nextGw + HORIZON)
@@ -147,6 +148,7 @@ export async function loadCompare(): Promise<{ players: ComparePlayer[]; gws: nu
       xp1: Number(nextRow?.x_pts ?? 0),
       xp5,
       start: Number(nextRow?.p_start ?? 0),
+      haul: nextRow?.p_haul ?? null,
       mins,
       csdef5,
       fdr: fdrs.length ? fdrs.reduce((a, b) => a + b, 0) / fdrs.length : null,
