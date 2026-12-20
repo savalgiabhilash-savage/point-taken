@@ -63,7 +63,7 @@ export type RivalRow = {
   lastGw: number; captain: string | null; chipsLeft: string[]; chipPlayed: string | null; winPct: number | null; // null: a history is missing
   projNext: number | null; projGwRank: number | null; projRank: number | null; // next GW: points, rank that week, league rank after it
 };
-export type KeyPlayer = { id: number; name: string; team: string; eo: number; mine: number; xp: number; impact: number };
+export type KeyPlayer = { id: number; name: string; team: string; eo: number; starts: number; caps: number; of: number; mine: number; xp: number; impact: number }; // starts / caps: how many of the `of` rivals start / captain him
 export type RivalView = {
   league: LeagueChoice; gw: number; gwsLeft: number; rows: RivalRow[];
   threats: KeyPlayer[]; edges: KeyPlayer[]; swings: KeyPlayer[]; // swings: every player past ±0.3
@@ -191,8 +191,12 @@ export async function rivalView(sb: SupabaseClient, entryId: number, league: Lea
   // Next GW has no Bench Boost or Triple Captain carried over: starters count once, the captain twice, the bench zero.
   const rivalsIdx = members.map((_, i) => i).filter((i) => i !== meIdx && squads[i]);
   const mult = (k: Picks["picks"][number]) => (k.position > 11 ? 0 : k.is_captain ? 2 : 1);
-  const eo = new Map<number, number>();
-  for (const i of rivalsIdx) for (const k of squads[i]!.picks) eo.set(k.element, (eo.get(k.element) ?? 0) + mult(k));
+  const eo = new Map<number, number>(), starts = new Map<number, number>(), caps = new Map<number, number>();
+  for (const i of rivalsIdx) for (const k of squads[i]!.picks) {
+    eo.set(k.element, (eo.get(k.element) ?? 0) + mult(k));
+    if (mult(k)) starts.set(k.element, (starts.get(k.element) ?? 0) + 1);
+    if (mult(k) === 2) caps.set(k.element, (caps.get(k.element) ?? 0) + 1);
+  }
   const n = Math.max(1, rivalsIdx.length);
   // You: your planned team for the next GW (Free Hit included) when there is one, else your last team.
   const mine = new Map(planned ? planned.map((p) => [p.id, !p.start ? 0 : p.cap ? 2 : 1])
@@ -200,7 +204,7 @@ export async function rivalView(sb: SupabaseClient, entryId: number, league: Lea
   const all = [...new Set([...eo.keys(), ...mine.keys()])].map((id) => {
     const e = (eo.get(id) ?? 0) / n, m = mine.get(id) ?? 0, x = xp.get(id) ?? 0;
     // impact: expected points this player moves you against the average rival next GW (+ helps you, − hurts you)
-    return { id, name: info.get(id)?.name ?? `#${id}`, team: info.get(id)?.team ?? "", eo: e, mine: m, xp: x, impact: (m - e) * x };
+    return { id, name: info.get(id)?.name ?? `#${id}`, team: info.get(id)?.team ?? "", eo: e, starts: starts.get(id) ?? 0, caps: caps.get(id) ?? 0, of: rivalsIdx.length, mine: m, xp: x, impact: (m - e) * x };
   });
   const swings = all.filter((p) => Math.abs(p.impact) > 0.3);
   const threats = swings.filter((p) => p.impact < 0).sort((a, b) => a.impact - b.impact).slice(0, 6);

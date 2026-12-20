@@ -25,15 +25,15 @@ function Players({ title, sub, list }: { title: string; sub: string; list: KeyPl
       <p className="text-xs text-muted-foreground">{sub}</p>
       {list.length ? (
         <table className="mt-3 w-full text-sm">
-          <thead><tr className="text-left text-[10px] uppercase tracking-wide text-muted-foreground"><th className="pb-1 font-medium">Player</th><th className="pb-1 text-right font-medium">Rivals</th><th className="pb-1 text-right font-medium">You</th><th className="pb-1 text-right font-medium">xPts</th><th className="pb-1 text-right font-medium">Swing</th></tr></thead>
+          <thead><tr className="text-left text-[10px] uppercase tracking-wide text-muted-foreground"><th className="pb-1 font-medium">Player</th><th className="pb-1 pl-3 text-right font-medium">You</th><th className="pb-1 pl-3 text-right font-medium">xPts</th><th className="pb-1 pl-3 text-right font-medium">Swing</th></tr></thead>
           <tbody>
             {list.map((p) => (
               <tr key={p.id} className="border-t border-border/60">
-                <td className="py-1.5"><Link href={playerHref(p.id, p.name)} className="hover:text-brand">{p.name}</Link> <span className="text-xs text-muted-foreground">{p.team}</span></td>
-                <td className="py-1.5 text-right font-mono tabular-nums">{Math.round(p.eo * 100)}%</td>
-                <td className="py-1.5 text-right font-mono tabular-nums">{p.mine === 0 ? "—" : p.mine === 1 ? "XI" : `×${p.mine}`}</td>
-                <td className="py-1.5 text-right font-mono tabular-nums">{p.xp.toFixed(1)}</td>
-                <td className={`py-1.5 text-right font-mono tabular-nums ${p.impact >= 0 ? "text-emerald-300" : "text-rose-300"}`}>{p.impact >= 0 ? "+" : ""}{p.impact.toFixed(1)}</td>
+                <td className="py-1.5"><Link href={playerHref(p.id, p.name)} className="hover:text-brand">{p.name}</Link> <span className="text-xs text-muted-foreground">{p.team}</span>
+                  <span className="block text-xs text-muted-foreground">{p.starts ? `${p.starts} of ${p.of} rivals start him${p.caps ? `, ${p.caps} as captain` : ""}` : "No rival starts him"}</span></td>
+                <td className="whitespace-nowrap py-1.5 pl-3 text-right text-xs">{p.mine === 0 ? "Not in XI" : p.mine === 1 ? "Starts" : "Captain"}</td>
+                <td className="whitespace-nowrap py-1.5 pl-3 text-right font-mono tabular-nums">{p.xp.toFixed(1)}</td>
+                <td className={`whitespace-nowrap py-1.5 pl-3 text-right font-mono tabular-nums ${p.impact >= 0 ? "text-emerald-300" : "text-rose-300"}`}>{p.impact >= 0 ? "+" : ""}{p.impact.toFixed(1)}</td>
               </tr>
             ))}
           </tbody>
@@ -167,8 +167,8 @@ export default async function LeaguesPage({ searchParams }: { searchParams: Prom
 
       {access ? (
       <section data-tour="threats" className="mt-6 grid gap-4 md:grid-cols-2">
-        <Players title="Threats" sub={`Players your rivals have that you don't start; swing = next-GW xPts × (your share − theirs)`} list={view.threats} />
-        <Players title="Your edges" sub="Players in your planned team that few rivals have" list={view.edges} />
+        <Players title="Threats" sub={`Players expected to gain your rivals more than you in GW${view.nextGw}. Swing = points you lose to the average rival; a captain counts twice`} list={view.threats} />
+        <Players title="Your edges" sub={`Players expected to gain you more than your rivals in GW${view.nextGw}. Swing = points you gain on the average rival; a captain counts twice`} list={view.edges} />
       </section>
       ) : (
         <Paywall title="How to catch your rivals" preview={false} lines={["How to move up: what to do this week to pass any manager you pick, and your chance of doing it", "Threats: the players your rivals have that you don't, and what each could swing", "Your edges: the players that can win you the league", "Every manager's chance to win, from thousands of simulated finishes"]} />

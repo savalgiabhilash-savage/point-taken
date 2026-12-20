@@ -85,7 +85,7 @@ export const PAGE_TOURS: Record<string, Stop[]> = {
     ["Where you stand", "Your rank, the gap to first and the weeks left to close it.", "[data-tour=rivals]"],
     ["One rival at a time", "Pick any manager to see your chance of finishing above them and what to do this week.", "#route"],
     ["The table", "Your league with projected points and rank for the coming week. On a phone, swipe sideways for captains and chips.", "[data-tour=league-table] tbody tr"],
-    ["Who could hurt you", "Threats are players your rivals have and you don't start. Edges are yours that few of them have.", "[data-tour=threats]"],
+    ["Who could hurt you", "Threats are expected to gain your rivals more than you. Edges are expected to gain you more than them.", "[data-tour=threats]"],
   ]),
 };
 
