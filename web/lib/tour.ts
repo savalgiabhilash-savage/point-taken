@@ -61,7 +61,7 @@ export const PAGE_TOURS: Record<string, Stop[]> = {
     ["Each week's moves", "Who goes out, who comes in and what it gains. \"Roll\" means save the transfer for later.", "[data-tour=transfers] li"],
   ]),
   "/chips": on("plan", "/chips", "Chips", [
-    ["Pick a chip", "Each one shows its best gameweek and the extra points it should add.", "[data-tour=chip-pick]"],
+    ["Pick a chip", "Each one shows the verdict, then the best week behind it and the points it should add.", "[data-tour=chip-pick]"],
     ["Play it or keep it", "The call for the chip you picked, and how clear-cut it is.", "[data-tour=chip-call]"],
     ["The case for that week", "The main reasons to play it then, and the biggest risk.", "[data-tour=chip-why]"],
     ["Compare the weeks", "Every week you could play it, side by side. Tap one to see its case.", "[data-tour=chip-weeks]"],

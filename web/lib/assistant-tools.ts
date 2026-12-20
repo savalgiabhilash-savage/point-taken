@@ -1,4 +1,4 @@
-import { chipStatus, keepLabel, type ChipVerdictInput } from "@/lib/chips";
+import { chipStatus, chipVerdict, type ChipVerdictInput } from "@/lib/chips";
 import { chipFacts, type ChipPlan } from "@/lib/chip-brief";
 import { proAccess } from "@/lib/billing";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -354,7 +354,7 @@ export async function runTool(name: string, input: unknown, userId = "me", clien
         // A used chip has no week or value to report (the what-if numbers the optimizer still computes for it misled
         // answers into "used in GW18").
         if (status === "used") return { chip: c.chip, status };
-        return { chip: c.chip, status: status === "hold" ? keepLabel(c).toLowerCase() : status, planned_gw: c.plan_gw ?? null, best_week_in_view: c.gw, gain_if_played_then: c.gain, gameweek_type: c.gw_type || "single" };
+        return { chip: c.chip, status: status === "hold" ? chipVerdict(c).call.toLowerCase() : status, planned_gw: c.plan_gw ?? null, best_week_in_view: c.gw, gain_if_played_then: c.gain, gameweek_type: c.gw_type || "single" };
       }),
       transfer_path: ((t.path as { gw: number; num: number; hits: number }[]) ?? []).map((s) => ({
         gw: s.gw,

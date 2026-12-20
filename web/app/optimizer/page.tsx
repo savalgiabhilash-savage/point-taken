@@ -10,7 +10,7 @@ import { OptimizeControls } from "@/components/optimize-controls";
 import { PlayerInfo } from "@/components/player-info";
 import { PageHeader } from "@/components/shell";
 import { ModelUsed } from "@/components/model-used";
-import { chipStatus, chipStatusLabel } from "@/lib/chips";
+import { chipStatus, chipVerdict } from "@/lib/chips";
 import { RECOMMENDED_HORIZON } from "@/lib/horizon";
 import { asDials, asRisk, savedCustom, DIALS, styleBlurb, styleLabel, styleOf, type Dials, type Style } from "@/lib/play-style";
 import { StyleRecommendation } from "@/components/play-style";
@@ -685,7 +685,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
             <ul className="space-y-2">
               {usedChips.length ? <li className="text-sm text-muted-foreground">• Already used this half: {usedChips.join(", ")}</li> : null}
               {chips.filter((c) => c.available).map((c) => {
-                const status = chipStatus(c);
+                const status = chipStatus(c), v = chipVerdict(c);
                 const brief = chipBrief(c as unknown as NonNullable<ChipPlan["chips"]>[number], (transfers ?? {}) as ChipPlan);
                 const isBest = status === "now" || status === "planned";
                 return (
@@ -704,7 +704,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
                         <span
                           className={`ml-1.5 text-[10px] font-normal ${status === "now" ? "font-bold text-emerald-300" : "text-muted-foreground"}`}
                         >
-                          {chipStatusLabel(c)}
+                          {v.call}
                         </span>
                       </span>
                       <span className="flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
@@ -721,7 +721,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
                           </span>
                         ) : null}
                         <span>
-                          {<>GW{c.gw} · <span className="text-foreground">{c.gain < 0 ? "−" : "+"}{Math.abs(c.gain).toFixed(1)}</span></>}
+                          {brief && v.none ? "" : v.week}
                         </span>
                       </span>
                     </div>

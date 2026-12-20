@@ -3,6 +3,7 @@
 import * as React from "react";
 import { ChevronDown } from "lucide-react";
 import { PlayerLink } from "@/components/player-link";
+import { chipVerdict } from "@/lib/chips";
 import { costLines, fixtureRows, opponents, partText, reasons, riskLines, score, weekNote, type ChipFixtures } from "@/lib/chip-case";
 import type { ChipEntry, ChipOption } from "@/components/chip-strategy";
 
@@ -40,7 +41,7 @@ function bands(fx: ChipFixtures, gws: number[], defence: boolean) {
 
 function Fixtures({ opt, fx, gws }: { opt: ChipOption; fx: ChipFixtures; gws: number[] }) {
   const rows = fixtureRows(opt, fx, gws);
-  const shown = gws.filter((g) => g >= opt.gw - 2); // so the chosen week is on screen on a phone
+  const shown = gws.filter((g) => g >= opt.gw - 2).slice(0, 10); // so the chosen week is on screen on a phone
   const steady = rows.filter((r) => r.swing.startsWith("Little change"));
   const atk = bands(fx, gws, false), def = bands(fx, gws, true);
   return (
@@ -91,7 +92,11 @@ export function ChipCaseView({ chip, opt, fixtures, gws, without, path, onWeek }
   chip: ChipEntry; opt: ChipOption; fixtures: ChipFixtures | null; gws: number[]; without: Moves | null; path: Moves; onWeek: (gw: number) => void;
 }) {
   const k = opt.case;
+  const [all, setAll] = React.useState(false);
   if (!k) return null;
+  // Many weeks (the look ahead to GW38): the five best and the one open, the rest one tap away.
+  const best5 = new Set([...chip.options].sort((a, b) => b.gain - a.gain).slice(0, 5).map((o) => o.gw));
+  const weeks = all || chip.options.length <= 8 ? chip.options : chip.options.filter((o) => best5.has(o.gw) || o.gw === opt.gw);
   const widest = Math.max(...chip.options.map((o) => Math.abs(o.gain)), 0.1);
   const big = Math.max(...k.parts.map((p) => Math.abs(p.pts)), 0.1);
   const { risks, change } = riskLines(chip, opt);
@@ -105,15 +110,15 @@ export function ChipCaseView({ chip, opt, fixtures, gws, without, path, onWeek }
   return (
     <section className="overflow-hidden rounded-2xl border border-border bg-card">
       <div data-tour="chip-why" className="px-4 py-4">
-        <h2 className="font-display text-lg">The case for GW{opt.gw}</h2>
+        <h2 className="font-display text-lg">{opt.gw !== (chip.plan_gw ?? chip.gw) ? `If you played it in GW${opt.gw}` : chipVerdict(chip).none ? `The closest week: GW${opt.gw}` : `The case for GW${opt.gw}`}</h2>
         <ul className="mt-1.5 space-y-1 text-sm">{reasons(chip, opt, fixtures, gws).map((r) => <li key={r}>• {r}</li>)}</ul>
         <p className="mt-2 text-sm"><span className="font-semibold text-amber-700 dark:text-amber-300">Main risk:</span> {risks[0]}</p>
       </div>
 
       <div data-tour="chip-weeks" className="border-t border-border/60 px-4 py-4">
-        <h3 className="text-sm font-semibold">Every week in view</h3>
+        <h3 className="text-sm font-semibold">{weeks.length < chip.options.length ? `The best of ${chip.options.length} weeks checked` : "Every week checked"}</h3>
         <ul className="mt-2 space-y-1">
-          {chip.options.map((o) => (
+          {weeks.map((o) => (
             <li key={o.gw}>
               <button
                 type="button"
@@ -133,8 +138,13 @@ export function ChipCaseView({ chip, opt, fixtures, gws, without, path, onWeek }
             </li>
           ))}
         </ul>
+        {chip.options.length > 8 ? (
+          <button type="button" onClick={() => setAll(!all)} className="mt-1 min-h-11 text-sm font-semibold text-brand hover:underline">
+            {all ? "Show only the best weeks" : `Show all ${chip.options.length} weeks`}
+          </button>
+        ) : null}
         <p className="mt-2 text-xs text-muted-foreground">Extra projected points compared with not playing it. Tap a week to see its case.
-          {chip.chip === "Wildcard" ? " Later weeks count fewer gameweeks, so their numbers aren't fully comparable." : ""}</p>
+          {chip.chip !== "Wildcard" ? "" : opt.weeks ? " Each week counts the 8 gameweeks from it (fewer near GW38)." : " Later weeks count fewer gameweeks, so their numbers aren't fully comparable."}</p>
       </div>
 
       {fixtures ? (

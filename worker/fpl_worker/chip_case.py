@@ -41,8 +41,8 @@ def fixtures(sb, gws: list[int]) -> dict:
 def player_facts(sb, ids: set[int], gws: list[int]) -> dict:
     """{(player, gw): {start, blank, haul}} and {player: {status, chance, news}} for the flagged ones."""
     by, flags, all_ids = {}, {}, sorted(ids)
-    for k in range(0, len(all_ids), 60):
-        batch = all_ids[k:k + 60]
+    for k in range(0, len(all_ids), 40):  # 40 players x 22 GWs stays under the API's 1,000-row page
+        batch = all_ids[k:k + 40]
         for r in (sb.table("projections")
                   .select("player_id, gw, s:components->p_start, b:components->range->p_blank, h:components->range->p_haul")
                   .eq("model_version", MODEL_VERSION).in_("player_id", batch).in_("gw", gws).execute().data):
@@ -137,7 +137,9 @@ def build(entry: dict, ctx: dict) -> None:
             new15 = [meta[c["fpl_id"]] for c in o["squad"]]
             real = ctx.get("wc_gw") == g
             weeks = [w for w in ctx["wc_gws"] if w >= g and w != ctx.get("fh_gw")]
-            if not real and len(weeks) < ctx["wc_min_weeks"] and ctx["wc_gws"][-1] < ctx["last_gw"]:
+            if o.get("weeks") and not real:  # look ahead to GW38: the same number of weeks from every candidate week
+                weeks = [w for w in o["weeks"] if w != ctx.get("fh_gw")]
+            elif not real and len(weeks) < ctx["wc_min_weeks"] and ctx["wc_gws"][-1] < ctx["last_gw"]:
                 case["early"] = True  # too few weeks after it in view to say anything about this week
             if real:  # the chips this rebuild is planned together with
                 case["next"] = sorted((c for c in ctx["planned"] if c["gw"] > g), key=lambda c: c["gw"])
@@ -148,7 +150,7 @@ def build(entry: dict, ctx: dict) -> None:
                 n_tot, o_tot = n_tot + a, o_tot + b
                 parts.append({"t": "week", "gw": w, "new": _r(a), "old": _r(b), "pts": _r(a - b)})
             hits = 4 * sum(ctx["wc_hits"][at[w]] - (ctx["wc_new_hits"][at[w]] if real else 0)
-                           for w in ctx["wc_gws"] if w >= g)
+                           for w in (o["weeks"] if o.get("weeks") and not real else ctx["wc_gws"]) if w >= g)
             if hits:
                 parts.append({"t": "hits", "pts": float(hits)})
             rest = o["gain"] - sum(p["pts"] for p in parts)

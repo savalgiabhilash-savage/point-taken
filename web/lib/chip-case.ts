@@ -1,6 +1,6 @@
 // The case behind a chip call (PT-20), in words. Every number comes from the optimizer's own run
 // (worker/fpl_worker/chip_case.py: option.case and transfers.chip_fixtures); no AI writes any of it.
-import { chipStatus } from "@/lib/chips";
+import { WORTH, chipStatus } from "@/lib/chips";
 
 export type CasePart = {
   t: "captain" | "bench" | "swap" | "armband" | "week" | "hits" | "follow" | "correction" | "other"; pts: number;
@@ -23,14 +23,14 @@ export type ChipFixtures = Record<string, Record<string, [string, number, number
 
 type Card = { fpl_id: number; web_name: string; position: string | null; team_short: string };
 type Opt = {
-  gw: number; gain: number; counts?: number; case?: ChipCase;
+  gw: number; gain: number; counts?: number; case?: ChipCase; weeks?: number[];
   captain?: Card | null; bench?: Card[]; squad?: Card[]; in?: Card[]; out?: Card[];
 };
 export const NO_RISK = "Nobody it relies on is flagged or likely to be rotated; the projections themselves can still be wrong";
 
 export type ChipEntry = {
   chip: string; detail?: string; gw: number; gain: number; available: boolean; threshold?: number; half?: number; gw_type?: string;
-  plan_gw?: number | null; play_now?: boolean; opens?: number; pending?: boolean; options: Opt[];
+  plan_gw?: number | null; play_now?: boolean; opens?: number; pending?: boolean; full?: boolean; options: Opt[];
 };
 
 // How often each chip paid off when played at 125 past deadlines (2023/24 to 2026/27 GW15, worker chip replay 2026-12-20):
@@ -163,6 +163,13 @@ export function firmness(c: ChipEntry): string | null {
     return `${firm(d)}: ${d.toFixed(1)} pts better than GW${r.gw}, the next best week${lose}`;
   }
   if (best.case?.early) return null;
+  if (c.full) {
+    const from = c.options[0].gw, r = rival(c, best);
+    if (best.gain < WORTH) return `No week from GW${from} to GW${last} is clearly better than playing normally. The closest is GW${best.gw} (${sgn(best.gain)})${c.chip === "Free Hit" && !c.gw_type ? ". A Blank Gameweek, once FPL confirms one, usually changes this" : ""}`;
+    if (!r) return null;
+    const near = c.options.filter((o) => o.gw !== best.gw && best.gain - o.gain < CLOSE).map((o) => `GW${o.gw}`);
+    return near.length ? `Close call: ${near.length > 4 ? `${near.length} other weeks are` : `${list(near)} ${near.length > 1 ? "are" : "is"}`} within 1 point` : `${firm(best.gain - r.gain)}: ${(best.gain - r.gain).toFixed(1)} pts better than GW${r.gw}, the next best week`;
+  }
   const bar = c.threshold ?? 0, worth = best.counts ?? best.gain, d = bar - worth;
   if (best.gain <= 0) return `Even its best week, GW${best.gw}, isn't expected to beat playing normally (${sgn(best.gain)})${bar <= 0 ? `. It expires after GW${last}` : ""}`;
   if (bar <= 0 || d <= -CLOSE) return null;
@@ -238,10 +245,10 @@ export function partText(p: CasePart): { label: string; note: string } {
 /** What playing it costs. */
 export function costLines(c: ChipEntry, o: Opt): string[] {
   const bar = c.threshold ?? 0;
-  const out = [bar > 0
+  const out = [c.full ? `One use between GW${c.opens} and GW38; playing it in GW${o.gw} means no other week gets it` : bar > 0
     ? `You give up a chip worth saving for about ${bar.toFixed(1)} pts in the weeks not in view yet`
     : `Saving it gains nothing: it expires after GW${c.half === 2 ? 38 : 19}`];
-  if (o.counts != null && Math.abs(o.counts - o.gain) >= 0.1) out.push(`${sgn(o.gain)} counts as ${sgn(o.counts)} today, because ${discount(c)}`);
+  if (!c.full && o.counts != null && Math.abs(o.counts - o.gain) >= 0.1) out.push(`${sgn(o.gain)} counts as ${sgn(o.counts)} today, because ${discount(c)}`);
   if (c.chip === "Free Hit") out.push("Your own squad comes back the week after, with your banked free transfers kept");
   if (c.chip === "Wildcard") out.push("The new squad is permanent; your banked free transfers are kept");
   out.push("You can play only one chip in a gameweek");
@@ -261,7 +268,8 @@ export function riskLines(c: ChipEntry, o: Opt): { risks: string[]; change: stri
   const rot = key.filter((p) => !p.flag && p.start != null && p.start < 0.75);
   if (rot.length) risks.push(`Might not start: ${list(rot.slice(0, 4).map((p) => `${p.name} (${pct(p.start!)} to start)`))}`);
   if (c.chip === "Triple Captain" && k.players[0]?.blank != null) risks.push(`${k.players[0].name} scores 2 or fewer ${pct(k.players[0].blank)} of the time, which would nearly waste the chip`);
-  if (c.opens && c.options.length < 6) risks.push(`Early look: only ${c.options.length} of the 19 gameweeks from GW${c.opens} are in view`);
+  if (c.full) risks.push(`Early look: GW${o.gw} is still far off, so injuries, form and moved fixtures can change it`);
+  else if (c.opens && c.options.length < 6) risks.push(`Early look: only ${c.options.length} of the 19 gameweeks from GW${c.opens} are in view`);
   if (RECORD[c.chip]) risks.push(RECORD[c.chip]);
   if (!risks.length) risks.push(NO_RISK);
 
@@ -270,7 +278,7 @@ export function riskLines(c: ChipEntry, o: Opt): { risks: string[]; change: stri
   if (c.chip === "Bench Boost" && k.parts[0]?.in) change.push(`If ${k.parts[0].in} doesn't play, the gain drops by ${k.parts[0].pts.toFixed(1)}`);
   if (squad && worst && worst.give > 0.3) change.push(`Losing ${worst.name} hurts most: the best replacement, ${worst.alt}, is ${worst.give.toFixed(1)} pts worse${c.chip === "Wildcard" && k.weeks?.length ? ` over ${k.weeks.length} week${k.weeks.length === 1 ? "" : "s"}` : ""}`);
   const r = rival(c, o), bar = c.threshold ?? 0, worth = o.counts ?? o.gain;
-  if (chipStatus(c) === "hold") {
+  if (chipStatus(c) === "hold" && !c.full) {
     if (bar > worth) change.push(`GW${o.gw} needs about ${(bar - worth).toFixed(1)} more points to be worth playing`);
   } else if (r && o.gain >= r.gain) change.push(`GW${r.gw} takes over if it gains ${(o.gain - r.gain).toFixed(1)} on GW${o.gw}`);
   if (c.half === 2 && !c.gw_type && c.chip !== "Wildcard") {

@@ -6,7 +6,7 @@ import * as React from "react";
 import { PlayerInfo } from "@/components/player-info";
 import { SquadPitch, type SquadPlayer } from "@/components/squad-pitch";
 import type { Position } from "@/lib/supabase";
-import { chipStatus, chipStatusLabel, keepLabel } from "@/lib/chips";
+import { chipStatus, chipVerdict } from "@/lib/chips";
 import { ChipCaseView, type Moves } from "@/components/chip-case";
 import { firmness, type ChipCase, type ChipFixtures } from "@/lib/chip-case";
 
@@ -30,6 +30,7 @@ export type ChipOption = {
   in?: ChipCard[];
   squad?: ChipCard[];
   counts?: number; // the gain as the plan counts it today (later weeks count for less)
+  weeks?: number[]; // look ahead to GW38: the gameweeks a Wildcard here is judged over
   case?: ChipCase; // the numbers behind it (worker chip_case.py)
 };
 export type ChipEntry = {
@@ -44,6 +45,7 @@ export type ChipEntry = {
   plan_gw?: number | null; // the week the chip schedule plays it (null = keep for later)
   play_now?: boolean;
   opens?: number; // next half's set: the gameweek it opens
+  full?: boolean; // next half's set, checked in every week to GW38
   pending?: boolean; // next half's copy, not planned yet because this half's is still held
   options: ChipOption[];
 };
@@ -55,9 +57,6 @@ const STYLE: Record<string, string> = {
   Wildcard: "text-emerald-400",
   "Free Hit": "text-amber-400",
 };
-
-/** A Wildcard with too few gameweeks after it in view: no week is worth naming yet. */
-const early = (c: ChipEntry) => !!c.options.find((o) => o.gw === c.gw)?.case?.early;
 
 const signed = (v: number) => `${v < 0 ? "−" : "+"}${Math.abs(v).toFixed(1)}`;
 
@@ -102,12 +101,14 @@ export function ChipStrategy({
   if (!chip) return <div className="mt-6">{usedLine}</div>;
   const opt = chip.options.find((o) => o.gw === gw) ?? chip.options[0];
   const status = chipStatus(chip);
-  const firm = chip.options.some((o) => o.case) && !chip.pending ? firmness(chip) : null;
+  const firm = chip.options.some((o) => o.case) && (chip.full || !chip.pending) ? firmness(chip) : null;
   const gws = [...new Set(Object.values(fixtures ?? {}).flatMap((f) => Object.keys(f).map(Number)))].sort((a, b) => a - b);
+
+  const verdict = chipVerdict(chip);
 
   const picker = (list: ChipEntry[]) => (
     <div data-tour="chip-pick" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-      {list.map((c) => (
+      {list.map((c) => { const v = chipVerdict(c); return (
         <button
           key={key(c)}
           type="button"
@@ -121,11 +122,10 @@ export function ChipStrategy({
           }`}
         >
           <div className={`font-semibold ${STYLE[c.chip] ?? ""}`}>{c.chip}</div>
-          <div className={`text-xs ${chipStatus(c) === "now" ? "font-semibold text-emerald-300" : "text-muted-foreground"}`}>
-            {early(c) ? "too early to pick a week" : `${c.pending || (c.opens && chipStatus(c) === "hold") ? `best so far GW${c.gw}` : chipStatusLabel(c)} · ${signed(c.gain)}`}
-          </div>
+          <div className={`mt-0.5 text-sm font-medium ${chipStatus(c) === "now" ? "text-emerald-700 dark:text-emerald-300" : v.none ? "text-muted-foreground" : ""}`}>{v.call}</div>
+          {v.week ? <div className="text-xs text-muted-foreground">{v.week.replace(/^./, (x) => x.toUpperCase())}</div> : null}
         </button>
-      ))}
+      ); })}
     </div>
   );
 
@@ -137,7 +137,7 @@ export function ChipStrategy({
         <div>
           <h2 className="font-display text-lg">Next set · from GW{later[0].opens ?? 20}</h2>
           <p className="mb-2 mt-0.5 text-xs text-muted-foreground">
-            An early look: only {later[0].options.length} of its 19 gameweeks in view, so expect changes
+            {later[0].full ? "Every week to GW38 checked. An early look: expect changes as fixtures and form move" : `An early look: only ${later[0].options.length} of its 19 gameweeks in view, so expect changes`}
           </p>
           {picker(later)}
         </div>
@@ -156,18 +156,17 @@ export function ChipStrategy({
                   : "border-border text-muted-foreground"
             }`}
           >
-            {chip.pending ? `Opens in GW${chip.opens}` : status === "now" ? `Play it this GW (GW${chip.gw})` : status === "planned" ? `Planned for GW${chip.plan_gw}` : keepLabel(chip)}
+            {verdict.call}
           </span>
-          <span className="text-sm font-semibold tabular-nums">
-            {early(chip) ? "Too early to pick a week" : <>{signed(chip.gain)} pts{status === "hold" ? ` at best (GW${chip.gw})` : ""}</>}
-          </span>
+          {verdict.week ? <span className="text-sm font-semibold tabular-nums">{verdict.week.replace(/^./, (x) => x.toUpperCase())}</span> : null}
           {chip.gw_type ? (
             <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[11px] font-semibold">{chip.gw_type === "DGW" ? "Double" : "Blank"} gameweek</span>
           ) : null}
         </div>
         <ul className="mt-1.5 space-y-0.5 text-sm">
           {firm ? <li>• {firm}</li> : null}
-          {firm && status === "hold" ? null : <li className="text-muted-foreground">• {chip.detail.replace(/^./, (x) => x.toUpperCase())}</li>}
+          {chip.pending ? <li>• You still hold this half&apos;s {chip.chip}; this one opens in GW{chip.opens}</li> : null}
+          {(firm && status === "hold") || chip.full ? null : <li className="text-muted-foreground">• {chip.detail.replace(/^./, (x) => x.toUpperCase())}</li>}
         </ul>
         <Notes className="mt-1">
           • Planned together with your transfers: the moves around each chip week are re-picked for it. A lead under 1 projected
@@ -197,7 +196,12 @@ export function ChipStrategy({
         </div>
       )}
 
-      {opt ? <OptionView chip={chip.chip} opt={opt} ownership={ownership} opponents={opponentsByGw[opt.gw]} /> : null}
+      {opt && verdict.none ? (
+        <details key={`${key(chip)}-${opt.gw}`}>
+          <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-brand">See what it would look like in GW{opt.gw} anyway</summary>
+          <OptionView chip={chip.chip} opt={opt} ownership={ownership} opponents={opponentsByGw[opt.gw]} />
+        </details>
+      ) : opt ? <OptionView chip={chip.chip} opt={opt} ownership={ownership} opponents={opponentsByGw[opt.gw]} /> : null}
     </div>
   );
 }
@@ -274,7 +278,7 @@ function OptionView({
           "Best used when many of your players blank or have tough fixtures",
         ]
       : [
-          `Rebuild from GW${opt.gw}: ${gain} over your planned transfers for the rest of the plan (including hits saved)`,
+          `Rebuild from GW${opt.gw}: ${gain} over your normal transfers ${opt.weeks ? `for the ${opt.weeks.length} gameweek${opt.weeks.length === 1 ? "" : "s"} from then` : "for the rest of the plan"} (including hits saved)`,
           `${outs.length} change${outs.length === 1 ? "" : "s"}, all free; the new squad is permanent`,
           "Before the deadline: activate Wildcard, then make the transfers below",
           "Budget uses your real selling prices, so the squad is affordable",

@@ -267,9 +267,9 @@ export default function GuidePage() {
               <B>Plan → Chips: each chip opens with its main reasons and main risk; tap a week to see that week&apos;s case</B>
               <B>Open the sections below it for the fixtures targeted, where the gain comes from and what would change the call</B>
               <B>Transfers, This week and Best XI show the short version, with a link to the full case; Ask AI answers from the same facts</B>
-              <B>&quot;Keep for later&quot;: you still have the chip, and no week in view is worth it yet</B>
+              <B>Each chip box gives a verdict, then the week behind it: &quot;Save it for GW28&quot; = the best week before it expires; &quot;Keep for later&quot; = the best week so far isn&apos;t worth it yet; &quot;No week worth it&quot; = nothing beats playing normally by at least 1 point</B>
               <B>A Wildcard is judged on the weeks after it: the fixtures it buys for, week by week, and the chips it sets up</B>
-              <B>Chips come in two sets, GW1–19 and GW20–38; the next set shows early so you can plan ahead</B>
+              <B>Chips come in two sets, GW1–19 and GW20–38; the next set shows early, checked in every week to GW38</B>
             </More>
             <More title="Already played a chip in FPL?">
               <B>Plan → Transfers → Chip played: pick the chip you&apos;ve activated for this deadline and the plan, pitch and captain are built around it (Pro)</B>

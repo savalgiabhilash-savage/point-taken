@@ -68,7 +68,8 @@ export default async function ChipsPage({ searchParams }: { searchParams: Promis
         <li>• The case for each chip: the fixtures it targets, where the gain comes from, every week compared, and the risks</li>
         <li>• Gains are extra projected points compared with playing that week normally</li>
         <li>• Chips are planned together with your transfers, looking ahead to the end of each half; several can be planned, each in its own week</li>
-        <li>• &quot;Keep for later&quot; = you still have it, and no week in view is worth it yet. &quot;Not worth playing yet&quot; = it expires soon, but playing it isn&apos;t expected to gain points. Chips expire after GW19 and GW38</li>
+        <li>• Each chip box gives the verdict, then the best week behind it. &quot;Save it for GW28&quot; = the best week before it expires. &quot;Keep for later&quot; = the best week so far isn&apos;t worth it yet. &quot;No week worth it&quot; = nothing beats playing normally by at least 1 point</li>
+        <li>• The GW20–38 set is checked in every week to GW38. Weeks past your plan assume you keep making your normal transfers. Chips expire after GW19 and GW38</li>
         <li>• The same verdict and reasons show on Transfers, This week, Best XI and in Ask AI</li>
         <li>• Tap the i on any player for why he&apos;s in the chip squad</li>
       </ul>
