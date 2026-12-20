@@ -4,7 +4,7 @@ import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeft, X } from "lucide-react";
 import { SECTIONS, inkMix } from "@/lib/sections";
-import { STOPS, TOUR_EVENT, TOUR_KEY, startTour, type Stop } from "@/lib/tour";
+import { PAGE_TOURS, STOPS, TOUR_EVENT, TOUR_KEY, startTour, type Stop } from "@/lib/tour";
 import { usePagesOff } from "@/lib/use-pages";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 
@@ -12,9 +12,10 @@ import { createBrowserSupabase } from "@/lib/supabase/client";
 // rest dimmed. The popup always sits right under or over that box, its arrow on it, and the two move together. The page
 // is scrolled for the reader, not by them: "Look around" is for that. "Look around" shrinks it to a small button so the page can be used, then carries on from the same stop.
 // Where you are is kept for the browser session, so a reload doesn't lose it.
+// "Show me this page" (the i in a page's header) runs the same thing over the parts of one page, and ends on leaving it.
 
 type Box = { x: number; y: number; w: number; h: number };
-type At = { i: number; paused: boolean };
+type At = { i: number; paused: boolean; page?: string; only?: number[] }; // page, only: one page's own tour, and which of its stops are there
 type Spot = { target: Box | null; tabs: Box[]; left: number; top: number; w: number; maxH: number; arrow: number; below: boolean; h: number };
 const GAP = 12;   // from the screen's edges
 const NEAR = 14;  // box to popup, room for the arrow
@@ -54,12 +55,17 @@ export function Tour() {
   const shownRef = React.useRef<Spot | null>(null); // where the last stop's box and popup were
 
   const off = usePagesOff(); // pages they turned off aren't toured
-  const stops = React.useMemo(() => STOPS.filter((s) => (signedIn || !s.signedIn) && !off.includes(s.href)), [signedIn, off]);
+  const page = at?.page, only = at?.only;
+  const stops = React.useMemo(() => {
+    if (page && PAGE_TOURS[page]) return PAGE_TOURS[page].filter((_, n) => only?.includes(n));
+    return STOPS.filter((s) => (signedIn || !s.signedIn) && !off.includes(s.href));
+  }, [signedIn, off, page, only]);
   const i = at ? Math.min(at.i, stops.length - 1) : 0;
   const stop = stops[i];
   const on = !!at && !at.paused;
 
-  const go = (next: At | null) => {
+  const go = (to: At | null) => {
+    const next = to && { ...at, ...to };
     try {
       if (next) sessionStorage.setItem(TOUR_KEY, JSON.stringify(next));
       else sessionStorage.removeItem(TOUR_KEY);
@@ -80,7 +86,7 @@ export function Tour() {
         setAt((cur) => cur ?? now);
       });
     };
-    const start = () => { arrived.current = -1; setAt(null); read(); };
+    const start = () => { arrived.current = -1; shownRef.current = null; setAt(null); read(); };
     read();
     window.addEventListener(TOUR_EVENT, start);
     return () => window.removeEventListener(TOUR_EVENT, start);
@@ -88,11 +94,15 @@ export function Tour() {
 
   // Open the stop's page. Leaving it some other way (the browser's Back) pauses the tour instead of fighting it.
   React.useEffect(() => {
+    if (page && path !== page) {
+      const t = setTimeout(() => go(null), 0);
+      return () => clearTimeout(t);
+    }
     if (!on) return;
     if (isAt(path, stop)) arrived.current = i;
     else if (arrived.current !== i) router.push(stop.href);
     else go({ i, paused: true });
-  }, [on, i, path, stop, router]);
+  }, [on, i, path, stop, router, page]);
 
   // Find the target (the page may still be loading), scroll it to where the popup fits beside it, then keep both together.
   React.useEffect(() => {
@@ -112,7 +122,7 @@ export function Tour() {
       const tabs = here ? [...document.querySelectorAll<HTMLElement>('nav[aria-label="Main"] [aria-current="page"], nav[aria-label="Section"] [aria-current="page"]')].filter(visible).map((t) => boxOf(t, 2)) : [];
 
       // The free part of the screen: under the sticky bars, over the phone tab bar.
-      const bars = [...document.querySelectorAll<HTMLElement>(".sticky.top-0, .sticky.top-14")].filter((b) => visible(b) && b.offsetWidth > vw * 0.9);
+      const bars = [...document.querySelectorAll<HTMLElement>(".sticky.top-0:not(thead), .sticky.top-14")].filter((b) => visible(b) && b.offsetWidth > vw * 0.9);
       const ceil = bars.reduce((n, b) => n + b.offsetHeight, 0) + GAP;
       const nav = [...document.querySelectorAll('nav[aria-label="Main"]')].map((n) => n.getBoundingClientRect()).find((r) => r.height > 0 && r.width > vw * 0.8 && r.top > vh / 2);
       const floor = (nav ? nav.top : vh) - GAP;
@@ -225,7 +235,7 @@ export function Tour() {
       >
         <div className="flex items-center gap-2">
           <tab.Icon aria-hidden className="size-4 shrink-0" style={{ color: inkMix(tab.color) }} />
-          <p className="min-w-0 flex-1 truncate text-xs font-semibold" style={{ color: inkMix(tab.color) }}>{stop.page === "Ask AI" ? "Ask AI" : `${tab.label} › ${stop.page}`}</p>
+          <p className="min-w-0 flex-1 truncate text-xs font-semibold" style={{ color: inkMix(tab.color) }}>{page || stop.page === "Ask AI" ? stop.page : `${tab.label} › ${stop.page}`}</p>
           <span className="text-xs tabular-nums text-muted-foreground">{i + 1} of {stops.length}</span>
           <button type="button" aria-label="Close the tour" onClick={() => go(null)} className="-mr-2 -mt-2 grid size-11 place-items-center text-muted-foreground hover:text-foreground"><X className="size-5" /></button>
         </div>
@@ -233,6 +243,11 @@ export function Tour() {
           <p className="font-display text-xl leading-tight sm:text-2xl">{stop.title}</p>
           <p className="mt-1 text-sm text-muted-foreground">{stop.body}</p>
         </div>
+        {page ? (
+          <div aria-hidden className="mt-3 flex gap-1">
+            {stops.map((s, n) => <span key={s.title} className={`h-1.5 flex-1 rounded-full ${n > i ? "bg-muted" : ""}`} style={n > i ? undefined : { backgroundColor: tab.color }} />)}
+          </div>
+        ) : (
         <div className="mt-3 flex gap-1" role="group" aria-label="Jump to a tab">
           {SECTIONS.map((s) => {
             const first = stops.findIndex((x) => x.tab === s.key), all = stops.filter((x) => x.tab === s.key).length;
@@ -245,6 +260,7 @@ export function Tour() {
             );
           })}
         </div>
+        )}
         <div className="mt-2 flex items-center gap-2">
           {i > 0 ? <button type="button" aria-label="Back" onClick={() => go({ i: i - 1, paused: false })} className="press grid size-11 shrink-0 place-items-center rounded-md border border-border"><ArrowLeft className="size-4" /></button> : null}
           <button type="button" onClick={() => go({ i, paused: true })} className="min-h-11 px-2 text-sm text-muted-foreground hover:text-foreground">Look around</button>

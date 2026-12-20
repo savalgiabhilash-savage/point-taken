@@ -73,7 +73,7 @@ export function FixtureTicker({ teams, gws, xgGws, formGames, formWeight, initia
   return (
     <div className="mt-5 space-y-4">
       {/* controls */}
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border border-border bg-card px-4 py-3">
+      <div data-tour="fixture-view" className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border border-border bg-card px-4 py-3">
         <div className="flex items-center gap-2">
           <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">View</span>
           <Seg options={VIEWS.map((x) => ({ key: x.key, label: x.label }))} value={view} onChange={(k) => setView(k as View)} />
@@ -86,7 +86,7 @@ export function FixtureTicker({ teams, gws, xgGws, formGames, formWeight, initia
       </div>
 
       {/* legend */}
-      <div className="flex flex-wrap items-center gap-2 text-xs">
+      <div data-tour="fixture-colours" className="flex flex-wrap items-center gap-2 text-xs">
         <span className="text-muted-foreground">Easiest → hardest, relative to every fixture shown:</span>
         {[...BANDS].reverse().map((b) => (
           <span key={b.label} className={`rounded px-2 py-0.5 font-semibold ${b.cls}`}>

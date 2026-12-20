@@ -154,9 +154,9 @@ how much detail; short tour + page tips. Listed in the order to build. Page addr
 - [x] **PT-26 · First-time setup** — connect team, interview, tour; each can be skipped. Replaces the nine-card popup.
 - [x] **PT-27 · Guided tour** — every sub-tab in turn on the real page, the key part lit up with a popup; Back, Next, jump to a
       tab, Look around, Close; resumes. Start from setup, More, Guide, search. Left out: example data when no team is connected.
-- [ ] **PT-28 · "Show me this page"** — a short tour of the main pages, behind the page's i. Needs PT-27.
+- [x] **PT-28 · "Show me this page"** — a short tour of the main pages, behind the page's i. Needs PT-27.
 - [x] **PT-29 · Interview** — several goals, the 4 risk questions, then "Keep it simple" or "Show me everything".
-- [x] **PT-30 · Tabs that fit each user** — pages follow the goals; Settings → My tabs switches any page on or off; turned-off
+- [x] **PT-30 · Tabs that fit each user** — pages follow the interview's page questions; Settings → My tabs switches any page on or off; turned-off
       pages stay in search and on More with one-tap Turn on. Existing accounts and skipped interviews keep everything on.
 
 ## Other open tickets

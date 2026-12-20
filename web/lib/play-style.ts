@@ -22,8 +22,51 @@ export const GOALS: Record<Goal, { label: string; links: { href: string; label: 
 
 export type Question = { q: string; options: { label: string; score: number }[] };
 
-// The interview: goals (any number of them), these four questions (one per style dial, each −1 … +1), then how much of
-// the app to show (pagesOffFor in lib/sections.ts).
+// The interview's page questions: each answer turns on one page (the `needs` in lib/sections.ts), so nobody gets a tab they
+// didn't ask for. "research" is skipped for people who just want to be told what to do.
+export type Need = "compare" | "form" | "ceiling" | "low_owned" | "fixtures" | "set_pieces" | "prices" | "lab" | "news" | "lineups" | "best" | "rate" | "review" | "stats" | "accuracy";
+export type NeedStep = "research" | "deadline" | "after";
+export const NEED_QUESTIONS: Record<NeedStep, { q: string; options: { key: Need; label: string }[] }> = {
+  research: {
+    q: "When you choose players, what do you look at?",
+    options: [
+      { key: "fixtures", label: "Who has easy games coming up" },
+      { key: "compare", label: "Two or three players side by side" },
+      { key: "form", label: "Who's in form" },
+      { key: "ceiling", label: "Who could score really big" },
+      { key: "low_owned", label: "Good players few managers own" },
+      { key: "set_pieces", label: "Who takes penalties and free kicks" },
+      { key: "prices", label: "Price rises and falls" },
+      { key: "lab", label: "My own numbers: I'd like to build a model" },
+    ],
+  },
+  deadline: {
+    q: "Before a deadline, what do you want to check?",
+    options: [
+      { key: "news", label: "Injuries and team news" },
+      { key: "lineups", label: "Who is expected to start" },
+      { key: "best", label: "The best possible team this week" },
+      { key: "rate", label: "How good my squad is, and its weak spots" },
+    ],
+  },
+  after: {
+    q: "After the games, what do you want to see?",
+    options: [
+      { key: "review", label: "How my choices did against the app's plan" },
+      { key: "stats", label: "Top scorers and stats" },
+      { key: "accuracy", label: "How often the app gets it right" },
+    ],
+  },
+};
+const ALL_NEEDS = Object.values(NEED_QUESTIONS).flatMap((x) => x.options.map((o) => o.key));
+/** The page answers saved by the last interview (style_dials.needs). */
+export function asNeeds(styleDials: unknown): Need[] {
+  const l = (styleDials as { needs?: unknown } | null)?.needs;
+  return Array.isArray(l) ? ALL_NEEDS.filter((n) => l.includes(n)) : [];
+}
+
+// The interview: goals (any number of them), how much they want to decide themselves, the page questions above, these four
+// questions (one per style dial, each −1 … +1), then their tabs to check before saving.
 export const QUIZ: Question[] = [
   {
     q: "Your captain blanks while the popular pick hauls. How does that feel?",

@@ -208,7 +208,7 @@ export function SquadPitch({
   return (
     <div className="overflow-hidden rounded-2xl border border-emerald-900/20 shadow-inner">
       {/* Team totals, in the same colours as the points bars on the cards: dark = scored, green = projected. */}
-      <div className={`grid bg-emerald-950 text-center ${liveGw != null ? "grid-cols-2" : ""}`}>
+      <div data-tour="pitch-total" className={`grid bg-emerald-950 text-center ${liveGw != null ? "grid-cols-2" : ""}`}>
         {liveGw != null ? <LiveTotal gw={liveGw} /> : null}
         <div className="bg-emerald-500 px-2 py-1 text-emerald-950" title="Projected points for this team">
           <div className="text-[11px] font-semibold leading-4">{gw != null ? `GW${gw} projected` : "Projected"}</div>

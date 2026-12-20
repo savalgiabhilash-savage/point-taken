@@ -8,11 +8,20 @@ export type Release = { id: string; date: string; title: string; steps: Step[] }
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-20i",
+    date: "20 Dec 2026",
+    title: "Only what you want to see",
+    steps: [
+      { icon: "Target", title: "A better interview", body: "It now asks what you do when choosing players, before a deadline and after the games. Each answer adds one page, and you check your tabs before saving. Choose my tabs again leaves your play style and plan as they are.", href: "/settings#play-style", cta: "Choose my tabs" },
+      { icon: "Sparkles", title: "Show me this page", body: "Tap the i by a page's title for a short tour of that page. It's on My Team, Transfers, Chips, All players, Fixtures and Rivals.", href: "/team", cta: "Open My Team" },
+    ],
+  },
+  {
     id: "2026-12-20h",
     date: "20 Dec 2026",
     title: "Your tabs, and honest chips",
     steps: [
-      { icon: "Target", title: "Only the pages you use", body: "Pick several goals in the interview, then keep it simple or see everything. Switch any page on or off in Settings. What you turn off stays in search and under More.", href: "/settings#my-tabs", cta: "Choose my tabs" },
+      { icon: "Target", title: "Only the pages you use", body: "Switch any page on or off in Settings. What you turn off stays in search and under More.", href: "/settings#my-tabs", cta: "Choose my tabs" },
       { icon: "Layers", title: "Chips: what they're really worth", body: "\"Hold\" is now \"Keep for later\". Wildcard shows what it does for the weeks after it, and each chip says how often past ones went wrong. Free Hit's gain is lowered, because one-week teams usually score less than projected.", href: "/chips", cta: "Open Chips" },
     ],
   },

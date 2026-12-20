@@ -3,9 +3,10 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Info } from "lucide-react";
-import { pageFor, sectionFor, tint, visiblePages, type Page } from "@/lib/sections";
+import { Info, Sparkles } from "lucide-react";
+import { OPTIONAL_PAGES, pageFor, sectionFor, tint, visiblePages, type Page } from "@/lib/sections";
 import { useOwner } from "@/lib/use-owner";
+import { pageStops, startPageTour } from "@/lib/tour";
 import { usePagesOff } from "@/lib/use-pages";
 import { AddTab } from "@/components/my-tabs";
 import { NewsBadge } from "@/components/player-news";
@@ -37,8 +38,9 @@ export function PageHeader({ title, right, children }: { title: React.ReactNode;
   const off = usePagesOff();
   const s = sectionFor(path);
   const color = s?.color ?? "#22d3ee";
-  const here = s && pageFor(s.pages, path);
+  const hidden = OPTIONAL_PAGES.find((p) => off.includes(p.href) && pageFor([p], path));
   const [open, setOpen] = React.useState(false);
+  const [tour, setTour] = React.useState(false); // enough of the page is there for its own short tour
   const notesId = React.useId();
   return (
     <>
@@ -61,7 +63,7 @@ export function PageHeader({ title, right, children }: { title: React.ReactNode;
                   aria-label="About this page"
                   aria-expanded={open}
                   aria-controls={notesId}
-                  onClick={() => setOpen(!open)}
+                  onClick={() => { setTour(pageStops(path).length > 1); setOpen(!open); }}
                   className={`press relative ml-2.5 inline-grid size-7 place-items-center rounded-full border align-middle after:absolute after:-inset-2 ${
                     open ? "border-transparent bg-grad" : "border-border bg-background/60 text-muted-foreground hover:text-foreground"
                   }`}
@@ -73,12 +75,19 @@ export function PageHeader({ title, right, children }: { title: React.ReactNode;
           </div>
           {right && <div className="shrink-0">{right}</div>}
         </div>
-        {children && <div id={notesId} hidden={!open} className="relative space-y-1.5 pb-5 pl-6 pr-5 text-sm text-muted-foreground [&_ul]:space-y-0.5">{children}</div>}
+        {children && <div id={notesId} hidden={!open} className="relative space-y-1.5 pb-5 pl-6 pr-5 text-sm text-muted-foreground [&_ul]:space-y-0.5">
+          {tour ? (
+            <button type="button" onClick={() => { setOpen(false); startPageTour(path); }} className="press mb-1 inline-flex min-h-11 items-center gap-2 rounded-md border border-brand/60 bg-brand-soft px-4 font-semibold text-foreground">
+              <Sparkles aria-hidden className="size-4 text-brand" /> Show me this page
+            </button>
+          ) : null}
+          {children}
+        </div>}
       </header>
       {s && visiblePages(s, owner, off, path).length > 1 && <SubTabs pages={visiblePages(s, owner, off, path)} path={path} className="mt-3 hidden md:flex" />}
-      {here && off.includes(here.href) && (
+      {hidden && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-          This page isn&apos;t in your tabs <AddTab href={here.href} label={here.label} text="Add it" />
+          This page isn&apos;t in your tabs <AddTab href={hidden.href} label={hidden.label} text="Add it" />
         </div>
       )}
     </>

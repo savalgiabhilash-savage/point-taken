@@ -196,7 +196,7 @@ function pathPlan(path: PathStep[], chips: Chip[], base: number): Plan {
 function ViewToggle({ view }: { view: "plan" | "planner" }) {
   const opts = [["plan", "Optimizer plan", "/optimizer"], ["planner", "Planner", "/optimizer?view=planner"]] as const;
   return (
-    <div role="tablist" className="mt-4 inline-flex rounded-lg border border-border bg-card p-1">
+    <div role="tablist" data-tour="planner" className="mt-4 inline-flex rounded-lg border border-border bg-card p-1">
       {opts.map(([k, label, href]) => (
         <Link key={k} href={href} role="tab" aria-selected={view === k} className={`rounded-md px-4 py-1.5 text-sm font-semibold ${view === k ? "bg-grad glow" : "text-muted-foreground hover:text-foreground"}`}>
           {label}
@@ -520,7 +520,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
         </div>
       )}
 
-      <div className="mt-5">
+      <div className="mt-5" data-tour="plan-weeks">
         <div className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
           Your squad week by week (the optimizer&apos;s transfers applied)
         </div>
@@ -555,7 +555,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
       ) : null}
 
       {gain != null && (
-        <div className="mt-5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3">
+        <div data-tour="plan-gain" className="mt-5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3">
           <span className="text-lg font-semibold text-emerald-400">
             {gain >= 0 ? "+" : ""}
             {gain.toFixed(1)} xPts
@@ -597,7 +597,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
         </div>
       )}
 
-      <div className="mt-5 rounded-2xl border border-border bg-card px-4 py-3">
+      <div data-tour="plan-why" className="mt-5 rounded-2xl border border-border bg-card px-4 py-3">
         <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Why this plan</span>
         <ul className="mt-1.5 space-y-1 text-sm text-muted-foreground">
           {rationale.slice(0, 2).map((r, i) => (

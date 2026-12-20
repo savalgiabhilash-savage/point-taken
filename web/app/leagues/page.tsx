@@ -106,7 +106,7 @@ export default async function LeaguesPage({ searchParams }: { searchParams: Prom
       {leagues.length > 1 || mineNow.length ? <MyLeagues items={mineNow} access={access} openId={view.league.id} /> : null}
 
       {leagues.length > 1 ? (
-        <div className="mt-5">
+        <div data-tour="league-pick" className="mt-5">
           <NavSelect label="League" value={`/leagues?l=${view.league.id}`} options={leagues.map((l) => ({ href: `/leagues?l=${l.id}`, label: `${l.name} (${l.members})` }))} />
         </div>
       ) : null}
@@ -127,7 +127,7 @@ export default async function LeaguesPage({ searchParams }: { searchParams: Prom
 
       {access && view.route ? <RivalRoute r={view.route} rows={view.rows} leagueId={view.league.id} nextGw={view.nextGw} gwsLeft={view.gwsLeft} /> : null}
 
-      <section className="mt-6 overflow-x-auto rounded-2xl border border-border">
+      <section data-tour="league-table" className="mt-6 overflow-x-auto rounded-2xl border border-border">
         <table className="w-full min-w-[760px] text-sm">
           <thead>
             <tr className="bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
@@ -166,7 +166,7 @@ export default async function LeaguesPage({ searchParams }: { searchParams: Prom
       </Notes>
 
       {access ? (
-      <section className="mt-6 grid gap-4 md:grid-cols-2">
+      <section data-tour="threats" className="mt-6 grid gap-4 md:grid-cols-2">
         <Players title="Threats" sub={`Players your rivals have that you don't start; swing = next-GW xPts × (your share − theirs)`} list={view.threats} />
         <Players title="Your edges" sub="Players in your planned team that few rivals have" list={view.edges} />
       </section>

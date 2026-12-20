@@ -4,7 +4,7 @@ import * as React from "react";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { OPTIONAL_PAGES } from "@/lib/sections";
 
-// Which sub-tabs this user has turned off (Settings → My tabs, or the interview's "Keep it simple"). Saved in their auth
+// Which sub-tabs this user has turned off (Settings → My tabs, or the interview). Saved in their auth
 // user_metadata.pages_off, so it follows them across devices without a database change; never set = everything on.
 // A copy in localStorage lets the menu draw right away on the next visit.
 

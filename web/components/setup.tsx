@@ -6,7 +6,7 @@ import { ArrowLeft, Check, ChevronDown, Loader2 } from "lucide-react";
 import { LogoMark } from "@/components/nav";
 import { PlayStyleQuiz } from "@/components/play-style";
 import { TeamUpload } from "@/components/team-upload";
-import { asDials, asGoals, asLeagues, asRisk, styleOf, type Goal, type Style } from "@/lib/play-style";
+import { asDials, asGoals, asLeagues, asNeeds, asRisk, styleOf, type Goal, type Need, type Style } from "@/lib/play-style";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { startTour } from "@/lib/tour";
 import { LATEST_RELEASE, SETUP_SEEN, openWalkthrough } from "@/lib/walkthrough";
@@ -24,7 +24,7 @@ export function teamId(text: string): number | null {
   return m && Number(m[1]) > 0 ? Number(m[1]) : null;
 }
 
-type State = { userId: string | null; team: number | null; style: Style; goals: Goal[]; leagues: number[]; quizDone: boolean };
+type State = { userId: string | null; team: number | null; style: Style; goals: Goal[]; needs: Need[]; leagues: number[]; quizDone: boolean };
 
 export function Setup() {
   const router = useRouter();
@@ -43,7 +43,7 @@ export function Setup() {
         try { sessionStorage.setItem(SETUP_SEEN, "1"); } catch {}
         openWalkthrough("pending");
       }
-      setS({ userId: u.id, team, style: styleOf(asDials(p?.style_dials, asRisk(p?.risk))), goals: asGoals(p?.goal, p?.style_dials), leagues: asLeagues(p?.style_dials), quizDone });
+      setS({ userId: u.id, team, style: styleOf(asDials(p?.style_dials, asRisk(p?.risk))), goals: asGoals(p?.goal, p?.style_dials), needs: asNeeds(p?.style_dials), leagues: asLeagues(p?.style_dials), quizDone });
       setStep(!team ? 0 : !quizDone ? 1 : 2);
     })();
   }, [router]);
@@ -86,9 +86,9 @@ export function Setup() {
           : step === 1 ? (
             <section>
               <h1 className="font-display text-3xl">How do you like to play?</h1>
-              <p className="mt-2 text-muted-foreground">Six quick questions. They set how bold your advice is and which pages you see. Change them any time in Settings.</p>
+              <p className="mt-2 text-muted-foreground">A few quick questions, all taps. They set how bold your advice is and which pages you see: only the ones you ask for. Change them any time in Settings.</p>
               <div className="mt-5 rounded-2xl border border-border bg-card p-4 sm:p-5">
-                <PlayStyleQuiz autoStart={!s.quizDone} style={s.style} goals={s.goals} leagues={s.leagues} done={s.quizDone} onSaved={() => { setS({ ...s, quizDone: true }); setStep(2); }} />
+                <PlayStyleQuiz autoStart={!s.quizDone} style={s.style} goals={s.goals} needs={s.needs} leagues={s.leagues} done={s.quizDone} onSaved={() => { setS({ ...s, quizDone: true }); setStep(2); }} />
               </div>
               <div className="mt-4 flex items-center justify-between">
                 <button type="button" onClick={() => setStep(0)} className={quiet}><ArrowLeft className="mr-1 size-4" />Back</button>

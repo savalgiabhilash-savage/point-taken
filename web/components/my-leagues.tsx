@@ -91,7 +91,7 @@ async function KeyPlayers({ items }: { items: Loading[] }) {
 
 export function MyLeagues({ items, access, openId }: { items: Loading[]; access: boolean; openId: number }) {
   return (
-    <section className="mt-5 rounded-2xl border border-border bg-card p-4">
+    <section data-tour="my-leagues" className="mt-5 rounded-2xl border border-border bg-card p-4">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="font-display text-lg">My leagues</h2>
         <Link href="/settings#play-style" className="shrink-0 text-xs text-brand hover:underline">{items.length ? "Change leagues" : "Choose leagues"}</Link>

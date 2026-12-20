@@ -137,6 +137,7 @@ export default function GuidePage() {
           <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3">
             <span className="text-sm text-muted-foreground">Prefer to be shown? A guided tour of every page, or just what&apos;s new:</span>
             <WalkthroughButtons />
+            <span className="w-full text-sm text-muted-foreground">For one page: tap the i by its title, then &quot;Show me this page&quot; (My Team, Transfers, Chips, All players, Fixtures, Rivals).</span>
           </div>
         </section>
 
@@ -279,8 +280,8 @@ export default function GuidePage() {
               <B>Alerts: deadline reminders; injury and news alerts within ~20 minutes for your squad, your Free Hit team and the players your plan buys; and whenever an update changes your transfers, captain, chip, Free Hit team or line-up (Pro)</B>
               <B>My Team → News keeps every alert and article about your players, by gameweek, with how each changed his projected points; All players shows everyone&apos;s. Tapping an alert opens that player&apos;s news</B>
               <B>Play style: Safe, Balanced or Bold changes how much risk your plan takes; fine-tune its four dials (captain, hits, upside, template) in Settings</B>
-              <B>Goals: pick as many as you like; they set your shortcuts on My Team and which pages you see</B>
-              <B>My tabs (Settings): turn any page on or off. What you turn off stays in search and under More</B>
+              <B>Goals: pick as many as you like; they set your shortcuts on My Team</B>
+              <B>My tabs (Settings): the interview asks what you want to see and shows only that. Answer again with &quot;Choose my tabs again&quot;, or turn any page on or off. What you turn off stays in search and under More</B>
               <B>Recommended style: Transfers, Settings and the interview show which style scored most in season replays, and switching always asks first, because it re-makes your plan</B>
               <B>Points first: a style only decides close calls. If it would give up more than 0.5 expected points a gameweek, the plan goes by expected points alone and says so</B>
               <B>Any style but Balanced shows what it costs in expected points and which of your answers caused it; tap a transfer&apos;s ⓘ for each player&apos;s likely range (floor to ceiling)</B>

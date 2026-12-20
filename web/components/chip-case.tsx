@@ -104,13 +104,13 @@ export function ChipCaseView({ chip, opt, fixtures, gws, without, path, onWeek }
   const tc = chip.chip === "Triple Captain", wc = chip.chip === "Wildcard";
   return (
     <section className="overflow-hidden rounded-2xl border border-border bg-card">
-      <div className="px-4 py-4">
+      <div data-tour="chip-why" className="px-4 py-4">
         <h2 className="font-display text-lg">The case for GW{opt.gw}</h2>
         <ul className="mt-1.5 space-y-1 text-sm">{reasons(chip, opt, fixtures, gws).map((r) => <li key={r}>• {r}</li>)}</ul>
         <p className="mt-2 text-sm"><span className="font-semibold text-amber-700 dark:text-amber-300">Main risk:</span> {risks[0]}</p>
       </div>
 
-      <div className="border-t border-border/60 px-4 py-4">
+      <div data-tour="chip-weeks" className="border-t border-border/60 px-4 py-4">
         <h3 className="text-sm font-semibold">Every week in view</h3>
         <ul className="mt-2 space-y-1">
           {chip.options.map((o) => (

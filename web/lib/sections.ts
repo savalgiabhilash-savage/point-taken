@@ -1,5 +1,5 @@
 import { Shirt, ClipboardList, Users, CalendarDays, Ellipsis, type LucideIcon } from "lucide-react";
-import type { Goal } from "@/lib/play-style";
+import type { Goal, Need } from "@/lib/play-style";
 
 // The app's 5 top-level tabs, one per job: my team, plan my moves, find players, this gameweek, everything else. Each has its own colour (header stripe and tag, active nav)
 // and pill sub-tabs. Colours are cool hues only: green, red and amber carry data meaning in this app. Page URLs are unchanged, so old links still work.
@@ -10,53 +10,53 @@ export type Section = {
   color: string;
   pages: Page[];
 };
-/** `views`: other addresses that are part of the same page (the four views of All players). `goals`: the page can be turned
- *  off, and "Keep it simple" keeps it only for these goals (no `goals` = always shown). */
-export type Page = { href: string; label: string; owner?: boolean; views?: string[]; goals?: Goal[] };
+/** `views`: other addresses that are part of the same page (the four views of All players). `needs`: the page can be turned
+ *  off, and the interview keeps it only for these goals or answers (no `needs` = always shown: one main page per tab). */
+export type Page = { href: string; label: string; owner?: boolean; views?: string[]; needs?: (Goal | Need)[] };
 
 /** All players is one page with a switch (components/players-header.tsx); each view keeps its own address. */
-export const PLAYER_VIEWS = [
+export const PLAYER_VIEWS: (Page & { what: string })[] = [
   { href: "/players", label: "Projected", what: "Everyone, by projected points" },
-  { href: "/ceiling", label: "Ceiling", what: "Who can score the most on a good day" },
-  { href: "/form", label: "In form", what: "Clubs and players doing well lately" },
-  { href: "/differentials", label: "Differentials", what: "Low-owned players we rate highly" },
-] as const;
+  { href: "/ceiling", label: "Ceiling", what: "Who can score the most on a good day", needs: ["ceiling"] },
+  { href: "/form", label: "In form", what: "Clubs and players doing well lately", needs: ["form"] },
+  { href: "/differentials", label: "Differentials", what: "Low-owned players we rate highly", needs: ["low_owned"] },
+];
 
 export const SECTIONS: Section[] = [
   {
     key: "team", label: "My Team", Icon: Shirt, color: "#22d3ee",
     pages: [
       { href: "/team", label: "Squad" },
-      { href: "/news", label: "News" },
-      { href: "/leagues", label: "Rivals", goals: ["mini_league"] },
-      { href: "/review", label: "Review", goals: ["mini_league", "rank"] },
+      { href: "/news", label: "News", needs: ["news"] },
+      { href: "/leagues", label: "Rivals", needs: ["mini_league"] },
+      { href: "/review", label: "Review", needs: ["review"] },
     ],
   },
   {
     key: "plan", label: "Plan", Icon: ClipboardList, color: "#818cf8",
     pages: [
       { href: "/optimizer", label: "Transfers" },
-      { href: "/chips", label: "Chips", goals: ["chips", "long_term", "rank"] },
-      { href: "/best", label: "Best XI", goals: ["this_gw"] },
-      { href: "/rate", label: "Rate", goals: ["this_gw", "rank"] },
+      { href: "/chips", label: "Chips", needs: ["chips"] },
+      { href: "/best", label: "Best XI", needs: ["best"] },
+      { href: "/rate", label: "Rate", needs: ["rate"] },
     ],
   },
   {
     key: "players", label: "Players", Icon: Users, color: "#60a5fa",
     pages: [
       { href: "/players", label: "All players", views: PLAYER_VIEWS.map((v) => v.href) },
-      { href: "/compare", label: "Compare", goals: ["long_term", "mini_league"] },
-      { href: "/set-pieces", label: "Set pieces", goals: ["this_gw"] },
-      { href: "/market", label: "Prices", goals: ["long_term"] },
+      { href: "/compare", label: "Compare", needs: ["compare"] },
+      { href: "/set-pieces", label: "Set pieces", needs: ["set_pieces"] },
+      { href: "/market", label: "Prices", needs: ["prices"] },
     ],
   },
   {
     key: "gameweek", label: "Gameweek", Icon: CalendarDays, color: "#c084fc",
     pages: [
       { href: "/preview", label: "Preview" },
-      { href: "/fixtures", label: "Fixtures" },
-      { href: "/lineups", label: "Line-ups", goals: ["this_gw"] },
-      { href: "/stats", label: "Stats", goals: ["rank"] },
+      { href: "/fixtures", label: "Fixtures", needs: ["fixtures"] },
+      { href: "/lineups", label: "Line-ups", needs: ["lineups"] },
+      { href: "/stats", label: "Stats", needs: ["stats"] },
     ],
   },
   {
@@ -66,9 +66,9 @@ export const SECTIONS: Section[] = [
     pages: [
       { href: "/more", label: "All features" },
       { href: "/guide", label: "Guide" },
-      { href: "/lab", label: "Model Lab", goals: [] },
-      { href: "/accuracy", label: "Accuracy", goals: [] },
-      { href: "/pricing", label: "Pricing", goals: [] },
+      { href: "/lab", label: "Model Lab", needs: ["lab"] },
+      { href: "/accuracy", label: "Accuracy", needs: ["accuracy"] },
+      { href: "/pricing", label: "Pricing", needs: [] },
       { href: "/docs", label: "Docs", owner: true }, // owner only; /docs is also gated server-side
       { href: "/control", label: "Control room", owner: true }, // owner only; gated server-side too
     ],
@@ -92,7 +92,11 @@ export const visiblePages = (s: Section, owner: boolean, off: string[], path: st
   s.pages.filter((p) => (!p.owner || owner) && (!off.includes(p.href) || pageFor([p], path)));
 
 /** The pages that can be turned off. */
-export const OPTIONAL_PAGES = SECTIONS.flatMap((s) => s.pages).filter((p) => p.goals);
+export const OPTIONAL_PAGES = SECTIONS.flatMap((s) => s.pages).flatMap((p) => (p.href === "/players" ? PLAYER_VIEWS : [p])).filter((p) => p.needs);
 
-/** "Keep it simple": what to turn off for these goals. */
-export const pagesOffFor = (goals: Goal[]) => OPTIONAL_PAGES.filter((p) => !p.goals!.some((g) => goals.includes(g))).map((p) => p.href);
+/** A section's switches: its pages, with the views of All players listed as well. */
+export const switchesOf = (s: Section): Page[] =>
+  s.pages.filter((p) => !p.owner).flatMap((p) => (p.href === "/players" ? [p, ...PLAYER_VIEWS.filter((v) => v.needs)] : [p]));
+
+/** What to turn off for these goals and interview answers. */
+export const pagesOffFor = (wants: (Goal | Need)[]) => OPTIONAL_PAGES.filter((p) => !p.needs!.some((n) => wants.includes(n))).map((p) => p.href);

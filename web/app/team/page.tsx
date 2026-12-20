@@ -230,7 +230,7 @@ export default async function TeamPage() {
       {thisWeek && <ThisWeekCard w={thisWeek} />}
       {state.fpl_entry_id != null && <div id="live" className="scroll-mt-20"><LiveGw /></div>}
 
-      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div data-tour="team-facts" className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {stats.map((s) => (
           <div key={s.label} className="rounded-2xl border border-border bg-card px-4 py-3">
             <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -274,6 +274,7 @@ export default async function TeamPage() {
 
       {nextGw != null && best.length === 11 && (
         <section
+          data-tour="deadline-check"
           className={`mt-8 rounded-xl border p-4 shadow-sm ${checks.length ? "border-amber-500/40 bg-amber-500/10" : "border-border/60 bg-card"}`}
         >
           <h2 className="font-display text-lg">Deadline check · GW{nextGw}</h2>

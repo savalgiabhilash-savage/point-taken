@@ -1,11 +1,11 @@
 import { createServerSupabase } from "@/lib/supabase/server";
 import { triggerReoptimize } from "@/lib/reoptimize";
-import { asDials, asGoals, asLeagues, asRisk, presetDials, riskOf, savedCustom, styleOf, type Dials, type Risk } from "@/lib/play-style";
+import { asDials, asGoals, asLeagues, asNeeds, asRisk, presetDials, riskOf, savedCustom, styleOf, type Dials, type Risk } from "@/lib/play-style";
 
 export const runtime = "nodejs";
 
 // Save the user's play style: dials (quiz or Settings, migration 0034) or a Safe / Balanced / Bold preset (the
-// Optimizer switch), and/or the goals (style_dials.goals; profiles.goal keeps the first); quiz = mark the quiz done. risk "custom" goes back to the user's own mix, which
+// Optimizer switch), and/or the goals (style_dials.goals; profiles.goal keeps the first); needs = the interview's page answers (style_dials.needs); quiz = mark the quiz done. risk "custom" goes back to the user's own mix, which
 // is kept in style_dials.custom whenever a preset replaces it. leagues = the mini-leagues to win, kept in
 // style_dials.leagues and shown on Rivals while mini_league is one of the goals. profiles.risk keeps the nearest preset. A
 // style change re-runs the optimizer for this user at their saved horizon, so the plan follows it in a minute or two.
@@ -14,7 +14,7 @@ export async function POST(req: Request) {
   const { data: auth } = await sb.auth.getUser();
   if (!auth.user) return Response.json({ error: "Sign in first." }, { status: 401 });
 
-  const body = (await req.json().catch(() => ({}))) as { risk?: string; dials?: unknown; goals?: unknown; quiz?: boolean; leagues?: unknown };
+  const body = (await req.json().catch(() => ({}))) as { risk?: string; dials?: unknown; goals?: unknown; quiz?: boolean; leagues?: unknown; needs?: unknown };
   const patch: Record<string, unknown> = { id: auth.user.id, updated_at: new Date().toISOString() };
   const preset = (["safe", "balanced", "bold"] as const).find((r) => r === body.risk) as Risk | undefined;
   const { data: before, error: readError } = await sb.from("profiles").select("risk, goal, style_dials").eq("id", auth.user.id).maybeSingle();
@@ -27,10 +27,11 @@ export async function POST(req: Request) {
   const was = asDials(before?.style_dials, asRisk(before?.risk));
   const leagues = asLeagues(body.leagues === undefined ? before?.style_dials : body.leagues);
   const goals = asGoals(before?.goal, Array.isArray(body.goals) ? { goals: body.goals } : before?.style_dials);
-  if (dials || body.leagues !== undefined || body.goals !== undefined) {
+  const needs = asNeeds(body.needs === undefined ? before?.style_dials : { needs: body.needs });
+  if (dials || body.leagues !== undefined || body.goals !== undefined || body.needs !== undefined) {
     const d = dials ?? was;
     const custom = styleOf(d) === "custom" ? d : kept;
-    patch.style_dials = { ...d, ...(custom ? { custom } : {}), ...(leagues.length ? { leagues } : {}), goals };
+    patch.style_dials = { ...d, ...(custom ? { custom } : {}), ...(leagues.length ? { leagues } : {}), ...(needs.length ? { needs } : {}), goals };
     patch.risk = riskOf(d);
   }
   if (body.goals !== undefined) patch.goal = goals[0] ?? null;

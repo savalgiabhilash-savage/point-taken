@@ -408,7 +408,7 @@ export function PlayersTable({ players, nextGw }: { players: PlayerRow[]; nextGw
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
+      <div data-tour="player-filters" className="flex flex-wrap items-center gap-2">
         <Input
           placeholder="Search player or team…"
           value={search}

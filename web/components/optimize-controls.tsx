@@ -106,7 +106,7 @@ export function OptimizeControls({
   };
 
   return (
-    <div className="mt-5 rounded-2xl border border-border bg-card px-4 py-3">
+    <div data-tour="plan-controls" className="mt-5 rounded-2xl border border-border bg-card px-4 py-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Style</span>
         <RiskSwitch

@@ -1,38 +1,38 @@
 "use client";
 
 import * as React from "react";
-import { Plus } from "lucide-react";
+import { Check, Plus } from "lucide-react";
 import { toast } from "@/components/toast";
-import { OPTIONAL_PAGES, SECTIONS, inkMix, pagesOffFor } from "@/lib/sections";
-import type { Goal } from "@/lib/play-style";
+import { OPTIONAL_PAGES, SECTIONS, inkMix, pagesOffFor, switchesOf } from "@/lib/sections";
+import type { Goal, Need } from "@/lib/play-style";
 import { savePagesOff, turnOn, usePagesOff } from "@/lib/use-pages";
 
 const save = (next: string[]) => savePagesOff(next).catch((e: Error) => toast(e.message, "error"));
 
 /** Settings → My tabs: switch any page on or off. Each tab's main page always stays. */
-export function MyTabs({ goals }: { goals: Goal[] }) {
+export function MyTabs({ goals, needs }: { goals: Goal[]; needs: Need[] }) {
   const off = usePagesOff();
   const btn = "min-h-10 rounded-md border border-border px-3 text-sm hover:border-brand/60 disabled:opacity-50";
-  const match = pagesOffFor(goals);
+  const match = pagesOffFor([...goals, ...needs]);
   return (
     <section id="my-tabs" className="scroll-mt-28 rounded-2xl border border-border bg-card p-5">
       <h2 className="font-display text-lg">My tabs</h2>
       <p className="mt-0.5 text-sm text-muted-foreground">• Turn off what you don&apos;t use. It stays in search and under More, and nothing is lost</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className={btn} disabled={!off.length} onClick={() => save([])}>Show everything</button>
-        {goals.length ? <button type="button" className={btn} disabled={off.join() === match.join()} onClick={() => save(match)}>Only what my goals need</button> : null}
+        {needs.length ? <button type="button" className={btn} disabled={off.join() === match.join()} onClick={() => save(match)}>Only what I asked for</button> : null}
       </div>
       <div className="mt-4 grid gap-x-8 gap-y-5 sm:grid-cols-2">
         {SECTIONS.map((s) => (
           <div key={s.key}>
             <h3 className="flex items-center gap-2 text-sm font-semibold" style={{ color: inkMix(s.color) }}><s.Icon aria-hidden className="size-4" />{s.label}</h3>
             <ul className="mt-1 divide-y divide-border/60">
-              {s.pages.filter((p) => !p.owner).map((p) => {
+              {switchesOf(s).map((p) => {
                 const on = !off.includes(p.href);
                 return (
                   <li key={p.href} className="flex min-h-11 items-center justify-between gap-3 text-sm">
                     {p.label}
-                    {p.goals ? (
+                    {p.needs ? (
                       <button
                         type="button"
                         role="switch"
@@ -52,6 +52,36 @@ export function MyTabs({ goals }: { goals: Goal[] }) {
         ))}
       </div>
     </section>
+  );
+}
+
+/** The interview's last step: the tabs its answers lead to, each page a tap to add or remove before saving. */
+export function TabsPreview({ off, onChange }: { off: string[]; onChange: (off: string[]) => void }) {
+  return (
+    <div className="mt-2 space-y-3">
+      {SECTIONS.map((s) => (
+        <div key={s.key}>
+          <p className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: inkMix(s.color) }}><s.Icon aria-hidden className="size-3.5" />{s.label}</p>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {switchesOf(s).map((p) => {
+              const on = !off.includes(p.href);
+              if (!p.needs) return <span key={p.href} className="inline-flex min-h-10 items-center rounded-md bg-muted px-3 text-sm font-semibold">{p.label}</span>;
+              return (
+                <button
+                  key={p.href}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => onChange(on ? [...off, p.href] : off.filter((h) => h !== p.href))}
+                  className={`press inline-flex min-h-10 items-center gap-1.5 rounded-md border px-3 text-sm ${on ? "border-brand bg-brand-soft font-semibold" : "border-dashed border-border text-muted-foreground"}`}
+                >
+                  {on ? <Check aria-hidden className="size-4 text-brand" /> : <Plus aria-hidden className="size-4" />}{p.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 
