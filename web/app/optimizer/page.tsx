@@ -499,6 +499,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
         ban={pinned(lb?.plan_ban as number[] | null)}
         chips={(teamRows?.[0]?.chips_available as string[] | null) ?? []}
         activeChip={prof?.active_chip_gw === nextGw ? ((prof?.active_chip as string | null) ?? null) : null}
+        chipPlan={transfers?.chips ?? []}
         nextGw={nextGw}
       />
       </>

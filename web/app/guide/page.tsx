@@ -273,6 +273,7 @@ export default function GuidePage() {
             </More>
             <More title="Already played a chip in FPL?">
               <B>Plan → Transfers → Chip played: pick the chip you&apos;ve activated for this deadline and the plan, pitch and captain are built around it (Pro)</B>
+              <B>If the plan advises against that chip, it says why and what it&apos;s expected to cost first; the choice stays yours</B>
               <B>FPL only shows a chip after the deadline, so until then the app needs you to tell it</B>
             </More>
             <More title="Settings, alerts and your account">

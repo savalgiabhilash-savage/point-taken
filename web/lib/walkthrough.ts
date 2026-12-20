@@ -8,6 +8,14 @@ export type Release = { id: string; date: string; title: string; steps: Step[] }
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-20k",
+    date: "20 Dec 2026",
+    title: "A warning before you play a chip",
+    steps: [
+      { icon: "Layers", title: "The plan speaks up first", body: "Pick a chip under Chip played and, if the plan advises against it, you'll see why and what it's expected to cost. You can still go ahead.", href: "/optimizer", cta: "Open Transfers" },
+    ],
+  },
+  {
     id: "2026-12-20j",
     date: "20 Dec 2026",
     title: "Clearer chip verdicts",

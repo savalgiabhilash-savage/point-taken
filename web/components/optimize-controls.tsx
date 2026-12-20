@@ -10,6 +10,7 @@ import { RECOMMENDED_HORIZON, furthestSkill, replayFor } from "@/lib/horizon";
 import { RiskSwitch } from "@/components/play-style";
 import { styleLabel, type Dials, type Style } from "@/lib/play-style";
 import { LockBan, type Pinned } from "@/components/lock-ban";
+import { chipWarning, type ChipVerdictInput } from "@/lib/chips";
 
 // Horizon slider (1..gameweeks left) + "Optimize my squad" button. The optimizer is a Python MILP
 // that runs on GitHub Actions (it can't run in a serverless function), so this fires a cloud run for
@@ -25,6 +26,7 @@ export function OptimizeControls({
   ban = [],
   chips = [],
   activeChip = null,
+  chipPlan = [],
   nextGw = null,
 }: {
   initialHorizon: number;
@@ -37,6 +39,7 @@ export function OptimizeControls({
   ban?: Pinned[];
   chips?: string[]; // chips still available (user_team_state.chips_available)
   activeChip?: string | null; // chip already activated in FPL for nextGw (profiles.active_chip, migration 0039)
+  chipPlan?: ChipVerdictInput[]; // the saved plan's chips (transfers.chips), to warn when a chip goes against it
   nextGw?: number | null;
 }) {
   const router = useRouter();
@@ -126,6 +129,7 @@ export function OptimizeControls({
           gw={nextGw}
           chips={chips}
           value={activeChip}
+          plan={chipPlan}
           disabled={busy}
           onChanged={(label) => {
             setBusy(true);
@@ -217,19 +221,24 @@ function ChipPlayed({
   gw,
   chips,
   value,
+  plan,
   disabled,
   onChanged,
 }: {
   gw: number;
   chips: string[];
   value: string | null;
+  plan: ChipVerdictInput[];
   disabled: boolean;
   onChanged: (label: string | null) => void;
 }) {
   const [cur, setCur] = React.useState<string | null>(value);
   const [err, setErr] = React.useState<string | null>(null);
+  const [ask, setAsk] = React.useState<{ chip: string; why: string } | null>(null); // tapped, but the plan advises against it
+  const nameOf = (k: string | null) => CHIP_NAMES.find(([c]) => c === k)?.[1] ?? "";
   const options = CHIP_NAMES.filter(([k]) => chips.includes(k) || k === cur);
   const save = async (chip: string | null) => {
+    setAsk(null);
     if (chip === cur) return;
     setErr(null);
     const res = await fetch("/api/active-chip", {
@@ -245,6 +254,14 @@ function ChipPlayed({
     setCur(chip);
     onChanged(CHIP_NAMES.find(([k]) => k === chip)?.[1] ?? null);
   };
+  // The plan's view comes first: a chip it advises against is only saved once the user confirms.
+  const pick = (chip: string | null) => {
+    const why = chip && chip !== cur ? chipWarning(plan, nameOf(chip), gw) : null;
+    if (chip && why) setAsk({ chip, why });
+    else save(chip);
+  };
+  // Already activated (and the saved plan is built around it): keep saying so while its numbers are against it.
+  const active = cur && cur === value && !disabled ? chipWarning(plan.filter((c) => c.play_now), nameOf(cur), gw, true) : null;
   if (!options.length) return null;
   return (
     <div className="mt-3">
@@ -257,7 +274,7 @@ function ChipPlayed({
               type="button"
               disabled={disabled}
               aria-pressed={cur === k}
-              onClick={() => save(k)}
+              onClick={() => pick(k)}
               className={`rounded-full border px-3 py-1 text-xs disabled:opacity-60 ${
                 cur === k ? "border-emerald-500 bg-emerald-500/15 text-emerald-300" : "border-border hover:bg-muted"
               }`}
@@ -270,6 +287,24 @@ function ChipPlayed({
       <p className="mt-1 text-xs text-muted-foreground">
         Activated a chip in FPL? Pick it here so the plan follows.
       </p>
+      {ask ? (
+        <div role="alert" className="mt-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-sm">
+          <p className="font-medium text-amber-800 dark:text-amber-200">The plan says don&apos;t play {nameOf(ask.chip)} in GW{gw}</p>
+          <p className="mt-0.5 text-foreground">{ask.why}</p>
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            <button type="button" disabled={disabled} onClick={() => setAsk(null)} className="min-h-10 rounded-md border border-brand bg-brand-soft px-4 text-sm font-semibold text-foreground disabled:opacity-60">
+              Don&apos;t play it
+            </button>
+            <button type="button" disabled={disabled} onClick={() => save(ask.chip)} className="min-h-10 rounded-md border border-border px-4 text-sm hover:bg-muted disabled:opacity-60">
+              Plan around it anyway
+            </button>
+          </div>
+        </div>
+      ) : active ? (
+        <p className="mt-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-foreground">
+          <b className="font-medium text-amber-800 dark:text-amber-200">{nameOf(cur)} is your choice, not the plan&apos;s.</b> {`${active} `}If you haven&apos;t confirmed it in FPL, pick None.
+        </p>
+      ) : null}
       {err ? <p className="mt-1 text-xs text-amber-600 dark:text-amber-500">{err}</p> : null}
     </div>
   );
