@@ -5,7 +5,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { toast } from "@/components/toast";
-import { Loader2 } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 import { RECOMMENDED_HORIZON, furthestSkill, replayFor } from "@/lib/horizon";
 import { RiskSwitch } from "@/components/play-style";
 import { styleLabel, type Dials, type Style } from "@/lib/play-style";
@@ -215,8 +215,8 @@ const CHIP_NAMES: [string, string][] = [
   ["3xc", "Triple Captain"],
 ];
 
-// "Chip played this GW": FPL's public data only shows a chip after the deadline, so the user tells us which one
-// they've already activated; the plan is then built around it (pitch, captain, bench, transfers from next GW).
+// "Chip for this GW": the user's own choice of chip, planned here and made in FPL just before the deadline (FPL's public
+// data only shows a chip after it). Tap it again to take it off. The plan is built around it (pitch, captain, bench, transfers from next GW).
 function ChipPlayed({
   gw,
   chips,
@@ -260,13 +260,13 @@ function ChipPlayed({
     if (chip && why) setAsk({ chip, why });
     else save(chip);
   };
-  // Already activated (and the saved plan is built around it): keep saying so while its numbers are against it.
+  // Already chosen (and the saved plan is built around it): keep saying so while its numbers are against it.
   const active = cur && cur === value && !disabled ? chipWarning(plan.filter((c) => c.play_now), nameOf(cur), gw, true) : null;
   if (!options.length) return null;
   return (
-    <div className="mt-3">
+    <div id="chip" className="mt-3 scroll-mt-32">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Chip played GW{gw}</span>
+        <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Chip for GW{gw}</span>
         <div className="flex flex-wrap gap-1.5">
           {[[null, "None"] as [string | null, string], ...options].map(([k, label]) => (
             <button
@@ -274,18 +274,18 @@ function ChipPlayed({
               type="button"
               disabled={disabled}
               aria-pressed={cur === k}
-              onClick={() => pick(k)}
+              onClick={() => pick(k === cur ? null : k)}
               className={`rounded-full border px-3 py-1 text-xs disabled:opacity-60 ${
                 cur === k ? "border-emerald-500 bg-emerald-500/15 text-emerald-300" : "border-border hover:bg-muted"
               }`}
             >
-              {label}
+              {label}{k && cur === k ? <X className="ml-1 inline size-3.5 align-[-2px]" aria-label="(tap to take it off)" /> : null}
             </button>
           ))}
         </div>
       </div>
       <p className="mt-1 text-xs text-muted-foreground">
-        Activated a chip in FPL? Pick it here so the plan follows.
+        {cur ? `Your plan is built around ${nameOf(cur)}. Tap it again to take it off.` : "Pick a chip to build the plan around it. Nothing changes in FPL until you play it there."}
       </p>
       {ask ? (
         <div role="alert" className="mt-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-sm">
@@ -302,7 +302,7 @@ function ChipPlayed({
         </div>
       ) : active ? (
         <p className="mt-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-foreground">
-          <b className="font-medium text-amber-800 dark:text-amber-200">{nameOf(cur)} is your choice, not the plan&apos;s.</b> {`${active} `}If you haven&apos;t confirmed it in FPL, pick None.
+          <b className="font-medium text-amber-800 dark:text-amber-200">{nameOf(cur)} is your choice, not the plan&apos;s.</b> {active}
         </p>
       ) : null}
       {err ? <p className="mt-1 text-xs text-amber-600 dark:text-amber-500">{err}</p> : null}

@@ -227,7 +227,7 @@ export default async function TeamPage() {
       </div>
 
       <GoalStrip goals={asGoals(prof?.goal, prof?.style_dials)} quizDone={!!prof?.quiz_done_at} />
-      {thisWeek && <ThisWeekCard w={thisWeek} />}
+      {thisWeek && <ThisWeekCard key={thisWeek.sig} w={thisWeek} fplDone={(authData.user.user_metadata?.fpl_done as string | null | undefined) ?? null} />}
       {state.fpl_entry_id != null && <div id="live" className="scroll-mt-20"><LiveGw /></div>}
 
       <div data-tour="team-facts" className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">

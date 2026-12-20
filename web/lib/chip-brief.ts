@@ -63,7 +63,7 @@ export function chipFacts(t: ChipPlan, only?: string) {
     const { risks, change } = riskLines(c, o);
     return {
       chip: c.chip, set,
-      status: t.chip_played === c.chip && c.play_now ? "active now (the user already activated it)" : status,
+      status: t.chip_played === c.chip && c.play_now ? "in the plan for this gameweek (the user chose it)" : status,
       opens_in_gw: c.opens ?? null,
       week: o.gw, gain_pts: o.gain,
       how_firm: c.pending && !c.full ? null : firmness(c),

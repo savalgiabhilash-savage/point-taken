@@ -53,10 +53,14 @@ def main() -> None:
     if changed:
         db.upsert(sb, "players", changed)
     newsfeed.record_flags(sb, bootstrap)  # saved before the alert goes out, so no alert is missing from the feed
-    if changed:
-        key = notify._clean(os.environ.get("VAPID_PRIVATE_KEY"))
-        if key:
-            notify.injuries(sb, key)
+    key = notify._clean(os.environ.get("VAPID_PRIVATE_KEY"))
+    if key and changed:
+        notify.injuries(sb, key)
+    if key:
+        try:
+            notify.confirm(sb, key)
+        except Exception as exc:  # noqa: BLE001 — a failed reminder must not stop the flag check
+            print(f"  notify: confirm failed ({exc.__class__.__name__})")
     newsfeed.link(sb)
     stamp(sb, "flags_checked")
     # Tell the workflow to start the full refresh (projections + plans) when something moved.

@@ -271,13 +271,14 @@ export default function GuidePage() {
               <B>A Wildcard is judged on the weeks after it: the fixtures it buys for, week by week, and the chips it sets up</B>
               <B>Chips come in two sets, GW1–19 and GW20–38; the next set shows early, checked in every week to GW38</B>
             </More>
-            <More title="Already played a chip in FPL?">
-              <B>Plan → Transfers → Chip played: pick the chip you&apos;ve activated for this deadline and the plan, pitch and captain are built around it (Pro)</B>
+            <More title="Want to play a chip this week?">
+              <B>Plan → Transfers → Chip for GW: pick one and the plan, pitch and captain are built around it; tap it again to take it off (Pro)</B>
               <B>If the plan advises against that chip, it says why and what it&apos;s expected to cost first; the choice stays yours</B>
-              <B>FPL only shows a chip after the deadline, so until then the app needs you to tell it</B>
+              <B>Picking it here changes nothing in FPL: play it there before the deadline</B>
             </More>
             <More title="Settings, alerts and your account">
               <B>Settings: the gear on your account card (your avatar on a phone)</B>
+              <B>Before the deadline: make the changes in FPL, then tap &quot;Yes, done in FPL&quot; under My Team → This week. With deadline reminders on, we ask in the last hour until you confirm</B>
               <B>Alerts: deadline reminders; injury and news alerts within ~20 minutes for your squad, your Free Hit team and the players your plan buys; and whenever an update changes your transfers, captain, chip, Free Hit team or line-up (Pro)</B>
               <B>My Team → News keeps every alert and article about your players, by gameweek, with how each changed his projected points; All players shows everyone&apos;s. Tapping an alert opens that player&apos;s news</B>
               <B>Play style: Safe, Balanced or Bold changes how much risk your plan takes; fine-tune its four dials (captain, hits, upside, template) in Settings</B>

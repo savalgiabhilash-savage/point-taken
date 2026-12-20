@@ -8,11 +8,20 @@ export type Release = { id: string; date: string; title: string; steps: Step[] }
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-20l",
+    date: "20 Dec 2026",
+    title: "Plan here, confirm in FPL",
+    steps: [
+      { icon: "Bell", title: "Have you made your changes in FPL?", body: "With deadline reminders on, we ask in the last hour before the deadline, and once more near it. Tap Yes under This week when you've set your team in FPL and we stop asking.", href: "/team#fpl-done", cta: "Open This week" },
+      { icon: "Layers", title: "Change your mind about a chip", body: "Pick a chip on Transfers to plan around it. Tap it again to take it off. Nothing changes in FPL until you play it there.", href: "/optimizer#chip", cta: "Open Transfers" },
+    ],
+  },
+  {
     id: "2026-12-20k",
     date: "20 Dec 2026",
     title: "A warning before you play a chip",
     steps: [
-      { icon: "Layers", title: "The plan speaks up first", body: "Pick a chip under Chip played and, if the plan advises against it, you'll see why and what it's expected to cost. You can still go ahead.", href: "/optimizer", cta: "Open Transfers" },
+      { icon: "Layers", title: "The plan speaks up first", body: "Pick a chip on Transfers and, if the plan advises against it, you'll see why and what it's expected to cost. You can still go ahead.", href: "/optimizer", cta: "Open Transfers" },
     ],
   },
   {

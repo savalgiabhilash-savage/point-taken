@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Check, ExternalLink, AlertTriangle } from "lucide-react";
 import type { ThisWeek } from "@/lib/this-week";
 import { ChipBriefLines, briefStatus } from "@/components/chip-brief";
+import { FplDone } from "@/components/fpl-done";
 import { ModelUsed } from "@/components/model-used";
 
 // "This week" checklist: what to set in FPL before the deadline. Ticks are saved on this device per GW.
@@ -17,9 +18,10 @@ function countdown(deadline: string, now: number): string {
   return d > 0 ? `in ${d}d ${h}h` : h > 0 ? `in ${h}h ${m}m` : `in ${m}m`;
 }
 
-export function ThisWeekCard({ w }: { w: ThisWeek }) {
+export function ThisWeekCard({ w, fplDone = null }: { w: ThisWeek; fplDone?: string | null }) {
   const key = `this-week-${w.gw}`;
   const [done, setDone] = React.useState<Record<string, boolean>>({});
+  const [confirmed, setConfirmed] = React.useState(fplDone === w.sig); // all of it is set in FPL
   const [now, setNow] = React.useState<number | null>(null);
 
   React.useEffect(() => {
@@ -60,7 +62,9 @@ export function ThisWeekCard({ w }: { w: ThisWeek }) {
       id: "chip",
       title: w.chip ? `Play ${w.chip.name}` : "No chip this week",
       detail: <>{w.chip ? (
-        <>• +{w.chip.gain.toFixed(1)} projected pts; this is its planned week</>
+        w.chip.chosen
+          ? <>• Your choice: {w.chip.gain < 0 ? "−" : "+"}{Math.abs(w.chip.gain).toFixed(1)} projected pts. <Link href="/optimizer#chip" className="underline">Take it off</Link></>
+          : <>• +{w.chip.gain.toFixed(1)} projected pts; this is its planned week</>
       ) : w.chipNext ? (
         <>• Save your chips; next planned: {w.chipNext.name} in GW{w.chipNext.gw}</>
       ) : (
@@ -75,7 +79,8 @@ export function ThisWeekCard({ w }: { w: ThisWeek }) {
       detail: <>• {w.bench.map((b, i) => `${i + 1}. ${b}`).join(" · ") || "—"}</>,
     },
   ];
-  const ticked = items.filter((i) => done[i.id]).length;
+  const on = (id: string) => confirmed || !!done[id];
+  const ticked = items.filter((i) => on(i.id)).length;
 
   return (
     <section data-tour="this-week" className="mt-6 overflow-hidden rounded-xl border border-border bg-card">
@@ -111,17 +116,18 @@ export function ThisWeekCard({ w }: { w: ThisWeek }) {
             <button
               type="button"
               role="checkbox"
-              aria-checked={!!done[it.id]}
+              aria-checked={on(it.id)}
+              disabled={confirmed}
               aria-label={`Mark "${it.title}" done`}
               onClick={() => toggle(it.id)}
               className={`relative mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md border-2 transition before:absolute before:-inset-3 ${
-                done[it.id] ? "border-transparent bg-grad glow" : "border-border hover:border-brand/60"
+                on(it.id) ? "border-transparent bg-grad glow" : "border-border hover:border-brand/60"
               }`}
             >
-              {done[it.id] && <Check className="size-4" aria-hidden />}
+              {on(it.id) && <Check className="size-4" aria-hidden />}
             </button>
-            <div className={`min-w-0 text-sm ${done[it.id] ? "opacity-60" : ""}`}>
-              <div className={`font-semibold ${done[it.id] ? "line-through" : ""}`}>{it.title}</div>
+            <div className={`min-w-0 text-sm ${on(it.id) ? "opacity-60" : ""}`}>
+              <div className={`font-semibold ${on(it.id) ? "line-through" : ""}`}>{it.title}</div>
               <div className="mt-0.5 text-muted-foreground [&_b]:text-foreground">{it.detail}</div>
             </div>
           </li>
@@ -137,6 +143,7 @@ export function ThisWeekCard({ w }: { w: ThisWeek }) {
         </a>
         <Link href="/optimizer" className="press inline-flex h-9 items-center rounded-md px-3 text-sm text-muted-foreground hover:text-foreground">Full plan</Link>
       </div>
+      {now == null || !w.deadline || Date.parse(w.deadline) > now ? <FplDone key={w.sig} gw={w.gw} sig={w.sig} saved={fplDone} onDone={setConfirmed} /> : null}
     </section>
   );
 }

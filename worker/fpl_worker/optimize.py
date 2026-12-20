@@ -1127,8 +1127,8 @@ def _apply_sched(chips: dict, path_res: dict, gws: list[int], xp: dict, played: 
     now = next((c for c in planned if c["play_now"]), None)
     later = ", ".join(f"{c['chip']} in GW{c['plan_gw']} ({c['gain']:+.1f})" for c in planned if c is not now)
     if now and now["chip"] == played:
-        now["detail"] = f"you've activated it in FPL for GW{gws[0]}; the plan is built around it"
-        chips["reco"] = f"{played} is active this GW (GW{gws[0]}, {now['gain']:+.1f} xPts over playing normally)."
+        now["detail"] = f"your choice for GW{gws[0]}; the plan is built around it"
+        chips["reco"] = f"{played} is in your plan this GW (GW{gws[0]}, {now['gain']:+.1f} xPts over playing normally)."
         chips["reco"] += f" Planned after: {later}." if later else ""
     elif now:
         chips["reco"] = f"Play {now['chip']} this GW (GW{now['gw']}, {now['gain']:+.1f} xPts) — {now['detail']}."

@@ -8,11 +8,19 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 type Move = { fpl_id: number; web_name: string; position: string; team_short: string };
 type SquadP = Move & { is_start: boolean; is_captain: boolean; is_vice?: boolean; bench_order?: number };
-type Step = { gw: number; in: Move[]; out: Move[]; num: number; hits: number; free: number; net?: number };
+type Step = { gw: number; in: Move[]; out: Move[]; num: number; hits: number; free: number; net?: number; chip?: string | null };
 type Chip = { chip: string; gw: number; gain: number; available: boolean; plan_gw?: number | null; play_now?: boolean };
+
+/** What the plan asks for this GW, as one string: confirmed in FPL when it equals user_metadata.fpl_done.
+ *  Same format as worker notify.py plan_sig. */
+export function planSig(gw: number, step: Step | null, captain: number | null | undefined): string {
+  const ids = (m: Move[] | undefined) => (m ?? []).map((p) => p.fpl_id).sort((a, b) => a - b).join(",");
+  return `${gw}|${ids(step?.in)}|${ids(step?.out)}|${step?.chip ?? ""}|${captain ?? ""}`;
+}
 
 export type ThisWeek = {
   gw: number;
+  sig: string;
   deadline: string | null;
   swaps: { out: string; in: string | null }[];
   hits: number;
@@ -21,7 +29,7 @@ export type ThisWeek = {
   captain: string | null;
   vice: string | null;
   bench: string[];
-  chip: { name: string; gain: number } | null;
+  chip: { name: string; gain: number; chosen: boolean } | null; // chosen = the user's pick on Transfers
   chipNext: { name: string; gw: number } | null; // the next planned chip when none is played this GW
   chipCase: ChipBrief | null; // the short case for the chip that matters most now (null on older plans)
   chipsUsed: boolean; // every chip of this half has been played
@@ -51,7 +59,7 @@ export async function loadThisWeek(sb: SupabaseClient, userId: string, currentId
     .limit(1);
   const run = runs?.[0];
   if (!run) return null;
-  const t = (run.transfers ?? {}) as { path?: Step[]; chips?: Chip[]; based_on?: number[]; model?: string | null };
+  const t = (run.transfers ?? {}) as { path?: Step[]; chips?: Chip[]; based_on?: number[]; chip_played?: string | null; model?: string | null };
   const step = t.path?.[0] ?? null;
   const gw = step?.gw ?? (run.gw as number);
   const squad = (run.suggested_squad ?? []) as SquadP[];
@@ -77,6 +85,7 @@ export async function loadThisWeek(sb: SupabaseClient, userId: string, currentId
 
   return {
     gw,
+    sig: planSig(gw, step, captain?.fpl_id),
     deadline: (dl?.deadline as string | undefined) ?? null,
     swaps: step && step.num > 0 ? pairUp(step.out, step.in) : [],
     hits: step?.hits ?? 0,
@@ -85,7 +94,7 @@ export async function loadThisWeek(sb: SupabaseClient, userId: string, currentId
     captain: captain ? captain.web_name : null,
     vice: vice ? vice.web_name : null,
     bench,
-    chip: play ? { name: play.chip, gain: play.gain } : null,
+    chip: play ? { name: play.chip, gain: play.gain, chosen: t.chip_played === play.chip } : null,
     chipNext: next ? { name: next.chip, gw: next.plan_gw! } : null,
     chipCase: chipBriefs(t as ChipPlan)[0] ?? null,
     chipsUsed: !!t.chips?.length && t.chips.every((c) => !c.available),

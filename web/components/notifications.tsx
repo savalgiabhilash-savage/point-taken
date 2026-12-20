@@ -134,6 +134,7 @@ export function Notifications() {
       <p className="mt-0.5 text-sm text-muted-foreground">Deadlines, plan changes, injuries and news for your players</p>
       <Notes label="What you get and when" className="mt-1"><ul>
         <li>• Deadline reminder about 1½ hours before each deadline, with your plan</li>
+        <li>• In the last hour: &quot;Have you made your changes in FPL?&quot;, and once more near the deadline, until you confirm</li>
         <li>• Plan-change alert (Pro) whenever an update changes your transfers, captain, chip, Free Hit team or line-up; nothing if it stays the same</li>
         <li>• Injury and news alerts within ~20 minutes when FPL flags, downgrades or clears a player in your squad, your Free Hit team or your plan&apos;s buys, plus new articles about them; all kept in My Team → News</li>
       </ul></Notes>

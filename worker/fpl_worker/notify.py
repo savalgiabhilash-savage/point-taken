@@ -3,6 +3,9 @@
   --deadline  Run by the pre-deadline workflow (~100 min before each deadline, after the plan is refreshed):
               "GW12 deadline in 1h 40m: Mbeumo → Le Fée, captain N.Jackson". Sent only when the next deadline is
               under DEADLINE_WINDOW_H hours away, once per user per GW.
+  (flags.py)  confirm(), every ~20 min with the flag check: in the last hour, "Have you made your GW12 changes in
+              FPL?" with the plan, and once more in the last 25 min, until the user confirms in the app or on the
+              notification (user_metadata.fpl_done). A plan that changed after they confirmed asks again.
   --injuries  Run by the flag check (flags.py, every ~20 min) and the 2-hourly refresh: any FPL status change
               (newly flagged, a different chance of playing, suspended, or available again) for a player the
               user is watching: their saved squad, their Free Hit team when one is played this GW, and every
@@ -43,6 +46,7 @@ from .optimize import has_access
 
 SUBJECT = "https://pointtakenfpl.com"
 DEADLINE_WINDOW_H = 3
+CONFIRM_MIN = (60, 25)  # minutes left when "made your changes in FPL?" goes out; the check runs every ~20 min
 XI_MARGIN = 0.3  # projected points a line-up swap must gain to alert on its own (same as optimize.FH_KEEP_MARGIN)
 TRIAL_NOTICE_H = 30  # "trial ends tomorrow" goes out once, when the trial has under this many hours left
 STATUS = {"d": "doubtful", "i": "injured", "s": "suspended", "u": "unavailable", "n": "not in the squad"}
@@ -90,7 +94,7 @@ def _send_expo(sb, subs: list[dict], payload: dict) -> int:
     return sent
 
 
-def _send(sb, subs: list[dict], payload: dict, key: str) -> int:
+def _send(sb, subs: list[dict], payload: dict, key: str, ttl: int = 3600) -> int:
     sent = _send_expo(sb, [s for s in subs if s["endpoint"].startswith("expo:")], payload)
     for s in (s for s in subs if not s["endpoint"].startswith("expo:")):
         try:
@@ -99,7 +103,7 @@ def _send(sb, subs: list[dict], payload: dict, key: str) -> int:
                 data=json.dumps(payload),
                 vapid_private_key=key,
                 vapid_claims={"sub": SUBJECT},
-                ttl=3600,
+                ttl=ttl,
             )
             sent += 1
         except WebPushException as e:
@@ -205,6 +209,40 @@ def deadline(sb, key: str) -> None:
         if change:
             _log(sb, uid, "plan", [change[1]], sent=n > 0)
         print(f"  notify: deadline GW{gw} → {uid[:8]} ({n} device(s))")
+
+
+def plan_sig(gw: int, state: dict) -> str:
+    """What the plan asks for this GW, as one string (same format as the website's lib/this-week.ts planSig)."""
+    ids = [",".join(str(i) for i in state[k]) for k in ("in", "out")]
+    return f"{gw}|{ids[0]}|{ids[1]}|{state['chip'] or ''}|{state['cap'] or ''}"
+
+
+def confirm(sb, key: str) -> None:
+    """In the last hour: "Have you made your changes in FPL?", until the user says so (see the module docstring)."""
+    nd = _next_deadline(sb)
+    if not nd:
+        return
+    gw, dl = nd
+    left = (dl - datetime.now(timezone.utc)).total_seconds() / 60
+    if left > CONFIRM_MIN[0]:
+        return
+    stage = 2 if left <= CONFIRM_MIN[1] else 1
+    ref = f"gw{gw}-{stage}"
+    for uid, subs in _subs(sb, "deadline").items():
+        cur = _plan_state(sb, uid)
+        if not cur or ref in _logged(sb, uid, "confirm"):
+            continue
+        sig = plan_sig(gw, cur[0])
+        done = (sb.auth.admin.get_user_by_id(uid).user.user_metadata or {}).get("fpl_done") or ""
+        if done == sig:
+            continue
+        title = (f"Your GW{gw} plan changed after you confirmed" if done.startswith(f"{gw}|") else
+                 f"Last call: GW{gw} closes in {int(left)} min" if stage == 2 else f"Have you made your GW{gw} changes in FPL?")
+        body = f"{int(left)} min left. {_plan(sb, uid)}"
+        n = _send(sb, subs, {"title": title, "body": body[:300], "url": "/team#fpl-done", "tag": f"confirm-{ref}", "sig": sig}, key,
+                  ttl=max(60, int(left * 60)))
+        _log(sb, uid, "confirm", [ref], sent=n > 0)
+        print(f"  notify: confirm GW{gw} → {uid[:8]} ({n} device(s), {int(left)} min left)")
 
 
 def _plan_state(sb, uid: str) -> tuple[dict, dict[int, dict]] | None:
