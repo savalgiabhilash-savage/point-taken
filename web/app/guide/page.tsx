@@ -272,7 +272,7 @@ export default function GuidePage() {
               <B>Chips come in two sets, GW1–19 and GW20–38; the next set shows early, checked in every week to GW38</B>
             </More>
             <More title="Want to play a chip this week?">
-              <B>Plan → Transfers → Chip for GW: pick one and the plan, pitch and captain are built around it; tap it again to take it off (Pro)</B>
+              <B>Plan → Transfers → Chip for GW: pick one and the plan, pitch and captain are built around it; tap it again to take it off. When the plan plays a chip this week, &quot;Not this week&quot; keeps it for a later week (Pro)</B>
               <B>If the plan advises against that chip, it says why and what it&apos;s expected to cost first; the choice stays yours</B>
               <B>Picking it here changes nothing in FPL: play it there before the deadline</B>
             </More>

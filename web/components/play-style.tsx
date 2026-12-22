@@ -325,7 +325,11 @@ export function PlayStyleQuiz({ style, goals, needs, leagues, done, autoStart, o
  *  A tap asks first; confirming saves and re-plans, and onChanged lets the caller follow the run. */
 export function RiskSwitch({ value, custom, disabled, onChanged }: { value: Style; custom: Dials | null; disabled?: boolean; onChanged: (s: Style) => void }) {
   const [cur, setCur] = React.useState<Style>(value);
-  React.useEffect(() => setCur(value), [value]);
+  const [seen, setSeen] = React.useState<Style>(value);
+  if (seen !== value) {
+    setSeen(value);
+    setCur(value);
+  }
   const [ask, setAsk] = React.useState<Style | null>(null);
   const [saving, setSaving] = React.useState(false);
   const confirm = async (r: Style) => {
@@ -428,14 +432,20 @@ function DialsEditor({ dials, onSaved }: { dials: Dials; onSaved: () => void }) 
 
 /** My Team: shortcuts for the user's goals, or (until the interview is done) a dismissible prompt. */
 export function GoalStrip({ goals, quizDone }: { goals: Goal[]; quizDone: boolean }) {
-  const [hidden, setHidden] = React.useState(false);
-  React.useEffect(() => {
-    try {
-      setHidden(localStorage.getItem("style-prompt-dismissed") === "1");
-    } catch {
-      // storage blocked: show the prompt
-    }
-  }, []);
+  const [dismissed, setHidden] = React.useState(false);
+  // Read the saved dismissal after hydration (false on the server, so the markup matches).
+  const stored = React.useSyncExternalStore(
+    noSubscribe,
+    () => {
+      try {
+        return localStorage.getItem("style-prompt-dismissed") === "1";
+      } catch {
+        return false; // storage blocked: show the prompt
+      }
+    },
+    () => false,
+  );
+  const hidden = dismissed || stored;
   if (goals.length) {
     // One goal: both its links. Several: the main link of each, without repeats.
     const links = goals.length === 1 ? GOALS[goals[0]].links : goals.map((g) => GOALS[g].links[0]).filter((l, i, all) => all.findIndex((x) => x.href === l.href) === i);
@@ -520,17 +530,25 @@ function GoalEditor({ goals, leagues, onSaved }: { goals: Goal[]; leagues: numbe
   );
 }
 
+const noSubscribe = () => () => {};
+
+async function readProfile(userId: string) {
+  const { data } = await createBrowserSupabase().from("profiles").select("*").eq("id", userId).maybeSingle();
+  const risk = asRisk(data?.risk);
+  return { dials: asDials(data?.style_dials, risk), custom: savedCustom(data?.style_dials, risk), goals: asGoals(data?.goal, data?.style_dials), needs: asNeeds(data?.style_dials), leagues: asLeagues(data?.style_dials), quizDone: !!data?.quiz_done_at };
+}
+
 /** Settings → Play style (style, goals, the interview) and My tabs. */
 export function PlayStyleSection({ userId }: { userId: string }) {
   const [p, setP] = React.useState<{ dials: Dials; custom: Dials | null; goals: Goal[]; needs: Need[]; leagues: number[]; quizDone: boolean } | null>(null);
-  const load = React.useCallback(async () => {
-    const { data } = await createBrowserSupabase().from("profiles").select("*").eq("id", userId).maybeSingle();
-    const risk = asRisk(data?.risk);
-    setP({ dials: asDials(data?.style_dials, risk), custom: savedCustom(data?.style_dials, risk), goals: asGoals(data?.goal, data?.style_dials), needs: asNeeds(data?.style_dials), leagues: asLeagues(data?.style_dials), quizDone: !!data?.quiz_done_at });
-  }, [userId]);
+  const load = React.useCallback(() => readProfile(userId).then(setP), [userId]);
   React.useEffect(() => {
-    void load();
-  }, [load]);
+    let live = true;
+    void readProfile(userId).then((v) => live && setP(v));
+    return () => {
+      live = false;
+    };
+  }, [userId]);
   return (
     <>
     <section id="play-style" className="mt-6 scroll-mt-28 rounded-3xl border border-border bg-card p-5">

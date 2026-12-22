@@ -100,7 +100,12 @@ export function Sidebar() {
   const cur = sectionFor(path);
   // Tabs start collapsed; the one you select (or are on) opens to show its pages. Accordion: one open at a time.
   const [openKey, setOpenKey] = React.useState<string | null>(cur?.key ?? null);
-  React.useEffect(() => setOpenKey(cur?.key ?? null), [cur?.key]);
+  // Moving to another tab's page opens that tab (adjusted during render, not in an effect).
+  const [seenKey, setSeenKey] = React.useState(cur?.key);
+  if (seenKey !== cur?.key) {
+    setSeenKey(cur?.key);
+    setOpenKey(cur?.key ?? null);
+  }
   if (BARE.includes(path)) return null;
   return (
     <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-border bg-sidebar/70 px-3 py-5 md:flex lg:w-60">

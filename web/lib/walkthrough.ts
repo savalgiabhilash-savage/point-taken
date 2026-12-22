@@ -8,6 +8,14 @@ export type Release = { id: string; date: string; title: string; steps: Step[] }
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-22a",
+    date: "22 Dec 2026",
+    title: "Not this week",
+    steps: [
+      { icon: "Layers", title: "Not ready for this week's chip?", body: "When the plan plays a chip this week, tap Not this week on Transfers. The plan keeps it and finds a later week. Undo puts it back.", href: "/optimizer#chip", cta: "Open Transfers" },
+    ],
+  },
+  {
     id: "2026-12-20l",
     date: "20 Dec 2026",
     title: "Plan here, confirm in FPL",

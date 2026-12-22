@@ -499,6 +499,10 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
         ban={pinned(lb?.plan_ban as number[] | null)}
         chips={(teamRows?.[0]?.chips_available as string[] | null) ?? []}
         activeChip={prof?.active_chip_gw === nextGw ? ((prof?.active_chip as string | null) ?? null) : null}
+        skipChip={(() => {
+          const k = authData.user.user_metadata?.chip_skip as { gw?: number; chip?: string } | null | undefined;
+          return k?.gw === nextGw ? (k.chip ?? null) : null;
+        })()}
         chipPlan={transfers?.chips ?? []}
         nextGw={nextGw}
       />

@@ -558,21 +558,22 @@ def _fh_squad(fh_pool: list[dict], budget: int, xp_by_gw: dict, g: int) -> tuple
 
 
 def _plan_chips(universe, fh_pool, budget, current_ids, ft0, gws, xp_by_gw, held: set[str], tail: int,
-                time_limit=60.0, ft_value=0.0, log=None, played: str | None = None) -> dict:
+                time_limit=60.0, ft_value=0.0, log=None, played: str | None = None, skip: str | None = None) -> dict:
     """Plan transfers and chips together. Free Hit and Wildcard change the transfers around them, so each
     candidate week is re-planned in full (_solve_path with sched); Triple Captain and Bench Boost are then
     placed on that plan's best remaining weeks (captain / bench points) and the final plan is solved with all of
     them. A chip is used only if it beats its hold cost: the value of keeping it for weeks not in view.
     held: chips still held in gws[0]'s half; the other half (if in view) has a full set.
     played: a chip the user has already activated for gws[0] in FPL (profiles.active_chip, migration 0039). It is
-    fixed in week 0 and never searched or dropped; the other chips are planned around it."""
+    fixed in week 0 and never searched or dropped; the other chips are planned around it.
+    skip: a chip the user said "Not this week" to (user_metadata.chip_skip): kept out of week 0, later weeks still open."""
     H = len(gws)
     cur_end = CHIP_HALF_END if gws[0] <= CHIP_HALF_END else LAST_GW
 
     def weeks(c):  # (allowed GW indexes, hold cost) for chip c: this half if held, else the next half
         lo, hi = (gws[0], cur_end) if c in held else (cur_end + 1, LAST_GW)
         gis = [i for i, g in enumerate(gws) if lo <= g <= hi and not (c == "Wildcard" and i >= H - tail)
-               and chip_allowed(c, g)]
+               and chip_allowed(c, g) and not (c == skip and i == 0)]
         if gws[-1] >= hi:
             hold = CHIP_THRESHOLDS[c] * HOLD_VISIBLE * (hi - gws[0] + 1) / 19
         else:
@@ -1335,6 +1336,20 @@ def _played_chip(sb, user_id, gw: int) -> str | None:
     return name if name and g == gw and chip_allowed(name, gw) else None
 
 
+def _skipped_chip(sb, user_id, gw: int) -> str | None:
+    """The chip the user said "Not this week" to (Transfers / This week; web/app/api/chip-skip), kept in
+    user_metadata.chip_skip as {"gw", "chip"}. Only this deadline: a skip for an earlier GW is ignored."""
+    if user_id == "me":
+        return None
+    try:
+        meta = sb.auth.admin.get_user_by_id(user_id).user.user_metadata or {}
+    except Exception:  # noqa: BLE001 — no auth row (test user): nothing skipped
+        return None
+    r = meta.get("chip_skip") or {}
+    name = next((n for n, c in CHIP_CODES.items() if c == r.get("chip")), None)
+    return name if name and r.get("gw") == gw else None
+
+
 def _profile_values(sb, xp_by_gw: dict, gws: list[int], profile) -> dict:
     """xp_by_gw with every player-GW in `gws` replaced by the profile's value (risk.py): his stored range
     (p10, p90), start chance and ownership."""
@@ -1777,6 +1792,9 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
     played = _played_chip(sb, user_id, gws[0]) if joint else None
     if played:
         print(f"  {played} already activated for GW{gws[0]}: planned around it")
+    skip = _skipped_chip(sb, user_id, gws[0]) if joint and not played else None
+    if skip:
+        print(f"  {skip}: 'Not this week' for GW{gws[0]}: planned from GW{gws[0] + 1}")
 
     def solve(values: dict, style_dials: dict) -> dict:
         """The plan for these player values, charged this style's hit cost (FPL's real -4 is what's reported)."""
@@ -1791,7 +1809,8 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
                 avail = state["chips_available"]
                 held = {n for n, code in CHIP_CODES.items() if avail is None or code in avail}
                 return _plan_chips(universe, current + pool, budget, current_ids, ft0, list(gws) + tail, values,
-                                   held, len(tail), time_limit=solve_time, ft_value=FT_VALUE, played=played)
+                                   held, len(tail), time_limit=solve_time, ft_value=FT_VALUE, played=played,
+                                   skip=skip)
             return _solve_path(universe, budget, current_ids, ft0, gws, values,
                                ft_unlimited=(ft is None), time_limit=solve_time, ft_value=FT_VALUE)
         finally:
@@ -1906,6 +1925,12 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
                        xp_true, wc_base)
     if joint:
         _apply_sched(chips, path_res, gws, xp_true, played)
+        chips["skipped"] = skip
+        if skip:  # say it's the user's call, so a planned-later or kept chip doesn't read as the model changing its mind
+            for c in chips["all"]:
+                if c["chip"] == skip and c["available"]:
+                    c["detail"] = "not this week (your choice); " + c["detail"]
+                    chips["reco"] = f"{skip}: not this week, your choice. " + chips["reco"]
         if chips["now"] and chips["now"]["chip"] == "Free Hit" and path_res.get("fh_squad"):
             # This week's pitch, captain and bench are the Free Hit team (your own squad comes back next GW).
             squad = _with_roles(path_res["fh_squad"], {pid: v.get(gws[0], 0.0) for pid, v in xp_true.items()})
@@ -1993,6 +2018,7 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
         "chip_reco": chips["reco"],
         "chip_now": chips["now"]["chip"] if chips["now"] else None,  # the chip to play this GW (one verdict)
         "chip_played": chips.get("played"),  # the chip the user already activated for this GW (planned around)
+        "chip_skipped": chips.get("skipped"),  # "Not this week": kept out of this GW, planned from the next
         "risk": risk_info,  # profile used, and its cost in expected points vs Balanced
         "model": LAB.get("name"),  # the user's Lab model this plan was made on (None = Point Taken's)
         "rules": {k: v for k, v in RULES.items() if k != "capv"} or None,  # the Lab decisions applied

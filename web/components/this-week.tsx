@@ -64,7 +64,7 @@ export function ThisWeekCard({ w, fplDone = null }: { w: ThisWeek; fplDone?: str
       detail: <>{w.chip ? (
         w.chip.chosen
           ? <>• Your choice: {w.chip.gain < 0 ? "−" : "+"}{Math.abs(w.chip.gain).toFixed(1)} projected pts. <Link href="/optimizer#chip" className="underline">Take it off</Link></>
-          : <>• +{w.chip.gain.toFixed(1)} projected pts; this is its planned week</>
+          : <>• +{w.chip.gain.toFixed(1)} projected pts; this is its planned week. <Link href="/optimizer#chip" className="underline">Not this week</Link></>
       ) : w.chipNext ? (
         <>• Save your chips; next planned: {w.chipNext.name} in GW{w.chipNext.gw}</>
       ) : (

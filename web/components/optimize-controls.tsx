@@ -26,6 +26,7 @@ export function OptimizeControls({
   ban = [],
   chips = [],
   activeChip = null,
+  skipChip = null,
   chipPlan = [],
   nextGw = null,
 }: {
@@ -39,6 +40,7 @@ export function OptimizeControls({
   ban?: Pinned[];
   chips?: string[]; // chips still available (user_team_state.chips_available)
   activeChip?: string | null; // chip already activated in FPL for nextGw (profiles.active_chip, migration 0039)
+  skipChip?: string | null; // "Not this week" for nextGw (user_metadata.chip_skip)
   chipPlan?: ChipVerdictInput[]; // the saved plan's chips (transfers.chips), to warn when a chip goes against it
   nextGw?: number | null;
 }) {
@@ -129,11 +131,12 @@ export function OptimizeControls({
           gw={nextGw}
           chips={chips}
           value={activeChip}
+          skip={skipChip}
           plan={chipPlan}
           disabled={busy}
-          onChanged={(label) => {
+          onChanged={(label, skipped) => {
             setBusy(true);
-            setMsg(`Re-planning ${label ? `with ${label} active in GW${nextGw}` : "without a chip this GW"} — runs in the cloud, ~1–2 min.`);
+            setMsg(`Re-planning ${skipped ? `without ${skipped} in GW${nextGw}` : label ? `with ${label} active in GW${nextGw}` : "without a chip this GW"} — runs in the cloud, ~1–2 min.`);
             toast("Re-planning · ~1–2 min", "loading", "optimize");
             follow();
           }}
@@ -221,6 +224,7 @@ function ChipPlayed({
   gw,
   chips,
   value,
+  skip,
   plan,
   disabled,
   onChanged,
@@ -228,9 +232,10 @@ function ChipPlayed({
   gw: number;
   chips: string[];
   value: string | null;
+  skip: string | null;
   plan: ChipVerdictInput[];
   disabled: boolean;
-  onChanged: (label: string | null) => void;
+  onChanged: (label: string | null, skipped?: string) => void;
 }) {
   const [cur, setCur] = React.useState<string | null>(value);
   const [err, setErr] = React.useState<string | null>(null);
@@ -260,6 +265,27 @@ function ChipPlayed({
     if (chip && why) setAsk({ chip, why });
     else save(chip);
   };
+  // "Not this week": the plan's chip for this GW stays in hand; the plan looks at later weeks instead.
+  const codeOf = (name: string) => CHIP_NAMES.find(([, n]) => n === name)?.[0] ?? null;
+  const planNow = plan.find((c) => c.play_now && c.gw === gw);
+  const planCode = planNow ? codeOf(planNow.chip) : null;
+  const [skipped, setSkipped] = React.useState<string | null>(skip);
+  const saveSkip = async (chip: string | null) => {
+    setErr(null);
+    const res = await fetch("/api/chip-skip", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ chip }),
+    }).catch(() => null);
+    const data = res ? await res.json().catch(() => ({})) : {};
+    if (!res?.ok) {
+      setErr(data.error ?? "Couldn't save — please retry.");
+      return;
+    }
+    const name = nameOf(chip ?? skipped);
+    setSkipped(chip);
+    onChanged(null, chip ? name : undefined);
+  };
   // Already chosen (and the saved plan is built around it): keep saying so while its numbers are against it.
   const active = cur && cur === value && !disabled ? chipWarning(plan.filter((c) => c.play_now), nameOf(cur), gw, true) : null;
   if (!options.length) return null;
@@ -287,6 +313,21 @@ function ChipPlayed({
       <p className="mt-1 text-xs text-muted-foreground">
         {cur ? `Your plan is built around ${nameOf(cur)}. Tap it again to take it off.` : "Pick a chip to build the plan around it. Nothing changes in FPL until you play it there."}
       </p>
+      {!cur && skipped ? (
+        <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <span>You chose not to play {nameOf(skipped)} in GW{gw}. The plan keeps it for a later week.</span>
+          <button type="button" disabled={disabled} onClick={() => saveSkip(null)} className="min-h-9 rounded-md border border-border px-3 text-xs hover:bg-muted disabled:opacity-60">
+            Undo
+          </button>
+        </p>
+      ) : !cur && planCode ? (
+        <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <span>The plan plays {planNow!.chip} in GW{gw}.</span>
+          <button type="button" disabled={disabled} onClick={() => saveSkip(planCode)} className="min-h-9 rounded-md border border-border px-3 text-xs hover:bg-muted disabled:opacity-60">
+            Not this week
+          </button>
+        </p>
+      ) : null}
       {ask ? (
         <div role="alert" className="mt-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-sm">
           <p className="font-medium text-amber-800 dark:text-amber-200">The plan says don&apos;t play {nameOf(ask.chip)} in GW{gw}</p>
