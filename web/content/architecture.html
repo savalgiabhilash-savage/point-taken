@@ -150,8 +150,8 @@ ul.lede{font-size:16px;color:var(--muted);max-width:66ch;padding-left:20px}
     <li>It describes what the code does today, including where that differs from what it was meant to do</li>
   </ul>
   <div class="meta">
-    <span>doc rev 148</span>
-    <span>updated 2026-12-22</span>
+    <span>doc rev 149</span>
+    <span>updated 2026-12-23</span>
     <span>code @ all known issues fixed</span>
     <span>model rules-v9</span>
     <span>season 2026/27 · next GW6</span>
@@ -392,6 +392,7 @@ ul.lede{font-size:16px;color:var(--muted);max-width:66ch;padding-left:20px}
     <li><code>user_team_state</code> and <code>optimizer_runs</code> are readable when <code>user_id = 'me'</code> or matches <code>auth.uid()</code>, and writable only for your own uid</li>
     <li><code>profiles</code> is own-row only</li>
     <li>The worker's service-role key bypasses RLS</li>
+    <li><code>player_gw_stats</code>, <code>prices</code> and <code>crosswalk</code> (unused placeholders from 0001) were missed by 0005 and flagged by the Supabase Security Advisor; <code>0044_rls_leftovers.sql</code> (2026-12-23) turns RLS on with the same public-read rule</li>
   </ul>
   <ul>
     <li>The <code>"me"</code> user is the owner's squad (<code>FPL_ENTRY_ID</code>), still synced and optimized by the worker</li>
@@ -1449,6 +1450,7 @@ blend:   xG = 0.75·odds + 0.25·fitted where odds are published, else fitted</c
     <li><span class="d">2026-10-18</span><br>rules-v7: crowd signal (ownership + net transfers) added to every projection, shown as its own breakdown line; better RMSE, ranking and top-20 points in all three out-of-sample seasons. Player-level xG cap tested and left off.</li>
     <li><span class="d">2026-10-18</span><br>Optimizer: Wildcard valued with the free transfers you'd keep making after the rebuild (+94 pts over three replayed seasons); solver pinned to one thread so plans are reproducible; bench weight split GK / outfield (both kept at 0.1 after testing).</li>
     <li><span class="d">2026-10-18</span><br>Team form re-tested (faster half-life, goals blended with xG) on next-GW and 1–3-GW-ahead projections over four seasons: no gain, current setting kept. Match scores now flow into the team model data (switch <code>GOALS_WEIGHT</code>, off).</li>
+    <li><span class="d">2026-12-23</span><br><b>Row-level security on three leftover tables</b> (migration 0044): <code>player_gw_stats</code>, <code>prices</code> and <code>crosswalk</code>, unused since the first migration, could be written with the public key; now public-read only, like the other shared tables.</li>
     <li><span class="d">2026-12-22</span><br><b>Not this week</b>: a chip the plan plays this week can be kept for later from Transfers (Undo puts it back); the plan re-runs without it in that GW. Also cleared four React lint errors in the sidebar and play-style code (state no longer set inside effects).</li>
     <li><span class="d">2026-12-22</span><br><b>Website fixes for Instagram&apos;s browser</b>: the landing pitch is sized from the player cards on phones so no row hangs over its lines, stays still when the in-app toolbar slides in or out, and no longer shows the cards over the headline before the page loads. Login replaces Continue with Google with Open in browser inside in-app browsers. Best XI&apos;s Captain tile fits long names.</li>
     <li><span class="d">2026-12-20</span><br><b>Plan here, confirm in FPL</b>: &quot;Have you made these changes in FPL?&quot; on This week and as a push in the last hour (and once more near the deadline) until confirmed. &quot;Chip played&quot; is now &quot;Chip for GW<i>n</i>&quot;: a choice to plan with, taken off by tapping it again.</li>
