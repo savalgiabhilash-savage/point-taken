@@ -17,12 +17,19 @@ export default function LoginPage() {
   const [loading, setLoading] = React.useState(false);
   const [invited, setInvited] = React.useState(false);
   const [ios, setIos] = React.useState(false); // inside the iPhone app: offer Sign in with Apple
+  // Opened inside Instagram, Facebook, TikTok etc.: Google blocks sign-in in these in-app browsers
+  // ("disallowed_useragent"), so say so and offer to open the page in the phone's own browser.
+  const [inApp, setInApp] = React.useState<"android" | "ios" | null>(null);
 
   // Arrived through a friend's invite link (/r/<code> sets the cookie).
   React.useEffect(() => {
     const t = setTimeout(() => {
       setInvited(document.cookie.split("; ").some((c) => c.startsWith(`${REF_COOKIE}=`)));
       setIos(nativePlatform() === "ios");
+      const ua = navigator.userAgent;
+      if (!isNativeApp() && /Instagram|FBAN|FBAV|FB_IAB|musical_ly|BytedanceWebview|Snapchat|LinkedInApp|Line\//i.test(ua)) {
+        setInApp(/Android/i.test(ua) ? "android" : "ios");
+      }
     }, 0);
     return () => clearTimeout(t);
   }, []);
@@ -96,6 +103,20 @@ export default function LoginPage() {
         </p>
       )}
 
+      {inApp ? (
+        <div className="mt-6 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-sm">
+          <p>Google sign-in doesn&apos;t work inside this app&apos;s browser. Open the page in your browser, or sign up with email below.</p>
+          <a
+            href={inApp === "android"
+              ? `intent://${window.location.host}/login#Intent;scheme=https;end`
+              : `x-safari-https://${window.location.host}/login`}
+            className="press mt-2 inline-flex h-9 items-center rounded-md border border-border bg-card px-3 font-semibold"
+          >
+            Open in browser
+          </a>
+          <p className="mt-1.5 text-xs text-muted-foreground">If nothing happens, tap ⋯ at the top right, then &quot;Open in external browser&quot;.</p>
+        </div>
+      ) : (
       <button
         type="button"
         onClick={google}
@@ -105,6 +126,7 @@ export default function LoginPage() {
         <GoogleG />
         Continue with Google
       </button>
+      )}
       {ios && (
         <button
           type="button"

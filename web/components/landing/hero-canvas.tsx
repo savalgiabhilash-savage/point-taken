@@ -79,10 +79,15 @@ export function HeroCanvas({ progress, xi, bare = false }: { progress: React.Ref
       return [w / 2 + (f * (x + sway)) / d, hy + (f * CAM_H) / d, D / d] as const; // depth: 1 at the near line, ~0.28 far
     };
 
+    // Size the canvas to its box and fit the camera. Runs on every resize; the particles are only re-seeded when
+    // the width changes (rotation, desktop resize), so an in-app browser's toolbar sliding in and out (a height-only
+    // change, e.g. Instagram) never scrambles the pitch.
+    let seededW = -1;
     const build = () => {
       dpr = Math.min(2, window.devicePixelRatio || 1);
       w = canvas.clientWidth;
       h = canvas.clientHeight;
+      if (!w || !h) return;
       small = w < 700;
       D = small ? 60 : 40;
       CAM_H = small ? 110 : 38;
@@ -92,6 +97,24 @@ export function HeroCanvas({ progress, xi, bare = false }: { progress: React.Ref
       // Fit: the pitch spans ~52% of the height and never more than ~94% of the width at the near line.
       f = Math.min((0.5 * h) / (CAM_H * (1 / D - 1 / (D + L))), (0.94 * w * D) / (2 * W));
       hy = h * 0.9 - (f * CAM_H) / D;
+      // Phones with the real player cards over the pitch: fit the pitch to the cards instead, so the keeper card
+      // stands near our goal line (z 7) and the forwards' row near z 72, with the pitch wide enough for every row.
+      // A lower, closer camera than the plain phone view (more perspective) makes it wide without making it tall.
+      const cards = bare && small ? canvas.parentElement?.querySelector<HTMLElement>(".lp-cards") : null;
+      const rows = cards ? [...cards.children] as HTMLElement[] : [];
+      if (rows.length === 4) {
+        const top = cards!.getBoundingClientRect().top - canvas.getBoundingClientRect().top; // layout, not the rise-in offset
+        const mid = (r: HTMLElement) => top + r.offsetTop + r.offsetHeight / 2;
+        const yF = mid(rows[0]), yG = mid(rows[3]);
+        if (yG > yF) {
+          D = 50;
+          CAM_H = 70;
+          f = (yG - yF) / (CAM_H * (1 / (D + 7) - 1 / (D + 72)));
+          hy = yG - (f * CAM_H) / (D + 7);
+        }
+      }
+      if (w === seededW) return;
+      seededW = w;
       const lines = pitchPoints();
       const keep = small ? 0.62 : 1;
       const targets: [number, number, number][] = [];
@@ -244,8 +267,12 @@ export function HeroCanvas({ progress, xi, bare = false }: { progress: React.Ref
 
     build();
     const onResize = () => { build(); if (reduce) frame(performance.now()); };
+    // Watch the canvas box itself: its height can change without a window resize (dynamic viewport units).
+    const ro = new ResizeObserver(onResize);
+    ro.observe(canvas);
+    const cardsEl = canvas.parentElement?.querySelector(".lp-cards");
+    if (cardsEl) ro.observe(cardsEl);
     const onMove = (e: PointerEvent) => { mx = e.clientX / window.innerWidth - 0.5; my = e.clientY / window.innerHeight - 0.5; };
-    window.addEventListener("resize", onResize);
     window.addEventListener("pointermove", onMove, { passive: true });
     // Only animate while the hero is on screen.
     const io = new IntersectionObserver(([e]) => {
@@ -258,7 +285,7 @@ export function HeroCanvas({ progress, xi, bare = false }: { progress: React.Ref
     return () => {
       cancelAnimationFrame(raf);
       io.disconnect();
-      window.removeEventListener("resize", onResize);
+      ro.disconnect();
       window.removeEventListener("pointermove", onMove);
     };
   }, [progress, xi, bare]);

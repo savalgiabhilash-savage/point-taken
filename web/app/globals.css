@@ -230,6 +230,13 @@ body::before {
 .lp-beam-l { left: -8vw; --lp-r: 18deg; }
 .lp-beam-r { right: -8vw; --lp-r: -18deg; animation-delay: -4.5s; }
 @keyframes lp-sway { from { transform: rotate(calc(var(--lp-r) - 6deg)) } to { transform: rotate(calc(var(--lp-r) + 6deg)) } }
+.lp-hero { --p: 0; } /* hidden cards / visible headline before the page's script runs */
+/* Stage and card sizes use the small viewport height (svh): it doesn't change when a mobile or in-app browser's
+   toolbar (Instagram, Safari, Chrome) slides in or out, so the pitch never jumps. 100vh for browsers without svh. */
+.lp-stage { height: 100vh; height: 100svh; }
+.lp-cards { --vh: 100vh; --cw: min(21vw, calc((var(--vh) - 330px) / 5.2)); }
+@supports (height: 100svh) { .lp-cards { --vh: 100svh; } }
+@media (min-width: 640px) { .lp-cards { --cw: min(10vw, 150px, calc((var(--vh) - 310px) / 5.2)); } }
 .lp-hero .lp-phase-a { opacity: clamp(0, calc(1 - var(--p, 0) * 4.2), 1); transform: translateY(calc(var(--p, 0) * -140px)); }
 .lp-hero .lp-phase-b { opacity: clamp(0, min(calc((var(--p, 0) - .3) * 7), calc((.66 - var(--p, 0)) * 7)), 1); }
 .lp-hero .lp-phase-c { opacity: clamp(0, calc((var(--p, 0) - .7) * 6), 1); }

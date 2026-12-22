@@ -86,7 +86,7 @@ export function BestSquadTabs({
         </p>
       ) : (
         <>
-          <div data-tour="best" className="mt-5 grid grid-cols-3 gap-3">
+          <div data-tour="best" className="mt-5 grid grid-cols-[1fr_1fr_1.4fr] gap-2 sm:grid-cols-3 sm:gap-3">
             {[
               { label: "Predicted pts", value: predicted?.toFixed(1) ?? "—" },
               { label: "Squad cost", value: `£${cost.toFixed(1)}m` },
@@ -94,7 +94,7 @@ export function BestSquadTabs({
             ].map((s) => (
               <div key={s.label} className="rounded-2xl border border-border bg-card px-3 py-3 sm:px-4">
                 <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{s.label}</div>
-                <div className="mt-1 break-words font-display text-base tabular-nums sm:text-3xl">{s.value}</div>
+                <div className={`mt-1 font-display tabular-nums sm:text-3xl ${s.value.length > 9 ? "text-sm" : "text-base"}`}>{s.value}</div>
               </div>
             ))}
           </div>

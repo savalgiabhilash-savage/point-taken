@@ -166,7 +166,7 @@ function Hero({ deadline, xi }: { deadline: Showcase["deadline"]; xi: HeroPlayer
 
   return (
     <section ref={wrap} data-phase="a" className="lp-hero relative h-[240vh]">
-      <div className="sticky top-0 h-dvh overflow-hidden">
+      <div className="lp-stage sticky top-0 overflow-hidden">
         <div className="lp-beam lp-beam-l" />
         <div className="lp-beam lp-beam-r" />
         <div className="lp-grid absolute inset-0" />
@@ -228,7 +228,7 @@ const XI_ROWS: { from: number; to: number; scale: number }[] = [
 
 function HeroCards({ xi }: { xi: HeroPlayer[] }) {
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-[3vh] flex flex-col items-center gap-[1.2vh] [--cw:min(21vw,calc((100dvh-330px)/5.2))] sm:[--cw:min(10vw,150px,calc((100dvh-310px)/5.2))]">
+    <div className="pointer-events-none absolute inset-x-0 bottom-[3vh] flex flex-col items-center gap-[1.2vh] lp-cards">
       {XI_ROWS.map((r, k) => (
         <div
           key={k}
