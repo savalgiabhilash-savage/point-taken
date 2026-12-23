@@ -8,6 +8,16 @@ export type Release = { id: string; date: string; title: string; steps: Step[] }
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-23b",
+    date: "23 Dec 2026",
+    title: "Experts: the crowd, their tips and a scoreboard",
+    steps: [
+      { icon: "Shirt", title: "Tap an expert", body: "Their latest squad on a pitch with our projections, the moves they made, their record, and what they're saying for the coming weeks: the picks from their latest videos, with links.", href: "/experts", cta: "Open Experts" },
+      { icon: "Users", title: "What the top 1,000 own", body: "The overall top 1,000 (or the 20 experts) as a crowd: who they own that you don't, with our verdict on each, their captains, the most bought and sold, and the chips they played.", href: "/experts?tab=top", cta: "Open Top 1,000" },
+      { icon: "Target", title: "Scoreboard", body: "Actual points over the last 5 gameweeks: you, every expert, the top-1,000 average and our Best XI.", href: "/experts?tab=scoreboard", cta: "Open Scoreboard" },
+    ],
+  },
+  {
     id: "2026-12-23a",
     date: "23 Dec 2026",
     title: "Follow the experts",

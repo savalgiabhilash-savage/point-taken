@@ -2,7 +2,9 @@ import Link from "next/link";
 import { PageHeader } from "@/components/shell";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { proAccess } from "@/lib/billing";
-import { FREE_FOLLOWS, MAX_FOLLOWS, loadFollowing, topManagers, type Followed, type InfluencerRow, type TopManager } from "@/lib/follow";
+import { FREE_FOLLOWS, MAX_FOLLOWS, expertsCrowd, loadCtx, loadFollowed, loadInfluencers, loadScoreboard, loadTips, loadTopCrowd, topManagers, type Followed, type InfluencerRow, type TopManager } from "@/lib/follow";
+import { CrowdView, Scoreboard, TipConsensus, TipsFeed } from "@/components/experts-views";
+import { INFLUENCERS } from "@/lib/influencers";
 import { AddTeam, FollowButton, GapCheck, InfluencerTable } from "@/components/follow";
 import { Notes } from "@/components/notes";
 import { playerHref } from "@/lib/player-slug";
@@ -10,8 +12,13 @@ import { playerHref } from "@/lib/player-slug";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Follow the experts", robots: { index: false } };
 
-// Follow the experts, phase 1 (lib/follow.ts): follow any FPL manager by team ID or from the top of the overall
-// table, see their squad, and a gap check of where they differ from you, judged by our model.
+// Follow the experts (lib/follow.ts), four tabs (?tab=): Experts (the 20 creators, the app's priority, their tips),
+// Top 1,000 (what the overall top 1,000 or the 20 experts own, captain, buy and sell, with our verdict), Following
+// (any manager you follow, with the gap check) and Scoreboard (actual points: you, experts, top 1,000, our Best XI).
+// A creator's or manager's own page: /experts/[entry].
+
+const TABS = [["experts", "Experts"], ["top", "Top 1,000"], ["following", "Following"], ["scoreboard", "Scoreboard"]] as const;
+type Tab = (typeof TABS)[number][0];
 
 const rankText = (r: number | null) => (r ? `#${r.toLocaleString("en-GB")}` : "–");
 
@@ -21,7 +28,7 @@ function Card({ f, mine, pro, ft, bank, nextGw, userId }: { f: Followed; mine: S
     <section className="rounded-2xl border border-border bg-card p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="truncate font-display text-lg">{f.manager || `Team ${f.entry}`}</h2>
+          <h2 className="truncate font-display text-lg"><Link href={`/experts/${f.entry}`} className="hover:text-brand">{f.manager || `Team ${f.entry}`}</Link></h2>
           <p className="truncate text-xs text-muted-foreground">{f.team} · team {f.entry}</p>
         </div>
         <FollowButton entry={f.entry} following name={f.manager || `team ${f.entry}`} />
@@ -104,7 +111,7 @@ function Top({ list, following }: { list: TopManager[]; following: Set<number> }
           <li key={m.entry} className="flex items-center gap-3 py-2 text-sm">
             <span className="w-8 shrink-0 font-mono text-xs tabular-nums text-muted-foreground">{m.rank}</span>
             <div className="min-w-0 flex-1">
-              <span className="block truncate font-medium">{m.manager}</span>
+              <Link href={`/experts/${m.entry}`} className="block truncate font-medium hover:text-brand">{m.manager}</Link>
               <span className="block truncate text-xs text-muted-foreground">{m.team} · {m.total.toLocaleString("en-GB")} pts</span>
             </div>
             <FollowButton entry={m.entry} following={following.has(m.entry)} name={m.manager} />
@@ -115,34 +122,89 @@ function Top({ list, following }: { list: TopManager[]; following: Set<number> }
   );
 }
 
-export default async function ExpertsPage() {
+function Tabs({ tab }: { tab: Tab }) {
+  return (
+    <nav className="mt-4 flex gap-1 overflow-x-auto rounded-lg border border-border bg-card p-1" aria-label="Experts views">
+      {TABS.map(([k, label]) => (
+        <Link key={k} href={k === "experts" ? "/experts" : `/experts?tab=${k}`} aria-current={tab === k ? "page" : undefined}
+          className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium ${tab === k ? "bg-brand-soft text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{label}</Link>
+      ))}
+    </nav>
+  );
+}
+
+const ProLine = ({ what }: { what: string }) => (
+  <p className="rounded-xl border border-brand/40 bg-card p-4 text-sm">{what} is part of <Link href="/pricing" className="text-brand hover:underline">Pro</Link>.</p>
+);
+
+export default async function ExpertsPage({ searchParams }: { searchParams: Promise<{ tab?: string; src?: string }> }) {
+  const sp = await searchParams;
+  const tab: Tab = TABS.some(([k]) => k === sp.tab) ? (sp.tab as Tab) : "experts";
   const sb = await createServerSupabase();
   const { data: auth } = await sb.auth.getUser();
   const header = (
     <PageHeader title="Follow the experts">
       <ul>
-        <li>• 20 FPL experts with their record and squad strength; sort by any column, or follow our priority</li>
-        <li>• Follow any FPL manager: an expert, a top-ranked one, a friend, anyone with a team ID</li>
-        <li>• See their squad and captain, and a gap check: each difference from your team, what our model thinks it&apos;s worth over the next 5 GWs, and its hit</li>
-        <li>• Plan the moves you like in the Planner; nothing changes in FPL until you make it there</li>
-        <li>• Squads are from the last deadline: FPL hides the next ones until it passes</li>
+        <li>• Experts: 20 FPL creators with their record and squad strength, our priority of whom to follow, and the picks from their latest videos</li>
+        <li>• Top 1,000: what the overall top 1,000 (or the 20 experts) own, captain, buy and sell, and our verdict on each player you don&apos;t have</li>
+        <li>• Following: any manager you follow, with a gap check of each difference from your team; plan the ones you like</li>
+        <li>• Scoreboard: actual points for you, the experts, the top 1,000 and our Best XI</li>
+        <li>• Tap a name for their pitch and what they&apos;re saying for the coming weeks. Squads are from the last deadline: FPL hides the next ones until it passes</li>
       </ul>
     </PageHeader>
   );
-  const wrap = (body: React.ReactNode) => <main className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-8">{header}{body}</main>;
-  if (!auth.user) return wrap(<p className="mt-4 text-sm text-muted-foreground"><Link href="/login" className="text-brand hover:underline">Log in</Link> to follow managers.</p>);
+  const wrap = (body: React.ReactNode) => <main className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-8">{header}<Tabs tab={tab} />{body}</main>;
+  if (!auth.user) return wrap(<p className="mt-4 text-sm text-muted-foreground"><Link href="/login" className="text-brand hover:underline">Log in</Link> to follow the experts.</p>);
+  const userId = auth.user.id;
 
-  const [{ access }, page, top] = await Promise.all([
-    proAccess(sb),
-    loadFollowing(sb, auth.user.id),
-    topManagers().catch(() => [] as TopManager[]),
+  const [{ access }, ctx, { data: followRows }] = await Promise.all([
+    proAccess(sb), loadCtx(sb, userId), sb.from("follows").select("entry_id").eq("user_id", userId),
   ]);
-  const following = new Set(page.followed.map((f) => f.entry));
-  const mine = new Set(page.mine);
-  const limit = access ? MAX_FOLLOWS : FREE_FOLLOWS;
+  const following = new Set((followRows ?? []).map((r) => r.entry_id as number));
+  const haveSquad = ctx.mine.length === 15;
 
+  if (tab === "experts") {
+    const [rows, tips] = await Promise.all([loadInfluencers(ctx), access ? loadTips(sb, { limit: 60 }) : Promise.resolve([])]);
+    const names = new Map(INFLUENCERS.map((e) => [e.entry, e.name]));
+    return wrap(
+      <div className="mt-4 space-y-4">
+        <Influencers rows={rows} following={following} />
+        {access ? <><TipConsensus tips={tips} gw={ctx.nextGw} names={names} /><TipsFeed tips={tips} experts={INFLUENCERS} /></> : <ProLine what="What the experts are saying each week (the picks from their latest videos)" />}
+      </div>,
+    );
+  }
+
+  if (tab === "top") {
+    if (!access) return wrap(<div className="mt-4"><ProLine what="What the top 1,000 and the experts own, captain, buy and sell, with our verdict" /></div>);
+    const src = sp.src === "experts" ? "experts" : "top";
+    const crowd = src === "experts" ? expertsCrowd(ctx, await loadInfluencers(ctx)) : await loadTopCrowd(sb, ctx);
+    return wrap(
+      <div className="mt-4 space-y-4">
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-xs text-muted-foreground">Crowd:</span>
+          {([["top", "Top 1,000 overall"], ["experts", "The 20 experts"]] as const).map(([k, l]) => (
+            <Link key={k} href={k === "top" ? "/experts?tab=top" : "/experts?tab=top&src=experts"} className={`rounded-full border px-3 py-1 text-xs ${src === k ? "border-brand bg-brand-soft" : "border-border text-muted-foreground hover:text-foreground"}`}>{l}</Link>
+          ))}
+        </div>
+        {crowd ? <>
+          <p className="text-xs text-muted-foreground">{src === "top" ? `${crowd.sample.toLocaleString("en-GB")} of today's top 1,000 managers, their GW${crowd.gw} teams (saved after each deadline).` : `The squads ${crowd.sample} experts held at the last deadline.`}</p>
+          <CrowdView crowd={crowd} label={src === "top" ? "top 1,000" : "experts"} haveSquad={haveSquad} />
+        </> : <p className="text-sm text-muted-foreground">The first top-1,000 snapshot is saved after the next refresh following a deadline.</p>}
+      </div>,
+    );
+  }
+
+  if (tab === "scoreboard") {
+    const [rows, crowd] = await Promise.all([loadInfluencers(ctx), loadTopCrowd(sb, ctx)]);
+    const board = await loadScoreboard(sb, ctx, rows, crowd);
+    return wrap(<div className="mt-4"><Scoreboard gws={board.gws} rows={board.rows} /></div>);
+  }
+
+  const [followed, top] = await Promise.all([loadFollowed(sb, userId, ctx), topManagers().catch(() => [] as TopManager[])]);
+  const mine = new Set(ctx.mine.map((p) => p.id));
+  const limit = access ? MAX_FOLLOWS : FREE_FOLLOWS;
   return wrap(
-    <div className="mt-5 space-y-4">
+    <div className="mt-4 space-y-4">
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4">
         <div className="min-w-0">
           <h2 className="font-display text-lg">Follow a manager</h2>
@@ -150,13 +212,12 @@ export default async function ExpertsPage() {
         </div>
         <AddTeam />
       </section>
-      <Influencers rows={page.influencers} following={following} />
       {top.length ? <Top list={top} following={following} /> : null}
-      {page.followed.length ? (
+      {followed.length ? (
         <div className="grid gap-4 lg:grid-cols-2">
-          {page.followed.map((f) => <Card key={f.entry} f={f} mine={mine} pro={access} ft={page.ft} bank={page.bank} nextGw={page.nextGw} userId={auth.user!.id} />)}
+          {followed.map((f) => <Card key={f.entry} f={f} mine={mine} pro={access} ft={ctx.ft} bank={ctx.bank} nextGw={ctx.nextGw} userId={userId} />)}
         </div>
-      ) : <p className="text-sm text-muted-foreground">You aren&apos;t following anyone yet. Pick someone from the top 50, or add a team ID.</p>}
+      ) : <p className="text-sm text-muted-foreground">You aren&apos;t following anyone yet. Pick an expert on the Experts tab, someone from the top 50, or add a team ID.</p>}
     </div>,
   );
 }

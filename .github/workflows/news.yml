@@ -53,3 +53,9 @@ jobs:
         if: ${{ env.ANTHROPIC_API_KEY != '' }}
         continue-on-error: true
         run: uv run python -m fpl_worker.preview --run
+
+      # Follow the experts: picks from the curated creators' new YouTube videos (Claude Haiku, title + description).
+      - name: Expert tips
+        if: ${{ env.ANTHROPIC_API_KEY != '' }}
+        continue-on-error: true
+        run: uv run python -m fpl_worker.experts --tips

@@ -73,3 +73,9 @@ jobs:
       - name: Notify (injury + plan-change alerts)
         continue-on-error: true
         run: uv run python -m fpl_worker.notify --injuries --plan-changes
+
+      # 8) Follow the experts: once per GW after its deadline, the overall top 1,000's teams (~3,000 FPL calls);
+      #    skips when that GW is saved already.
+      - name: Top 1,000 snapshot
+        continue-on-error: true
+        run: uv run python -m fpl_worker.experts --top

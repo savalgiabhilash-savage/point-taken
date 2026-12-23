@@ -199,8 +199,8 @@ export function InfluencerTable({ rows, following }: { rows: InfluencerRow[]; fo
                   <div className="flex items-center gap-2">
                     {r.order && r.order <= 3 ? <span className="shrink-0 rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-semibold text-brand">Pick {r.order}</span> : null}
                     <span className="min-w-0">
-                      {r.url ? <a href={r.url} target="_blank" rel="noopener noreferrer" className="font-medium hover:text-brand">{r.name}</a> : <span className="font-medium">{r.name}</span>}
-                      <span className="block text-xs text-muted-foreground">{r.channel} · <a href={`https://fantasy.premierleague.com/entry/${r.entry}/history`} target="_blank" rel="noopener noreferrer" className="hover:text-brand">team {r.entry}</a>{r.captain ? ` · (C) ${r.captain}` : ""}</span>
+                      <Link href={`/experts/${r.entry}`} className="font-medium hover:text-brand">{r.name}</Link>
+                      <span className="block text-xs text-muted-foreground">{r.url ? <a href={r.url} target="_blank" rel="noopener noreferrer" className="hover:text-brand">{r.channel}</a> : r.channel}{r.captain ? ` · (C) ${r.captain}` : ""}</span>
                     </span>
                   </div>
                 </td>
