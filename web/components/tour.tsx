@@ -72,6 +72,8 @@ export function Tour() {
     } catch {}
     setAt(next);
   };
+  // For the effects below: always the latest go, without re-running them on every render.
+  const goNow = React.useEffectEvent(go);
 
   // Start (or pick up after a reload)
   React.useEffect(() => {
@@ -95,13 +97,13 @@ export function Tour() {
   // Open the stop's page. Leaving it some other way (the browser's Back) pauses the tour instead of fighting it.
   React.useEffect(() => {
     if (page && path !== page) {
-      const t = setTimeout(() => go(null), 0);
+      const t = setTimeout(() => goNow(null), 0);
       return () => clearTimeout(t);
     }
     if (!on) return;
     if (isAt(path, stop)) arrived.current = i;
     else if (arrived.current !== i) router.push(stop.href);
-    else go({ i, paused: true });
+    else goNow({ i, paused: true });
   }, [on, i, path, stop, router, page]);
 
   // Find the target (the page may still be loading), scroll it to where the popup fits beside it, then keep both together.
@@ -191,9 +193,9 @@ export function Tour() {
   React.useEffect(() => {
     if (!on) return;
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") go(null);
-      else if (e.key === "ArrowRight" && i < stops.length - 1) go({ i: i + 1, paused: false });
-      else if (e.key === "ArrowLeft" && i > 0) go({ i: i - 1, paused: false });
+      if (e.key === "Escape") goNow(null);
+      else if (e.key === "ArrowRight" && i < stops.length - 1) goNow({ i: i + 1, paused: false });
+      else if (e.key === "ArrowLeft" && i > 0) goNow({ i: i - 1, paused: false });
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);

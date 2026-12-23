@@ -1,5 +1,4 @@
 import { PlayerLink } from "@/components/player-link";
-import Link from "next/link";
 import type { ComparePlayer } from "@/lib/compare";
 import type { FormPlayer, TeamForm } from "@/lib/form";
 import { FutCard } from "@/components/fut-card";

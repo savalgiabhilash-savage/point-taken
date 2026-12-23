@@ -397,6 +397,8 @@ export function PlayersTable({ players, nextGw }: { players: PlayerRow[]; nextGw
     });
   }, [players, pos, team, maxPrice, search]);
 
+  // TanStack Table returns functions the React Compiler can't memoize; it skips this component, which is fine.
+  // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({
     data,
     columns,
