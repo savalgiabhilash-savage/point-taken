@@ -38,7 +38,6 @@ export const SECTIONS: Section[] = [
       { href: "/optimizer", label: "Transfers" },
       { href: "/experts", label: "Experts", needs: ["experts"] },
       { href: "/chips", label: "Chips", needs: ["chips"] },
-      { href: "/best", label: "Best XI", needs: ["best"] },
       { href: "/rate", label: "Rate", needs: ["rate"] },
     ],
   },
@@ -55,6 +54,7 @@ export const SECTIONS: Section[] = [
     key: "gameweek", label: "Gameweek", Icon: CalendarDays, color: "#c084fc",
     pages: [
       { href: "/preview", label: "Preview" },
+      { href: "/best", label: "Best XI", needs: ["best"] },
       { href: "/fixtures", label: "Fixtures", needs: ["fixtures"] },
       { href: "/lineups", label: "Line-ups", needs: ["lineups"] },
       { href: "/stats", label: "Stats", needs: ["stats"] },
