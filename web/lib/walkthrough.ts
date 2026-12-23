@@ -8,6 +8,14 @@ export type Release = { id: string; date: string; title: string; steps: Step[] }
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-23a",
+    date: "23 Dec 2026",
+    title: "Follow the experts",
+    steps: [
+      { icon: "Users", title: "Follow top managers", body: "20 FPL experts with their record and squad strength, sorted by who we'd follow first. Or follow anyone from the overall top 50, or any team ID. See their squad and captain, and a gap check: each difference from your team, what our model thinks it's worth, and its hit. Plan the moves you like.", href: "/experts", cta: "Open Experts" },
+    ],
+  },
+  {
     id: "2026-12-22a",
     date: "22 Dec 2026",
     title: "Not this week",

@@ -3,7 +3,7 @@
 // summary. The goal routes the user to the right feature.
 
 export type Risk = "safe" | "balanced" | "bold";
-export type Goal = "this_gw" | "long_term" | "mini_league" | "rank" | "chips";
+export type Goal = "this_gw" | "long_term" | "mini_league" | "rank" | "chips" | "experts";
 
 export const RISK: Record<Risk, { label: string; blurb: string }> = {
   safe: { label: "Safe", blurb: "High floors, template picks, no rotation risks, hits only when clear-cut" },
@@ -18,6 +18,7 @@ export const GOALS: Record<Goal, { label: string; links: { href: string; label: 
   mini_league: { label: "Beat my mini-league", links: [{ href: "/leagues", label: "Rivals" }, { href: "/differentials", label: "Differentials" }] },
   rank: { label: "Climb my overall rank", links: [{ href: "/optimizer", label: "Transfer plan" }, { href: "/form", label: "In-form picks" }] },
   chips: { label: "Get the most from my chips", links: [{ href: "/chips", label: "Chips" }, { href: "/optimizer", label: "Plan" }] },
+  experts: { label: "Follow top managers and FPL experts", links: [{ href: "/experts", label: "Experts" }, { href: "/optimizer?view=planner", label: "Planner" }] },
 };
 
 export type Question = { q: string; options: { label: string; score: number }[] };

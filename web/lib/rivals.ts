@@ -30,7 +30,7 @@ const ALL_CHIPS = ["wildcard", "freehit", "bboost", "3xc"] as const;
 export const CHIP_LABEL: Record<string, string> = { wildcard: "WC", freehit: "FH", bboost: "BB", "3xc": "TC" };
 
 // Three tries, 6 s each: one dropped call used to leave a manager without a history and skew the chance to win.
-async function fpl<T>(path: string, revalidate = 600): Promise<T> {
+export async function fpl<T>(path: string, revalidate = 600): Promise<T> {
   for (let go = 1; ; go++) {
     try {
       const res = await fetch(`${FPL}/${path}`, { headers: { "User-Agent": UA, Accept: "application/json" }, next: { revalidate }, signal: AbortSignal.timeout(6000) });
@@ -43,7 +43,7 @@ async function fpl<T>(path: string, revalidate = 600): Promise<T> {
   }
 }
 
-async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Promise<R[]> {
+export async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(items.length);
   let i = 0;
   await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
