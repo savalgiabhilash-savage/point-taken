@@ -29,7 +29,6 @@ export const SECTIONS: Section[] = [
       { href: "/team", label: "Squad" },
       { href: "/news", label: "News", needs: ["news"] },
       { href: "/leagues", label: "Rivals", needs: ["mini_league"] },
-      { href: "/experts", label: "Experts", needs: ["experts"] },
       { href: "/review", label: "Review", needs: ["review"] },
     ],
   },
@@ -37,6 +36,7 @@ export const SECTIONS: Section[] = [
     key: "plan", label: "Plan", Icon: ClipboardList, color: "#818cf8",
     pages: [
       { href: "/optimizer", label: "Transfers" },
+      { href: "/experts", label: "Experts", needs: ["experts"] },
       { href: "/chips", label: "Chips", needs: ["chips"] },
       { href: "/best", label: "Best XI", needs: ["best"] },
       { href: "/rate", label: "Rate", needs: ["rate"] },
