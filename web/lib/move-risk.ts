@@ -11,10 +11,13 @@ export type Lines = { why: string; risks: Risk[] };
 
 type Gw = {
   x: number; pStart: number | null; pBlank: number | null; pHaul: number | null; opp: string[];
+  cs: number | null; dc: number | null; // expected clean-sheet and defensive-action points
   range: { p10: number; p50: number; p90: number } | null; // the simulated floor / typical / ceiling
 };
 export type Info = {
   name: string;
+  pos: string | null;
+  price: number | null; // now_cost, tenths of £m
   status: string | null;
   chance: number | null; // FPL chance of playing next round (null = no flag)
   news: string | null;
@@ -29,21 +32,23 @@ export async function loadMoveInfo(sb: SupabaseClient, ids: number[], gws: numbe
   if (!ids.length || !gws.length) return out;
   const [proj, players] = await Promise.all([
     sb.from("projections")
-      .select("player_id, gw, x_pts, p_start:components->p_start, range:components->range, opponents:components->opponents")
+      .select("player_id, gw, x_pts, x_cs_pts, x_defcon_pts, p_start:components->p_start, range:components->range, opponents:components->opponents")
       .eq("model_version", MODEL_VERSION).in("player_id", ids).in("gw", gws),
-    sb.from("players").select("fpl_id, web_name, status, chance_of_playing_next_round, news").in("fpl_id", ids),
+    sb.from("players").select("fpl_id, web_name, position, now_cost, status, chance_of_playing_next_round, news").in("fpl_id", ids),
   ]);
   for (const p of players.data ?? []) {
     out.set(p.fpl_id as number, {
-      name: p.web_name as string, status: (p.status as string | null) ?? null,
+      name: p.web_name as string, pos: (p.position as string | null) ?? null, price: (p.now_cost as number | null) ?? null,
+      status: (p.status as string | null) ?? null,
       chance: (p.chance_of_playing_next_round as number | null) ?? null, news: (p.news as string | null) || null, byGw: new Map(),
     });
   }
-  for (const r of (proj.data ?? []) as { player_id: number; gw: number; x_pts: number; p_start: number | null;
+  for (const r of (proj.data ?? []) as { player_id: number; gw: number; x_pts: number; x_cs_pts: number | null; x_defcon_pts: number | null; p_start: number | null;
     range: { p_blank?: number; p_haul?: number; p10?: number; p50?: number; p90?: number } | null; opponents: string[] | null }[]) {
     out.get(r.player_id)?.byGw.set(r.gw, {
       x: Number(r.x_pts ?? 0), pStart: r.p_start ?? null, pBlank: r.range?.p_blank ?? null,
       pHaul: r.range?.p_haul ?? null, opp: r.opponents ?? [],
+      cs: r.x_cs_pts == null ? null : Number(r.x_cs_pts), dc: r.x_defcon_pts == null ? null : Number(r.x_defcon_pts),
       range: r.range?.p10 != null && r.range.p50 != null && r.range.p90 != null
         ? { p10: r.range.p10, p50: r.range.p50, p90: r.range.p90 } : null,
     });
@@ -121,6 +126,29 @@ export function transferLines(outId: number, inId: number, gw: number, rest: num
   const oh = o?.byGw.get(gw)?.pHaul;
   if (oh != null && oh >= 0.1) risks.push({ level: "Low", text: `${o?.name} hauls (10+) ${pct(oh)} of the time in GW${gw}; you'd miss it` });
   return { why, risks: orBaseline(risks, i, gw) };
+}
+
+/** The strategy behind buying a player, in plain words, when there is one beyond "more points": a cheap regular
+ *  starter who funds the XI (often a bench pick), a defender on a leaky team who scores through minutes and defensive
+ *  actions, and his part in a planned Bench Boost. Null when none applies. `bench`: his place in the plan's first-week
+ *  squad; `bboost`: the GW the plan plays Bench Boost. */
+export function roleLine(inId: number, gw: number, info: Map<number, Info>, ctx: { bench: boolean; bboost: number | null }): string | null {
+  const i = info.get(inId), d = i?.byGw.get(gw);
+  if (!i || !d || i.price == null) return null;
+  const parts: string[] = [];
+  const cheap = i.price <= (i.pos === "GK" || i.pos === "DEF" ? 45 : 50);
+  const nailed = (d.pStart ?? 0) >= 0.7;
+  if (cheap && nailed) {
+    parts.push(`${ctx.bench ? "Bench pick: cheap" : "Cheap"} at £${(i.price / 10).toFixed(1)}m and expected to start (${pct(d.pStart ?? 0)}), so more of your budget goes into the players who score most`);
+  } else if (ctx.bench) {
+    parts.push("Bought for the bench");
+  }
+  if (i.pos === "DEF" && d.cs != null && d.dc != null && d.cs < 0.6 && d.dc >= 0.6) {
+    parts.push(`His club rarely keeps clean sheets (${d.cs.toFixed(1)} pts expected from them in GW${gw}); his points come from playing every minute and from defensive actions (${d.dc.toFixed(1)} pts)`);
+  }
+  const bb = ctx.bboost != null && ctx.bboost >= gw && (ctx.bench || cheap) ? i.byGw.get(ctx.bboost) : undefined;
+  if (bb) parts.push(`He counts in your GW${ctx.bboost} Bench Boost: ${bb.x.toFixed(1)} pts expected`);
+  return parts.length ? `${parts.join(". ")}.` : null;
 }
 
 /** A GW's hit: do all of that GW's moves recover FPL's −4 per hit, and when? */

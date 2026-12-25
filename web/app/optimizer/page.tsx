@@ -22,7 +22,7 @@ import { chipBrief, chipBriefs, type ChipPlan } from "@/lib/chip-brief";
 import { DecisionLines } from "@/components/decision-lines";
 import { Paywall, type Locked } from "@/components/paywall";
 import { proAccess } from "@/lib/billing";
-import { captainLines, chipLines, hitLines, loadMoveInfo, rangeLine, rollLines, transferLines, type Info } from "@/lib/move-risk";
+import { captainLines, chipLines, hitLines, loadMoveInfo, rangeLine, roleLine, rollLines, transferLines, type Info } from "@/lib/move-risk";
 
 export const dynamic = "force-dynamic";
 
@@ -393,6 +393,9 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
 
   const thisWeek = path?.[0] ?? null;
   const pitchGw = thisWeek?.gw ?? run.gw;
+  // For the strategy line under each buy: the plan's first-week bench, and the week it plays Bench Boost.
+  const benchIds = new Set(bench.map((p) => p.fpl_id));
+  const bboostGw = (chips ?? []).find((c) => c.chip === "Bench Boost" && ["now", "planned"].includes(chipStatus(c)) && c.plan_gw != null)?.plan_gw ?? null;
   const planGws = (path ?? []).map((s) => s.gw);
   const moveIds = [...new Set([...squad.map((p) => p.fpl_id), ...(path ?? []).flatMap((s) => [...s.in, ...s.out].map((m) => m.fpl_id))])];
   const [opponentsByGw, planData, info] = await Promise.all([
@@ -660,6 +663,10 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
                             <span className="text-muted-foreground">→</span>
                             {inp ? <MovePill p={inp} dir="in" why={moveWhy(o, inp, step.gw, horizon, "in", info)} /> : null}
                           </span>
+                          {inp ? (() => {
+                            const role = roleLine(inp.fpl_id, step.gw, info, { bench: step.gw === pitchGw && benchIds.has(inp.fpl_id), bboost: bboostGw });
+                            return role ? <p className="text-xs leading-snug text-muted-foreground"><span className="font-semibold text-foreground">Strategy: </span>{role}</p> : null;
+                          })() : null}
                           {inp ? <DecisionLines lines={transferLines(o.fpl_id, inp.fpl_id, step.gw, restFrom(step.gw), info)} /> : null}
                         </div>
                       ))}
