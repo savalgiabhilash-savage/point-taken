@@ -337,6 +337,7 @@ def main() -> None:
     parser.add_argument("--hit-cost", type=float, help="hit cost charged inside the plan (FPL's -4 is what's scored)")
     parser.add_argument("--gap", type=float, help="optimize.MIP_GAP: the path MILP's relative optimality gap")
     parser.add_argument("--pool-exact", action="store_true", help="optimize.POOL_EXACT: lossless pool instead of the top-N shortlist")
+    parser.add_argument("--bb-club-max", type=int, help="optimize.BB_BENCH_CLUB_MAX: bench players per club in a Bench Boost week")
     parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args()
     global TOP_SHRINK, CUBE
@@ -353,6 +354,7 @@ def main() -> None:
     if args.known_ahead is not None:
         KNOWN_AHEAD = args.known_ahead or None
     optimize.POOL_EXACT = args.pool_exact
+    optimize.BB_BENCH_CLUB_MAX = args.bb_club_max
     if args.gap is not None:
         optimize.MIP_GAP = args.gap
     optimize.JOINT_CHIPS = args.joint
@@ -384,7 +386,7 @@ def main() -> None:
             label += f" ft-value={optimize.FT_VALUE}" if optimize.FT_VALUE else ""
             label += f" hit-cost={optimize.HIT_COST}"
             label += f" jitter={JITTER}" if JITTER is not None else ""
-            label += f" known-ahead={KNOWN_AHEAD} gap={optimize.MIP_GAP} pool-exact={optimize.POOL_EXACT}"
+            label += f" known-ahead={KNOWN_AHEAD} gap={optimize.MIP_GAP} pool-exact={optimize.POOL_EXACT} bb-club-max={optimize.BB_BENCH_CLUB_MAX}"
             if args.chips:
                 label += f" chip bars x{scale}"
             print(f"{label} H={args.horizon}: " + " | ".join(
