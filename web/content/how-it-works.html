@@ -550,7 +550,7 @@ Safe:  points − 0.25 × (points − floor) + 0.15 × points × ownership, × 0
 <h2>How a change gets in</h2>
 <div class="steps" style="margin-top:12px"><div><b>Backtest</b><span>2023/24 to now, only what was known at each deadline; 2022/23 unseen</span></div><div><b>Accuracy gate</b><span>RMSE down; top-20, captain, best XI, ranking not worse (90% intervals)</span></div><div><b>Season replay</b><span>planner plays 3 seasons with chips; must not lose points</span></div><div><b>Live check</b><span>unbacktestable signals start at 0 weight</span></div></div>
 <div class="g2" style="margin-top:14px">
-<div><h3>Replay noise: what counts as real</h3><div class="bars" id="noise"></div><p class="lg">Same settings, different random seeds: about ±35 a season. Identical runs can differ by 85. Gains under ~100 over 3 seasons are noise.</p></div>
+<div><h3>Replay noise: what counts as real</h3><div class="bars" id="noise"></div><p class="lg">Same settings, different random seeds: about ±35 a season, ±70 on a 3-season total. <b>Gate rule:</b> a planner change runs on 4 paths (plain + 3 noise seeds) and ships only if its average beats the current planner by more than ~70; inside that it counts as no effect and the simpler option wins. Under it: Bench Boost spread +17 (off), H2 &minus;63 (rejected), tighter solver &minus;45 (1% stays).</p></div>
 <div><h3>Unseen season vs tuned seasons (RMSE, lower is better)</h3><div class="bars" id="oos"></div></div>
 </div>
 </div></section>
