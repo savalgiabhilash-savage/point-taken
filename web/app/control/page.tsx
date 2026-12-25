@@ -70,6 +70,38 @@ async function loadCodes(): Promise<CodeRow[] | null> {
   }
 }
 
+type Learner = { gws: number; helped: number; worse?: number; verdict: string };
+type Card = {
+  gw: number; status: "ok" | "missing" | "invalid"; reason?: string; n?: number; rmse?: number; rmse_raw?: number | null;
+  bias?: number | null; minutes?: { rmse: number; bias: number }; top20?: { avg: number; best_possible: number };
+  top_pick?: { pred: number; actual: number }; parts?: Record<string, { rmse: number; share: number; pred: number; actual: number }>;
+};
+type Season = {
+  missing: number[]; invalid: number[]; gws_ok: number[]; rmse: number | null; biggest_part: string | null;
+  parts_share: Record<string, number>; learners: Record<string, Learner>; next_hypothesis: string | null;
+};
+type Hypo = { id: string; claim: string; test: string; bar: string; status: string; result: string | null };
+
+/** Prediction scorecard + hypothesis ledger (migration 0047; worker scorecard.py). Service role, owner-only page. */
+async function loadScorecard(): Promise<{ cards: Card[]; season: Season | null; hypos: Hypo[] } | null> {
+  try {
+    const ad = adminClient();
+    const [sc, hy] = await Promise.all([
+      ad.from("scorecard").select("gw, data").order("gw"),
+      ad.from("hypotheses").select("id, claim, test, bar, status, result").order("sort"),
+    ]);
+    if (sc.error || hy.error) return null;
+    const rows = sc.data as { gw: number; data: unknown }[];
+    return {
+      cards: rows.filter((r) => r.gw > 0).map((r) => r.data as Card),
+      season: (rows.find((r) => r.gw === 0)?.data as Season) ?? null,
+      hypos: hy.data as Hypo[],
+    };
+  } catch {
+    return null;
+  }
+}
+
 export default async function ControlPage() {
   if (!(await isOwner())) notFound();
   const sb = await createServerSupabase();
@@ -80,6 +112,7 @@ export default async function ControlPage() {
   const ur = await sb.rpc("admin_users");
   const users = (ur.error ? null : ur.data) as UserRow[] | null;
   const codes = await loadCodes();
+  const score = await loadScorecard();
   const online = (users ?? []).filter((u) => isLive(u.last_active)).length;
   const dbMb = st ? st.db_bytes / 1e6 : null;
   // Database capacity uses the live size: room left / per-user growth.
@@ -114,6 +147,13 @@ export default async function ControlPage() {
           </div>
         ) : (
           <p className="text-sm text-amber-300">Live numbers need database migration 0020 (admin_stats). Run it in the Supabase SQL editor.</p>
+        )}
+      </Section>
+
+      {/* prediction scorecard (migration 0047) */}
+      <Section title="Prediction scorecard">
+        {score ? <Scorecard {...score} /> : (
+          <p className="text-sm text-amber-300">The scorecard needs database migration 0047 (scorecard, hypotheses). Run it in the Supabase SQL editor; the next refresh fills it.</p>
         )}
       </Section>
 
@@ -291,7 +331,7 @@ export default async function ControlPage() {
               <h3 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">{g.group}</h3>
               <ul className="space-y-1.5 text-sm">
                 {g.items.map((i) => (
-                  <li key={i.href}>
+                  <li key={i.label}>
                     {i.href.startsWith("/") ? (
                       <Link href={i.href} className="text-sky-300 hover:underline">{i.label}</Link>
                     ) : (
@@ -306,6 +346,70 @@ export default async function ControlPage() {
         </div>
       </Section>
     </main>
+  );
+}
+
+const PART_NAME: Record<string, string> = {
+  appearance: "Appearance", goals: "Goals", assists: "Assists", clean_sheet: "Clean sheet", saves: "Saves",
+  defcon: "DefCon", bonus: "Bonus", deductions: "Deductions",
+};
+const LEARNER_NAME: Record<string, string> = {
+  calibration: "Accuracy correction", lineup: "Predicted line-ups", penalty: "Penalty order", setpiece: "Set pieces",
+  return: "Return from injury", scorer: "Scorer odds", news: "News",
+};
+const f2 = (n: number | null | undefined, d = 2) => (n == null ? "—" : n.toFixed(d));
+
+function Scorecard({ cards, season, hypos }: { cards: Card[]; season: Season | null; hypos: Hypo[] }) {
+  if (!season) return <p className="text-sm text-muted-foreground">Filled by the next refresh (worker scorecard.py).</p>;
+  const ok = cards.filter((c) => c.status === "ok");
+  const last = [...ok].reverse().find((c) => c.parts);
+  const cal = season.learners.calibration;
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        Each finished gameweek, the pre-deadline predictions against what happened (actual points only). Error by part shows where the misses come
+        from; the learners are re-fitted walk-forward and checked against not applying them. One hypothesis is tested at a time.
+      </p>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <Tile label="Error (RMSE)" value={f2(season.rmse, 3)} sub={`${season.gws_ok.length} gameweeks, points per player-match`} />
+        <Tile label="Accuracy correction" value={`${cal?.helped ?? 0} of ${cal?.gws ?? 0}`} sub="gameweeks it lowered the error" />
+        <Tile label="Biggest error part" value={season.biggest_part ? PART_NAME[season.biggest_part] : "—"} sub="share of squared error (includes pure chance)" />
+        <Tile label="Log health" value={season.missing.length + season.invalid.length ? `${season.missing.length + season.invalid.length} GWs out` : "Complete"}
+          sub={[season.missing.length ? `missing GW${season.missing.join(", ")}` : "", season.invalid.length ? `invalid GW${season.invalid.join(", ")}` : ""].filter(Boolean).join(" · ") || "every GW logged"}
+          warn={season.missing.length + season.invalid.length > 0} />
+      </div>
+      <div className="max-h-[360px] overflow-auto rounded-xl border">
+        <Table head={["GW", "Players", "RMSE", "Without correction (green = it helped)", "Predicted ÷ actual", "Minutes RMSE", "Top 20 avg (best)", "Top pick"]}
+          rows={[...cards].reverse().map((c) => c.status === "ok" ? [
+            `GW${c.gw}`, String(c.n), f2(c.rmse, 3),
+            c.rmse_raw == null ? "—" : <span className={c.rmse! < c.rmse_raw ? "text-emerald-400" : "text-red-400"}>{f2(c.rmse_raw, 3)}</span>,
+            f2(c.bias), f2(c.minutes?.rmse, 1),
+            c.top20 ? `${f2(c.top20.avg)} (${f2(c.top20.best_possible)})` : "—",
+            c.top_pick ? `${f2(c.top_pick.pred, 1)} → ${c.top_pick.actual}` : "—",
+          ] : [`GW${c.gw}`, <span key="s" className="whitespace-nowrap text-amber-300">{c.status === "missing" ? "Not logged" : `Invalid (${c.reason ?? "check"})`}</span>, "", "", "", "", "", ""])} />
+      </div>
+      {last?.parts ? (
+        <div>
+          <p className="mb-1 text-sm font-semibold">Where the error comes from (GW{last.gw}, per player-match)</p>
+          <Table head={["Part", "Predicted", "Actual", "RMSE", "Share of error"]}
+            rows={Object.entries(last.parts).map(([k, v]) => [PART_NAME[k] ?? k, f2(v.pred, 3), f2(v.actual, 3), f2(v.rmse, 3), `${Math.round(v.share * 100)}%`])} />
+          <p className="mt-1 text-xs text-muted-foreground">A big share can be pure chance (goals are). A gap between predicted and actual over several weeks is the fixable part.</p>
+        </div>
+      ) : null}
+      <div>
+        <p className="mb-1 text-sm font-semibold">Live learners, checked out of sample</p>
+        <Table head={["Learner", "Gameweeks", "Helped", "Worse", "Verdict"]}
+          rows={Object.entries(season.learners).map(([k, v]) => [LEARNER_NAME[k] ?? k, String(v.gws), String(v.helped), v.worse == null ? "—" : String(v.worse),
+            <span key="v" className={v.verdict === "helps" ? "text-emerald-400" : v.verdict.startsWith("consider") ? "text-red-400" : "text-muted-foreground"}>{v.verdict}</span>])} />
+      </div>
+      <div>
+        <p className="mb-1 text-sm font-semibold">Hypothesis ledger {season.next_hypothesis ? <span className="font-normal text-muted-foreground">· now: {season.next_hypothesis}</span> : null}</p>
+        <Table head={["", "Claim", "Test", "Bar to pass", "Status"]}
+          rows={hypos.map((h) => [h.id, h.claim, h.test, h.bar,
+            <span key="s" className={h.status === "proved" ? "text-emerald-400" : h.status === "rejected" ? "text-red-400" : h.status === "testing" ? "text-sky-300" : "text-muted-foreground"}>
+              {h.status}{h.result ? <span className="block text-xs text-muted-foreground">{h.result}</span> : null}</span>])} />
+      </div>
+    </div>
   );
 }
 

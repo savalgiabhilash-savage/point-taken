@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 
 from dotenv import load_dotenv
 
-from . import db
+from . import db, scorecard
 from .fpl_client import FplClient
 from .model import MODEL_VERSION
 from .optimize import BUDGET, _solve, load_pool
@@ -61,7 +61,9 @@ def _slim(p: dict) -> dict:
 # --- 1. scoring ---------------------------------------------------------------
 
 def score_finished(sb, client: FplClient) -> None:
-    finished = {e["id"] for e in client.bootstrap_static().get("events", []) if e.get("finished")}
+    boot = client.bootstrap_static()
+    finished = {e["id"] for e in boot.get("events", []) if e.get("finished")}
+    pos_now = {e["id"]: scorecard.POS.get(e["element_type"]) for e in boot.get("elements", [])}
     if not finished:
         print("  scoring: no finished gameweeks yet")
         return
@@ -82,7 +84,12 @@ def score_finished(sb, client: FplClient) -> None:
         actual = {e["id"]: (e["stats"]["total_points"], e["stats"]["minutes"])
                   for e in live.get("elements", [])}
 
-        logs = _all(sb, "prediction_log", "gw, player_id", eq=("gw", gw), eq2=("scored", False))
+        logs = _all(sb, "prediction_log", "gw, player_id, position", eq=("gw", gw), eq2=("scored", False))
+        # Log guard: a snapshot written with another season's player ids would be scored against the wrong
+        # players. If its positions don't match FPL's, leave it unscored (so calibration never learns from it).
+        if logs and sum(pos_now.get(r["player_id"]) == r["position"] for r in logs) < scorecard.ID_MATCH_MIN * len(logs):
+            print(f"  WARNING: GW{gw} snapshot's player ids don't match this season's — not scored")
+            logs = []
         updates = []
         for r in logs:
             pts, mins = actual.get(r["player_id"], (0, 0))
@@ -244,6 +251,11 @@ def snapshot_predictions(sb, pool, xp_by_gw, gw, fpl_ep: dict[int, float] | None
             if "level_mult" in optional:
                 raise
     print(f"  snapshotted {len(rows)} player predictions for GW{gw}")
+    # Log guard: a healthy snapshot averages ~1.5-2.5 xPts a player; far below means the model run was broken
+    # (GW1 2026/27 averaged 0.28). Warn loudly; the scorecard marks such a GW invalid once it's played.
+    mean = sum(r["predicted_xp"] for r in rows) / max(len(rows), 1)
+    if rows and not 0.8 <= mean <= 4.0:
+        print(f"  WARNING: GW{gw} snapshot averages {mean:.2f} xPts a player — check the model run")
 
 
 # --- helpers ------------------------------------------------------------------
@@ -478,6 +490,11 @@ def run(sb, dry_run: bool = False) -> None:
     snapshot_predictions(sb, pool, xp_by_gw, next_gw, fpl_ep, flags)
     log_news_effects(sb, next_gw)
     log_factor_effects(sb, next_gw)
+    try:  # the scorecard (migration 0047) never stops the refresh
+        with FplClient() as client:
+            scorecard.run(sb, client)
+    except Exception as exc:  # noqa: BLE001
+        print(f"  scorecard skipped ({exc.__class__.__name__}: {exc})")
 
 
 def main() -> None:
