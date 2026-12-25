@@ -150,7 +150,7 @@ ul.lede{font-size:16px;color:var(--muted);max-width:66ch;padding-left:20px}
     <li>It describes what the code does today, including where that differs from what it was meant to do</li>
   </ul>
   <div class="meta">
-    <span>doc rev 160</span>
+    <span>doc rev 161</span>
     <span>updated 2026-12-25</span>
     <span>code @ all known issues fixed</span>
     <span>model rules-v9</span>
@@ -1149,6 +1149,19 @@ blend:   xG = 0.75·odds + 0.25·fitted where odds are published, else fitted</c
 </section>
 
 <!-- ===================================================================== -->
+<section id="roadmap">
+  <h2>Roadmap for the gaps (council, 2026-12-25)</h2>
+  <p>The 21 &quot;what we might be missing&quot; gaps (visual explainer, <code>/docs/how</code>) sorted by who controls the fix: ours 9, partly 5, outside our control 4, by design 3. Model steps must pass the backtest (RMSE without hurting top-20, captain or ranking); planner steps must not lose season-replay points.</p>
+  <ol>
+    <li><b>Trust the tests (week 1).</b> R1 deterministic planner (fixed constraint order and tie-breaks, so the same input gives the same plan and replay noise shrinks). R2 archive odds, predicted line-ups and news flags every run, append-only, so next season can backtest them. R3 housekeeping: Ask AI follow cap enforced in the database, Security Advisor review (owner), phone tabs from remote config.</li>
+    <li><b>Gains testable now (weeks 2&ndash;4).</b> R4 keeper shot-stopping proxy (xGC &minus; goals conceded, shrunk across seasons). R5 lasting finishing skill (goals &minus; xG across seasons, heavily shrunk). R6 fatigue on output per 90 (rest days, midweek Europe), not only on starts. R7 faster role changes from penalty and set-piece order; test FPL&apos;s own expected points (xP, in the past-season data) as an input, judged on actual points only. R8 rare events (reds, own goals, missed penalties) as league base rates.</li>
+    <li><b>Planner (weeks 5&ndash;8).</b> R9 weeks 2&ndash;8 carry more doubt than next week: widen and shrink them, judged on the season replay. R10 price rises as a tie-break only.</li>
+    <li><b>Pre-season (before GW1 2027/28).</b> R11 early-season priors: promoted sides, new signings from their old league, manager changes; tested on GW1&ndash;20 of unseen seasons.</li>
+  </ol>
+  <p><b>Outside our control:</b> shot-level data (Understat down, FBref bot-protected; blocks score state, tactics/pressing and post-shot xG; retried daily, paid feed only with paying users); bookmakers price only the next match; FPL&apos;s price-change formula is private; past news, line-ups and odds were never archived, so backtests run forwards only; pure chance (reds, own goals, injuries); little data in August.</p>
+  <p><b>By design, not built:</b> correlated players and squad-level risk change the swing, not expected points; rank awareness was tested and lost 117&ndash;284 points over four seasons.</p>
+</section>
+
 <section id="ideas">
   <span class="sec-num">17</span>
   <h2>Factors &amp; accuracy plan</h2>
@@ -1498,6 +1511,7 @@ blend:   xG = 0.75·odds + 0.25·fitted where odds are published, else fitted</c
     <li><span class="d">2026-12-25</span><br><b>Bench Boost spread</b>: a bench-only cap shipped in rev 157 turned out to be a no-op (every player scores in a Bench Boost week) and was switched off in rev 158; a cap on cheap defenders per club is under season replay. Defence fitted on goals as well as xG tested and not shipped.</li>
     <li><span class="d">2026-12-25</span><br><b>Bench Boost spread on</b>: in the Bench Boost week at most one keeper/defender at &pound;4.5m or less per club. Season replay 7,691 vs 7,627, 40-or-worse weeks 8 vs 12.</li>
     <li><span class="d">2026-12-25</span><br><b>Visual explainer</b>: <code>web/content/how-it-works.html</code>, a summary plus every part of the app as diagrams, charts and animation in the Matchday skin (Google Sans Flex, broadcast lower-third section headers, scoreboard tiles), served to the owner at <code>/docs/how</code>, kept as a Claude artifact and in the Drive folder, linked from the Control room. Kept in step with this blueprint (section 19). Parameter table: MODEL_VERSION corrected to rules-v9; the 0.5 last-season weight relabelled as the Fixtures-page difficulty&apos;s (fdr.py).</li>
+    <li><span class="d">2026-12-25</span><br><b>Roadmap for the gaps</b>: an LLM council sorted the 21 missing-gap items by control (ours 9, partly 5, outside 4, by design 3) into a four-phase roadmap R1&ndash;R11 (new section). The visual explainer shows each gap&apos;s owner and the roadmap.</li>
     <li><span class="d">2026-12-24</span><br><b>Best XI moves to Gameweek</b>: after a review of every page, Best XI (the best team and captain this week) moves from Plan to Gameweek, after Preview; Plan is now the coming weeks (Transfers, Experts, Chips, Rate). The address stays <code>/best</code>. The guided tour gains its missing Experts stop.</li>
     <li><span class="d">2026-12-24</span><br><b>Experts moves to Plan</b>: the Experts pill moves from My Team to Plan, after Transfers (advice from other managers that ends in your moves; My Team stays about your own squad and league). The address stays <code>/experts</code>. Also fixed the 4 eslint warnings (tour effects use <code>useEffectEvent</code>).</li>
     <li><span class="d">2026-12-23</span><br><b>Follow the experts, phases 2 and 3</b> (migration 0046): Experts gets four tabs. Top 1,000: what the overall top 1,000 (saved after each deadline) or the 20 experts own, captain, buy and sell, with our verdict on each player you don&apos;t have. Tips: picks read by Claude Haiku from the creators&apos; new YouTube videos twice a day, with links and an &quot;experts are saying&quot; summary for the coming GW. Scoreboard: actual points for you, the experts, the top 1,000 and our Best XI. Tapping any manager opens their page: latest squad on the pitch, what they&apos;re saying for the coming weeks, their moves, record and the gap check.</li>
