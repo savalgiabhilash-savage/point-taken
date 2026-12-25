@@ -60,8 +60,12 @@ export default async function LeaguesPage({ searchParams }: { searchParams: Prom
   const wrap = (body: React.ReactNode) => <main className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-8">{header}{body}</main>;
 
   if (!auth.user) return wrap(<p className="mt-4 text-sm text-muted-foreground"><Link href="/login" className="text-brand hover:underline">Log in</Link> and connect your FPL team to see your rivals.</p>);
-  const { data: st } = await sb.from("user_team_state").select("fpl_entry_id, bank").eq("user_id", auth.user.id).order("gw", { ascending: false }).limit(1);
-  const entryId = (st?.[0]?.fpl_entry_id as number | null) ?? null;
+  // The team ID is on the profile: the newest squad row can be a screenshot upload, which has none.
+  const [{ data: prof }, { data: st }] = await Promise.all([
+    sb.from("profiles").select("fpl_entry_id").eq("id", auth.user.id).maybeSingle(),
+    sb.from("user_team_state").select("bank").eq("user_id", auth.user.id).order("gw", { ascending: false }).limit(1),
+  ]);
+  const entryId = (prof?.fpl_entry_id as number | null) ?? null;
   if (!entryId) return wrap(<p className="mt-4 text-sm text-muted-foreground">Connect your FPL team in <Link href="/settings#team" className="text-brand hover:underline">Settings</Link> to see your rivals.</p>);
 
   let view: RivalView | null = null;

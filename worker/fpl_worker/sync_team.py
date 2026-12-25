@@ -53,9 +53,18 @@ def selling_prices(client: FplClient, entry_id: int, element_ids: list[int]) -> 
         if el not in bought or ev >= bought[el][0]:
             bought[el] = (ev, t["element_in_cost"])
 
+    # The entry's squad at the last deadline (the week before, if that was a Free Hit). A player outside it with no
+    # recorded transfer was bought since (a screenshot upload, before FPL lists the transfer): he sells at today's price.
+    played = sorted((e["event"] for e in history.get("current", [])), reverse=True)
+    last = next((g for g in played if g not in fh_gws), None)
+    squad = {p["element"] for p in client._get(f"entry/{entry_id}/event/{last}/picks/")["picks"]} if last else set()
+
     out: dict[int, int] = {}
     for el in element_ids:
         if el not in now:
+            continue
+        if el not in bought and squad and el not in squad:
+            out[el] = now[el]
             continue
         if el in bought:
             purchase = bought[el][1]

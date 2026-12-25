@@ -125,6 +125,11 @@ def load_pool(sb):
     short_by_id = {t["fpl_id"]: t["short_name"] for t in teams}
 
     projs = _fetch_all_projections(sb)
+    # Projections for a gameweek are deleted at the refresh after its deadline; until then, skip it here so an
+    # on-demand plan never recommends moves for a gameweek that's already locked.
+    now = datetime.now(timezone.utc).isoformat()
+    locked = {r["gw"] for r in sb.table("gw_deadlines").select("gw").lte("deadline", now).execute().data}
+    projs = [r for r in projs if r["gw"] not in locked]
     gws = sorted({r["gw"] for r in projs})
     next_gw = gws[0] if gws else None
     xp_by_gw: dict[int, dict[int, float]] = defaultdict(dict)
@@ -370,7 +375,7 @@ def _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, ft_unlimited=
     # buy/sell can be continuous in [0,1]: the squad transitions (integer) force them integral.
     buy = [[h.addVariable(0, 1) for _ in range(H)] for _ in range(n)]
     sell = [[h.addVariable(0, 1) for _ in range(H)] for _ in range(n)]
-    free = [h.addVariable(1, 15) for _ in range(H)]  # free transfers available going into GW g
+    free = [h.addVariable(0, 15) for _ in range(H)]  # free transfers available going into GW g (0 once used up)
     pen = [h.addVariable(0, 15) for _ in range(H)]        # paid (hit) transfers at GW g
 
     teams = set(team)
@@ -1321,7 +1326,7 @@ def _profile_of(sb, user_id) -> dict:
         return risk.dials_of("balanced")
 
 
-def _played_chip(sb, user_id, gw: int) -> str | None:
+def _played_chip(sb, user_id, gw: int, available: list[str] | None = None) -> str | None:
     """The chip the user says they've already activated in FPL for this deadline (profiles.active_chip /
     active_chip_gw, migration 0039). FPL's public API only shows a chip after the deadline, so the user tells us.
     A choice for an earlier GW is stale and ignored."""
@@ -1333,6 +1338,8 @@ def _played_chip(sb, user_id, gw: int) -> str | None:
         return None
     code, g = r.get("active_chip"), r.get("active_chip_gw")
     name = next((n for n, c in CHIP_CODES.items() if c == code), None)
+    if available is not None and name and CHIP_CODES[name] not in available:
+        return None  # already used: a stale or mistaken choice
     return name if name and g == gw and chip_allowed(name, gw) else None
 
 
@@ -1765,8 +1772,12 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
         try:
             with FplClient() as client:
                 sell = selling_prices(client, state["fpl_entry_id"], list(current_ids))
-        except Exception as exc:  # noqa: BLE001 — fall back to current prices rather than skip the plan
-            print(f"  selling prices unavailable ({exc}); using current prices")
+        except Exception as exc:  # noqa: BLE001 — fall back rather than skip the plan
+            # The last plan's selling prices (still right unless prices moved since), then today's prices.
+            prev = (sb.table("optimizer_runs").select("transfers").eq("user_id", user_id)
+                    .order("created_at", desc=True).limit(1).execute().data or [{}])[0]
+            sell = {int(k): v for k, v in ((prev.get("transfers") or {}).get("sell") or {}).items()}
+            print(f"  selling prices unavailable ({exc}); using {'the last plan' if sell else 'current'}'s prices")
     for c in current:
         c["cost"] = sell.get(c["fpl_id"], c["cost"])
     owned = [{"fpl_id": c["fpl_id"], "web_name": c["web_name"], "position": c["position"],
@@ -1782,14 +1793,14 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
 
     budget = sum(c["cost"] for c in current) + state["bank"]
     ft = state["free_transfers"]
-    ft0 = 15 if ft is None else max(1, ft)
+    ft0 = 15 if ft is None else max(0, ft)  # 0 is real: a screenshot upload can record the free transfer as used
     print(f"Multi-week plan: {len(gws)} GWs (GW{gws[0]}-{gws[-1]}), FT={'inf' if ft is None else ft0}, "
           f"budget £{budget/10:.1f}m, universe {len(universe)} ...")
 
     # Give the MILP more time as the horizon grows (a 30-GW plan is a far bigger problem than 5).
     solve_time = min(300.0, 45.0 + 7.0 * len(gws))
     joint = JOINT_CHIPS and ft is not None
-    played = _played_chip(sb, user_id, gws[0]) if joint else None
+    played = _played_chip(sb, user_id, gws[0], state.get("chips_available")) if joint else None
     if played:
         print(f"  {played} already activated for GW{gws[0]}: planned around it")
     skip = _skipped_chip(sb, user_id, gws[0]) if joint and not played else None

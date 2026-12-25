@@ -2,7 +2,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/shell";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { proAccess } from "@/lib/billing";
-import { FREE_FOLLOWS, MAX_FOLLOWS, expertsCrowd, loadCtx, loadFollowed, loadInfluencers, loadScoreboard, loadTips, loadTopCrowd, topManagers, type Followed, type InfluencerRow, type TopManager } from "@/lib/follow";
+import { FREE_FOLLOWS, MAX_FOLLOWS, expertsCrowd, loadCtx, loadFollowed, loadInfluencers, loadScoreboard, loadTips, loadTopCrowd, topManagers, type Followed, type GapPlayer, type InfluencerRow, type TopManager } from "@/lib/follow";
 import { CrowdView, Scoreboard, TipConsensus, TipsFeed } from "@/components/experts-views";
 import { INFLUENCERS } from "@/lib/influencers";
 import { AddTeam, FollowButton, GapCheck, InfluencerTable } from "@/components/follow";
@@ -22,7 +22,7 @@ type Tab = (typeof TABS)[number][0];
 
 const rankText = (r: number | null) => (r ? `#${r.toLocaleString("en-GB")}` : "–");
 
-function Card({ f, mine, pro, ft, bank, nextGw, userId }: { f: Followed; mine: Set<number>; pro: boolean; ft: number; bank: number; nextGw: number | null; userId: string }) {
+function Card({ f, mine, squad, pro, ft, bank, nextGw, userId }: { f: Followed; mine: Set<number>; squad: GapPlayer[]; pro: boolean; ft: number; bank: number; nextGw: number | null; userId: string }) {
   const byPos = ["GK", "DEF", "MID", "FWD"].map((pos) => [pos, f.squad.filter((p) => p.pos === pos)] as const);
   return (
     <section className="rounded-2xl border border-border bg-card p-4">
@@ -54,7 +54,7 @@ function Card({ f, mine, pro, ft, bank, nextGw, userId }: { f: Followed; mine: S
           <div className="mt-4 border-t border-border pt-3">
             <h3 className="text-sm font-semibold">Gap check</h3>
             {!mine.size ? <p className="mt-1 text-sm text-muted-foreground">Connect your FPL team in <Link href="/settings#team" className="text-brand hover:underline">Settings</Link> to compare.</p>
-              : pro ? <div className="mt-1"><GapCheck moves={f.moves} allGain={f.allGain} ft={ft} bank={bank} nextGw={nextGw} userId={userId} manager={f.manager || "their"} /></div>
+              : pro ? <div className="mt-1"><GapCheck moves={f.moves} allGain={f.allGain} ft={ft} bank={bank} nextGw={nextGw} userId={userId} manager={f.manager || "their"} mine={squad} /></div>
               : <p className="mt-1 text-sm text-muted-foreground">{f.moves.length} difference{f.moves.length === 1 ? "" : "s"} from your squad. <Link href="/pricing" className="text-brand hover:underline">Pro</Link> shows what each move is worth to our model, its hit and cost, and plans the ones you pick.</p>}
           </div>
         </>
@@ -215,7 +215,7 @@ export default async function ExpertsPage({ searchParams }: { searchParams: Prom
       {top.length ? <Top list={top} following={following} /> : null}
       {followed.length ? (
         <div className="grid gap-4 lg:grid-cols-2">
-          {followed.map((f) => <Card key={f.entry} f={f} mine={mine} pro={access} ft={ctx.ft} bank={ctx.bank} nextGw={ctx.nextGw} userId={userId} />)}
+          {followed.map((f) => <Card key={f.entry} f={f} mine={mine} squad={ctx.mine} pro={access} ft={ctx.ft} bank={ctx.bank} nextGw={ctx.nextGw} userId={userId} />)}
         </div>
       ) : <p className="text-sm text-muted-foreground">You aren&apos;t following anyone yet. Pick an expert on the Experts tab, someone from the top 50, or add a team ID.</p>}
     </div>,

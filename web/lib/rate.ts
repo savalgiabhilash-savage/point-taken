@@ -1,4 +1,5 @@
 import { loadCompare, type ComparePlayer } from "@/lib/compare";
+import { bestXi, FORMATIONS } from "@/lib/xi";
 
 // Rate my team: a 0–100 score for any FPL squad, from the same projections as the rest of the app.
 //
@@ -15,7 +16,6 @@ import { loadCompare, type ComparePlayer } from "@/lib/compare";
 
 export const FPL = "https://fantasy.premierleague.com/api";
 const UA = "Mozilla/5.0 point-taken (FPL assistant)";
-const FORMATIONS = [[3, 4, 3], [3, 5, 2], [4, 4, 2], [4, 3, 3], [4, 5, 1], [5, 3, 2], [5, 4, 1], [5, 2, 3]] as const;
 const POS = ["GK", "DEF", "MID", "FWD"] as const;
 
 export type RatedPlayer = { id: number; name: string; team: string; pos: string; price: number; xp5: number; photo: string | null };
@@ -42,17 +42,7 @@ export function tierFor(score: number): string {
 }
 
 /** Best legal XI (by xp5) from a set of players, with its total incl. captain. */
-export function bestXi(pool: RatedPlayer[]): { xi: RatedPlayer[]; total: number } {
-  const by = (pos: string) => pool.filter((p) => p.pos === pos).sort((a, b) => b.xp5 - a.xp5);
-  let best = { xi: [] as RatedPlayer[], total: -1 };
-  for (const [d, m, f] of FORMATIONS) {
-    const xi = [...by("GK").slice(0, 1), ...by("DEF").slice(0, d), ...by("MID").slice(0, m), ...by("FWD").slice(0, f)];
-    if (xi.length !== 11) continue;
-    const total = xi.reduce((s, p) => s + p.xp5, 0) + Math.max(...xi.map((p) => p.xp5));
-    if (total > best.total) best = { xi, total };
-  }
-  return best;
-}
+export { bestXi };
 
 /** Highest-projected XI that fits `budget` (£m), 3 per club, every formation tried. */
 function bestAffordableXi(all: RatedPlayer[], budget: number): number {

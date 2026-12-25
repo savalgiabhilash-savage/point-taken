@@ -83,6 +83,7 @@ NEWS_STALE_DAYS = 14.0      # no effect once this old
 # 40% available a week later, 64% after two, 78% after three); FPL says "Unknown return date": a slower fade.
 RECOVER = 0.6
 RECOVER_UNKNOWN = 0.85
+UNKNOWN_HOLD = 6            # GWs an 'unknown return date' injury stays out before fading back (see availability)
 NEWS_WEIGHT = 1.0           # overall strength; learned weekly from outcomes (predict.py -> model_params)
 CONGESTION_GWS = 6   # fetch other-competition fixtures this many GWs ahead
 
@@ -203,8 +204,13 @@ def availability(player: dict, ahead: int = 0, gw_start: datetime | None = None)
     back = player.get("back")
     if back is not None and gw_start is not None:
         return (1.0 if gw_start + timedelta(days=1) >= back else a0), fpl  # GW matches start ~a day after its deadline
-    rate = RECOVER_UNKNOWN if player.get("back_unknown") else RECOVER
-    return 1.0 - (1.0 - a0) * rate ** ahead, fpl
+    if player.get("back_unknown"):
+        # "Unknown return date": none of the 58 players flagged so this season (to GW16) played in the 5 GWs after
+        # the flag, so he stays out for UNKNOWN_HOLD GWs and only then starts fading back.
+        if ahead <= UNKNOWN_HOLD:
+            return a0, fpl
+        return 1.0 - (1.0 - a0) * RECOVER_UNKNOWN ** (ahead - UNKNOWN_HOLD), fpl
+    return 1.0 - (1.0 - a0) * RECOVER ** ahead, fpl
 
 
 _BACK_RE = re.compile(r"(?:expected back|suspended until)\s+(\d{1,2})\s+([a-z]{3})", re.I)
@@ -238,7 +244,7 @@ def _minutes(player: dict, rotation: float = 1.0,
     p_start = p_start0
     if lineup is not None and avail > 0:
         p_start += FACTOR_WEIGHTS["lineup"] * lineup[1] * (LINEUP_TARGET[lineup[0]] - p_start0)
-        p_start = min(1.0, max(0.0, p_start))
+        p_start = min(avail, max(0.0, p_start))  # never above FPL's availability (a 25% doubt named in an XI)
     p_cameo = (1.0 - p_start) * (m["cameo_rate"] if avail > 0 else 0.0)
     p_play = min(1.0, p_start + p_cameo)
     exp_minutes = p_start * m["start_mins"] + p_cameo * m["cameo_mins"]
@@ -834,6 +840,7 @@ def run(sb, horizon: int = 5, dry_run: bool = False) -> None:
                                        base_against[p["team_id"]], is_home, form_mult=fm,
                                        rotation=rot, extras=fx_extras)
                 # Crowd signal: shown as its own line ("Crowd signal"), never pushing x_pts below 0.
+                # Added per fixture (so twice in a double): splitting it per GW lost captain points in the backtest (2026-12-25).
                 crowd = crowd_term(p["position"], own, net) if CROWD_GWS == "all" or gw == next_gw else 0.0
                 comp["x_crowd_pts"] = max(avail_gw * crowd, -comp["x_pts"])
                 comp["x_pts"] += comp["x_crowd_pts"]
@@ -872,6 +879,7 @@ def run(sb, horizon: int = 5, dry_run: bool = False) -> None:
                 "x_bonus_pts": round(agg["x_bonus_pts"], 3),
                 "x_deductions_pts": round(agg["x_deductions_pts"], 3),
                 "model_version": MODEL_VERSION,
+                "generated_at": started.isoformat(),  # upserts keep the column's insert-time default otherwise
                 "components": {"opponents": opp_short, "n_fixtures": len(fxs), "form": round(fm, 3),
                                "team_xg_for": xg_for, "team_xg_against": xg_against, "odds": with_odds,
                                "atk_mult": atk_mult, "p_cs": p_cs, "rest_days": rest_days,

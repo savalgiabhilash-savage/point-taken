@@ -7,6 +7,7 @@ import {
   ShieldCheck, Sparkles, Trophy, Wand2, Award, Users, Target, Shuffle, Timer,
   Database, Coins, Newspaper, Sigma, Cpu, History, Activity, Scale, Lock, KeyRound, EyeOff, FlaskConical, Check,
   SlidersHorizontal, GitCompare, ArrowUp, ArrowDown, Menu, X, ListChecks, Bell, Gift, Smartphone, Swords, Shirt, BarChart3, Ban,
+  Video, UserPlus, CircleCheck, TriangleAlert,
 } from "lucide-react";
 import { LogoMark } from "@/components/nav";
 import { HeroCanvas, type HeroPlayer } from "@/components/landing/hero-canvas";
@@ -253,7 +254,7 @@ function HeroCards({ xi }: { xi: HeroPlayer[] }) {
   );
 }
 
-const MARQUEE = ["Your own model", "Captain pick", "Transfer plan", "Chip timing", "Season replay", "Live rank", "Rivals deep-dive", "Fixture ticker", "Differentials", "Predicted line-ups", "Best XI", "Ask AI", "Injury alerts", "Gameweek preview"];
+const MARQUEE = ["Your own model", "Captain pick", "Transfer plan", "Chip timing", "Season replay", "Live rank", "Rivals deep-dive", "Follow the experts", "Top 1,000", "Fixture ticker", "Differentials", "Predicted line-ups", "Best XI", "Ask AI", "Injury alerts", "Gameweek preview"];
 
 /** What the app is, in four tiles that jump to the matching section. */
 function Glance() {
@@ -672,6 +673,16 @@ const FEATURE_GROUPS: { k: string; h: string; items: Feat[] }[] = [
     { icon: Wand2, t: "Planner", d: "Try your own moves week by week: bank, free transfers, hits and chips add up for you.", pro: true },
     { icon: Ban, t: "Lock, ban & play style", d: "Keep or avoid players, and plan Safe, Balanced or Bold.", pro: true },
     { icon: Bell, t: "Plan-change alerts", d: "A push when team news changes your plan before the deadline.", pro: true },
+    { icon: TriangleAlert, t: "Chip warnings", d: "Pick a chip and the plan tells you first if it isn't the week for it. Not ready? Not this week keeps it for later.", pro: true },
+    { icon: CircleCheck, t: "Plan here, confirm in FPL", d: "Plan in the app, make the moves in FPL, and we ask before the deadline whether you've done it." },
+  ] },
+  { k: "Experts", h: "Follow the experts", items: [
+    { icon: Trophy, t: "20 FPL experts", d: "Popular FPL creators ranked by their record, squad strength and reach, with the ones we'd follow first." },
+    { icon: UserPlus, t: "Follow any manager", d: "Anyone from the overall top 50, or any team ID: their squad on a pitch, captain and latest moves." },
+    { icon: GitCompare, t: "Gap check", d: "Every difference between their team and yours, what our model thinks each is worth, and the hit. Plan the ones you like.", pro: true },
+    { icon: Users, t: "What the top 1,000 own", d: "Who the overall top 1,000 own that you don't, with our verdict on each, their captains and chips.", pro: true },
+    { icon: Video, t: "What the experts are saying", d: "The picks from creators' latest videos for the coming weeks, with links to watch.", pro: true },
+    { icon: BarChart3, t: "Scoreboard", d: "Real points over the last 5 gameweeks: you, every expert, the top-1,000 average and our Best XI." },
   ] },
   { k: "Your model", h: "Your own model", items: [
     { icon: SlidersHorizontal, t: "29 dials, 15 starting models", d: "Minutes, attack, defence, fixtures, form, odds, set pieces, ownership and value: you decide what counts.", pro: true },
@@ -694,6 +705,8 @@ const FEATURE_GROUPS: { k: string; h: string; items: Feat[] }[] = [
   ] },
   { k: "Your season", h: "Your season", items: [
     { icon: Radio, t: "Live points & mini-leagues", d: "Live points and your rank in every league during a gameweek." },
+    { icon: Newspaper, t: "News on your players", d: "Every injury, return and article about your players, and how each changed their projected points." },
+    { icon: History, t: "Gameweek review", d: "After each gameweek, your choices against the app's plan, scored on real points." },
     { icon: Swords, t: "Rivals deep-dive", d: "Your chance to win your league, their threats and your edges.", pro: true },
     { icon: Award, t: "Rate my team", d: "A score out of 100 for any FPL team, its 3 weakest spots and an image to share." },
     { icon: Brain, t: "Ask AI", d: "Ask about captains, hits or chips. It only quotes real numbers from the app." },

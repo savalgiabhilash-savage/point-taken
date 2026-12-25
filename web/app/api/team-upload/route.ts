@@ -194,14 +194,19 @@ export async function POST(req: Request) {
   const inSeason = !!last && last.gw > 0;
   const teamValue = picks.reduce((s, pk) => s + (meta(pk.element)?.now_cost ?? 0), 0);
   // Transfers already made since the sync (players in the screenshot that weren't in the synced squad) use up
-  // free transfers and change the bank, so the plan doesn't count them twice. Prices are today's (FPL's selling
-  // prices for sold players aren't known here), so the bank is approximate until the next sync.
+  // free transfers and change the bank, so the plan doesn't count them twice. Sold players use the selling prices
+  // the last plan stored (today's price if there's none); the next sync replaces the bank with FPL's own.
   const before = new Set((last?.picks ?? []).map((pk) => pk.element));
   const added = picks.filter((pk) => !before.has(pk.element)).map((pk) => pk.element);
   const removed = [...before].filter((id) => !picks.some((pk) => pk.element === id));
   const moved = inSeason && before.size === 15 ? added.length : 0;
+  // A sold player raises his SELLING price (purchase + half the rise), not today's price: take it from the last plan.
+  const { data: lastRun } = moved
+    ? await supabase.from("optimizer_runs").select("transfers").eq("user_id", user.id).order("created_at", { ascending: false }).limit(1)
+    : { data: null };
+  const sellPrice = ((lastRun?.[0]?.transfers as { sell?: Record<string, number> } | null)?.sell) ?? {};
   const bank = inSeason && last.bank !== null && moved
-    ? Math.max(0, last.bank + removed.reduce((s, id) => s + (meta(id)?.now_cost ?? 0), 0) - added.reduce((s, id) => s + (meta(id)?.now_cost ?? 0), 0))
+    ? Math.max(0, last.bank + removed.reduce((s, id) => s + (sellPrice[String(id)] ?? meta(id)?.now_cost ?? 0), 0) - added.reduce((s, id) => s + (meta(id)?.now_cost ?? 0), 0))
     : inSeason ? last.bank : 0;
   const freeTransfers = inSeason && last.free_transfers !== null ? Math.max(0, last.free_transfers - moved) : inSeason ? last.free_transfers : null;
   const { error } = await supabase.from("user_team_state").upsert(

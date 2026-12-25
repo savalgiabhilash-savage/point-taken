@@ -8,8 +8,9 @@ export async function GET() {
   const sb = await createServerSupabase();
   const { data: auth } = await sb.auth.getUser();
   if (!auth.user) return Response.json({ error: "Sign in first." }, { status: 401 });
-  const { data } = await sb.from("user_team_state").select("fpl_entry_id").eq("user_id", auth.user.id).order("gw", { ascending: false }).limit(1);
-  const entry = (data?.[0]?.fpl_entry_id as number | null) ?? null;
+  // From the profile: the newest squad row can be a screenshot upload, which has no team ID.
+  const { data } = await sb.from("profiles").select("fpl_entry_id").eq("id", auth.user.id).maybeSingle();
+  const entry = (data?.fpl_entry_id as number | null) ?? null;
   if (!entry) return Response.json({ connected: false, leagues: [] });
   try {
     return Response.json({ connected: true, leagues: (await myLeagues(entry)).leagues });

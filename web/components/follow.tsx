@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { toast } from "@/components/toast";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { playerHref } from "@/lib/player-slug";
-import type { GapMove, InfluencerRow } from "@/lib/follow";
+import type { GapMove, GapPlayer, InfluencerRow } from "@/lib/follow";
+import { bestXi } from "@/lib/xi";
 import type { Plan } from "@/lib/planner";
 
 // Follow the experts (app/experts/page.tsx): follow / unfollow, add by team ID, and the gap check's "Plan these".
@@ -67,8 +68,8 @@ const sgn = (v: number) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(1)}`;
 const money = (v: number) => `${v >= 0 ? "" : "−"}£${Math.abs(v).toFixed(1)}m`;
 
 /** Each difference with its gain and cost; tick moves, see hits and money, send them to the Planner. */
-export function GapCheck({ moves, allGain, ft, bank, nextGw, userId, manager }: {
-  moves: GapMove[]; allGain: number; ft: number; bank: number; nextGw: number | null; userId: string; manager: string;
+export function GapCheck({ moves, allGain, ft, bank, nextGw, userId, manager, mine }: {
+  moves: GapMove[]; allGain: number; ft: number; bank: number; nextGw: number | null; userId: string; manager: string; mine: GapPlayer[];
 }) {
   const router = useRouter();
   // Pre-ticked: moves worth it on their own, free ones first (a free move worth > 0.5, a paid one worth > 4).
@@ -80,7 +81,9 @@ export function GapCheck({ moves, allGain, ft, bank, nextGw, userId, manager }: 
   const [busy, setBusy] = React.useState(false);
   const chosen = picked.map((i) => moves[i]);
   const hits = Math.max(0, chosen.length - ft) * 4;
-  const gain = chosen.reduce((s, m) => s + m.gain, 0);
+  // Priced together, not summed: each move's own gain can claim the same captain bonus.
+  const swapped = mine.map((p) => chosen.find((m) => m.out.id === p.id)?.in ?? p);
+  const gain = chosen.length ? Math.round((bestXi(swapped).total - bestXi(mine).total) * 10) / 10 : 0;
   const cost = chosen.reduce((s, m) => s + m.cost, 0);
   const allHits = Math.max(0, moves.length - ft) * 4;
   const toggle = (i: number) => setPicked((p) => (p.includes(i) ? p.filter((k) => k !== i) : [...p, i].sort((a, b) => a - b)));

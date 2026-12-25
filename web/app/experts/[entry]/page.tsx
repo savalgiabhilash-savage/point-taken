@@ -141,7 +141,7 @@ export default async function ExpertPage({ params }: Props) {
       <section className="rounded-2xl border border-border bg-card p-4">
         <h2 className="font-display text-lg">Their squad vs yours</h2>
         {ctx.mine.length !== 15 ? <p className="mt-1 text-sm text-muted-foreground">Connect your FPL team in <Link href="/settings#team" className="text-brand hover:underline">Settings</Link> to compare.</p>
-          : access ? <div className="mt-1"><GapCheck moves={m.moves} allGain={m.allGain} ft={ctx.ft} bank={ctx.bank} nextGw={nextGw} userId={auth.user.id} manager={title} /></div>
+          : access ? <div className="mt-1"><GapCheck moves={m.moves} allGain={m.allGain} ft={ctx.ft} bank={ctx.bank} nextGw={nextGw} userId={auth.user.id} manager={title} mine={ctx.mine} /></div>
           : <p className="mt-1 text-sm text-muted-foreground">You share {m.shared} of 15. <Link href="/pricing" className="text-brand hover:underline">Pro</Link> shows what each difference is worth to our model and plans the moves you pick.</p>}
       </section>
     </div>,

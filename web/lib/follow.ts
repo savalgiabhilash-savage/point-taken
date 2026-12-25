@@ -111,8 +111,9 @@ export async function entryName(id: number): Promise<{ manager: string; team: st
 
 export async function loadCtx(sb: SupabaseClient, userId: string | null): Promise<Ctx> {
   const none = Promise.resolve({ data: null as null | Record<string, unknown>[] });
-  const [{ data: st }, { data: runs }, { players, gws }, { data: all }] = await Promise.all([
-    userId ? sb.from("user_team_state").select("picks, bank, free_transfers, fpl_entry_id").eq("user_id", userId).order("gw", { ascending: false }).limit(1) : none,
+  const [{ data: st }, { data: prof }, { data: runs }, { players, gws }, { data: all }] = await Promise.all([
+    userId ? sb.from("user_team_state").select("picks, bank, free_transfers").eq("user_id", userId).order("gw", { ascending: false }).limit(1) : none,
+    userId ? sb.from("profiles").select("fpl_entry_id").eq("id", userId).limit(1) : none, // a screenshot upload's row has no team ID
     userId ? sb.from("optimizer_runs").select("transfers").eq("user_id", userId).order("created_at", { ascending: false }).limit(1) : none,
     loadCompare(),
     sb.from("players").select("fpl_id, web_name, position, now_cost, team:teams(short_name)").range(0, 1499),
@@ -127,7 +128,7 @@ export async function loadCtx(sb: SupabaseClient, userId: string | null): Promis
     by, toGap, mine: toGap(((s?.picks ?? []) as { element: number }[]).map((p) => p.element)),
     sell: (p) => (sellMap[String(p.id)] != null ? sellMap[String(p.id)] / 10 : p.price),
     bank: ((s?.bank as number | null) ?? 0) / 10, ft: (s?.free_transfers as number | null) ?? 1, nextGw: gws[0] ?? null,
-    entry: (s?.fpl_entry_id as number | null) ?? null,
+    entry: (prof?.[0]?.fpl_entry_id as number | null) ?? null,
   };
 }
 
@@ -259,9 +260,11 @@ export async function loadScoreboard(sb: SupabaseClient, ctx: Ctx, experts: Infl
     sb.from("gw_predictions").select("gw, actual_pts").eq("variant", "capped").eq("scored", true).order("gw", { ascending: false }).limit(12),
     ctx.entry ? fpl<History>(`entry/${ctx.entry}/history/`, 600).catch(() => null) : Promise.resolve(null),
   ]);
-  const finished = Object.keys(experts.find((e) => Object.keys(e.gwPts).length)?.gwPts ?? {}).map(Number).sort((a, b) => a - b);
-  const gws = finished.slice(-n);
   const model = new Map((preds ?? []).map((p) => [p.gw as number, Number(p.actual_pts)]));
+  // Finished gameweeks only: the one being played has partial points (and the Best XI is scored once it's over).
+  const last = Math.max(0, ...model.keys());
+  const finished = Object.keys(experts.find((e) => Object.keys(e.gwPts).length)?.gwPts ?? {}).map(Number).filter((g) => g <= last).sort((a, b) => a - b);
+  const gws = finished.slice(-n);
   const row = (key: string, label: string, kind: ScoreRow["kind"], get: (gw: number) => number | null | undefined, entry?: number): ScoreRow => {
     const pts = gws.map((g) => { const v = get(g); return v == null || Number.isNaN(v) ? null : Math.round(v * 10) / 10; });
     return { key, label, kind, entry, pts, total: pts.every((v) => v != null) ? Math.round(pts.reduce((s, v) => s + v!, 0) * 10) / 10 : null };

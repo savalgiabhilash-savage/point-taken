@@ -131,7 +131,7 @@ export function scoreSquad(ctx: Ctx, p: Picks) {
   const cap = picks.find((k) => k.is_captain);
   const vice = picks.find((k) => k.is_vice_captain);
   if (cap && vice && st.get(cap.element)!.out && !st.get(vice.element)!.out && xi.includes(vice)) {
-    mult.set(vice.element, cap.multiplier);
+    mult.set(vice.element, p.active_chip === "3xc" ? 3 : 2); // not cap.multiplier: FPL zeroes a blank captain once processed
     if (!xi.includes(cap)) mult.set(cap.element, 0);
   }
   const projected = picks.reduce((a, k) => a + (mult.get(k.element) ?? 0) * st.get(k.element)!.proj, 0);
