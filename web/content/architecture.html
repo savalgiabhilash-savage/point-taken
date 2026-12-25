@@ -150,7 +150,7 @@ ul.lede{font-size:16px;color:var(--muted);max-width:66ch;padding-left:20px}
     <li>It describes what the code does today, including where that differs from what it was meant to do</li>
   </ul>
   <div class="meta">
-    <span>doc rev 155</span>
+    <span>doc rev 156</span>
     <span>updated 2026-12-25</span>
     <span>code @ all known issues fixed</span>
     <span>model rules-v9</span>
@@ -1061,6 +1061,16 @@ blend:   xG = 0.75·odds + 0.25·fitted where odds are published, else fitted</c
         <li>Projections are rewritten delete-then-insert; an on-demand optimize at that moment can read a partial set</li>
       </ul>
     </li>
+    <li><b>Tightness review of 2026-12-25</b> (after a user&apos;s wildcard left a +0.5 swap unmade):
+      <ul>
+        <li>Solver gap: the path MILP stops within <code>MIP_GAP</code> of the best plan (1% = about 3&ndash;4 pts over 8 GWs). Now a setting. 0.1% tested by season replay (<code>opt-replay.yml</code>, live settings, 8-GW plan with joint chips): 2,524 / 2,666 / 2,350 = 7,540 vs 7,561 at 1% (&minus;21) and ~2.3&times; slower, so 1% stays: the extra sub-point swaps are inside the projections&apos; error.</li>
+        <li>Player pool: the top-N shortlist (<code>POOL_TOP</code> / <code>POOL_VALUE</code>, ~77 players) can leave out a player the best plan needs. <code>POOL_EXACT</code> keeps everyone except players beaten-or-matched in every GW (and as captain) by cheaper-or-equal players of their position from at least quota + 5 clubs, so one of them can always take the place: lossless, ~326 players. Under season replay.</li>
+        <li>Time limits: a solve stopped by its clock used its best-so-far plan silently; it now prints a warning and is counted (<code>SOLVE_STATS</code>, also in the replay output).</li>
+        <li>Fixed: the steady-Free-Hit check read an arbitrary old plan (no order); it now reads the latest.</li>
+        <li>Shown, not hidden: a kept Free Hit team now says on Transfers what a fresh pick would add (<code>transfers.fh_kept</code>); the play-style cost was already shown. Deliberate margins left as they are: <code>STYLE_MARGIN</code> 0.5 (a style may give up at most this a GW), <code>FH_KEEP_MARGIN</code> 0.3 (no reshuffle of a Free Hit already made in FPL for less), <code>XI_MARGIN</code> 0.3 (push alerts only; the plan still makes the swap).</li>
+        <li>Row cap: Supabase returns at most 1,000 rows a request, silently. Paged now (<code>db.fetch_all</code>, <code>lib/fetch-all.ts</code>): users for the news feed and news watch lists, push-log refs and flag history, unscored prediction GWs, article URLs seen, active profiles, push subscriptions and email opt-ins, chip-case player facts (batch sized to the GWs), Transfers&apos; why/risk projections, AI usage totals.</li>
+      </ul>
+    </li>
     <li><b>Full audit of 2026-12-25</b> (model, optimizer and chips, web app; data checked against the live FPL API: all 686 players match on club, position, price, status and minutes; no injured or suspended player projects above 0.5; every user's latest plan passes 15 players, 2-5-5-3, 3 per club, a legal XI and one captain). Fixed:
       <ul>
         <li>&quot;Unknown return date&quot; injuries came back too fast (15% a GW later, 56% after 5): now held 6 GWs (see the availability formula)</li>
@@ -1478,6 +1488,7 @@ blend:   xG = 0.75·odds + 0.25·fitted where odds are published, else fitted</c
     <li><span class="d">2026-10-18</span><br>Team form re-tested (faster half-life, goals blended with xG) on next-GW and 1–3-GW-ahead projections over four seasons: no gain, current setting kept. Match scores now flow into the team model data (switch <code>GOALS_WEIGHT</code>, off).</li>
     <li><span class="d">2026-12-25</span><br><b>Full audit</b>: data matches FPL for all 686 players and every plan passes FPL&apos;s squad rules; 13 fixes across the model (unknown-return injuries held 6 GWs, line-up can&apos;t beat FPL availability), optimizer (0 free transfers after an upload, selling prices, locked GWs skipped, used chips) and web app (team ID after an upload, vice-captain live, gap check priced together, Scoreboard finished GWs only); one change tested and not shipped (crowd signal per GW). Details in Known issues. Landing page Features: new Experts group (20 experts, follow any manager, gap check, top 1,000, what the experts are saying, Scoreboard), Plan gains Chip warnings and Plan here, confirm in FPL, Your season gains News and Gameweek review. A local scheduled task (<code>pointtaken-website-refresh</code>, every 3 days at 10:00 IST, desktop app) compares the app's features with the landing page and prepares updates without deploying.</li>
     <li><span class="d">2026-12-25</span><br><b>Strategy notes</b> on the Transfers path: under a buy, a plain line on why it fits the plan when there is a reason beyond points (cheap regular starter funding the XI, a defender on a leaky team who scores through minutes and defensive actions, his part in a planned Bench Boost).</li>
+    <li><span class="d">2026-12-25</span><br><b>Tightness review</b>: solver gap and lossless player pool made settings and put under season replay; time-limited solves warned and counted; steady-Free-Hit check reads the latest plan; kept Free Hit gap shown; every read that could pass Supabase&apos;s 1,000-row cap now paged.</li>
     <li><span class="d">2026-12-24</span><br><b>Best XI moves to Gameweek</b>: after a review of every page, Best XI (the best team and captain this week) moves from Plan to Gameweek, after Preview; Plan is now the coming weeks (Transfers, Experts, Chips, Rate). The address stays <code>/best</code>. The guided tour gains its missing Experts stop.</li>
     <li><span class="d">2026-12-24</span><br><b>Experts moves to Plan</b>: the Experts pill moves from My Team to Plan, after Transfers (advice from other managers that ends in your moves; My Team stays about your own squad and league). The address stays <code>/experts</code>. Also fixed the 4 eslint warnings (tour effects use <code>useEffectEvent</code>).</li>
     <li><span class="d">2026-12-23</span><br><b>Follow the experts, phases 2 and 3</b> (migration 0046): Experts gets four tabs. Top 1,000: what the overall top 1,000 (saved after each deadline) or the 20 experts own, captain, buy and sell, with our verdict on each player you don&apos;t have. Tips: picks read by Claude Haiku from the creators&apos; new YouTube videos twice a day, with links and an &quot;experts are saying&quot; summary for the coming GW. Scoreboard: actual points for you, the experts, the top 1,000 and our Best XI. Tapping any manager opens their page: latest squad on the pitch, what they&apos;re saying for the coming weeks, their moves, record and the gap check.</li>

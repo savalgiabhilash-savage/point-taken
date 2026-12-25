@@ -780,7 +780,8 @@ def keep_free_hit(prev: list[dict], new: list[dict], xp: dict[int, float], meta:
 def _last_free_hit(sb, user_id, gw: int, dials: dict) -> list[dict] | None:
     """The Free Hit team in the user's last saved plan, if it was made for this GW with the same choices (play style,
     Lab model, locks and bans); a changed choice means the team is picked afresh."""
-    rows = sb.table("optimizer_runs").select("gw, suggested_squad, transfers").eq("user_id", user_id).limit(1).execute().data
+    rows = (sb.table("optimizer_runs").select("gw, suggested_squad, transfers").eq("user_id", user_id)
+            .order("created_at", desc=True).limit(1).execute().data)  # the latest plan (unordered gave any row)
     t = (rows[0]["transfers"] or {}) if rows else {}
     forced = t.get("forced") or {}
     same = (rows and rows[0]["gw"] == gw and t.get("chip_played") == "Free Hit" and t.get("model") == LAB.get("name")
@@ -1914,7 +1915,9 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
             new = path_res["fh_squad"]
             kept = keep_free_hit(prev, new, xp0, meta, budget, {r["fpl_id"] for r in st if r["status"] != "a"})
             if kept:
-                print(f"  Free Hit team kept from the last update (best alternative {fielded(new, xp0) - fielded(kept, xp0):+.2f})")
+                gap = fielded(new, xp0) - fielded(kept, xp0)
+                print(f"  Free Hit team kept from the last update (best alternative {gap:+.2f})")
+                path_res["fh_kept"] = round(max(0.0, gap), 2)  # shown on Transfers: what a reshuffle would add
                 path_res["fh_squad"] = kept
                 path_res["path"][0]["xi"] = round(fielded(kept, xp0), 2)
             else:
@@ -2077,6 +2080,7 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
         "chip_played": chips.get("played"),  # the chip the user already activated for this GW (planned around)
         "chip_skipped": chips.get("skipped"),  # "Not this week": kept out of this GW, planned from the next
         "risk": risk_info,  # profile used, and its cost in expected points vs Balanced
+        "fh_kept": path_res.get("fh_kept"),  # Free Hit team kept from the last update: xPts a reshuffle would add
         "model": LAB.get("name"),  # the user's Lab model this plan was made on (None = Point Taken's)
         "rules": {k: v for k, v in RULES.items() if k != "capv"} or None,  # the Lab decisions applied
         "compare": compare,  # Lab: this plan vs Point Taken's (model + usual settings), valued on both models

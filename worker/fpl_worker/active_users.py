@@ -10,6 +10,7 @@ a minute or two. The on-demand Sync and Re-optimize buttons work for everyone re
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from . import db
 
 ACTIVE_DAYS = 7
 
@@ -21,9 +22,9 @@ def active_profiles(sb) -> list[dict]:
     dropped by accident). A profile with no `last_seen_at` yet also counts as active.
     """
     try:
-        rows = sb.table("profiles").select("id, fpl_entry_id, last_seen_at").execute().data
+        rows = db.fetch_all(lambda: sb.table("profiles").select("id, fpl_entry_id, last_seen_at"), "id")
     except Exception:  # noqa: BLE001 — column not there yet (migration 0013 not run): treat all as active
-        rows = sb.table("profiles").select("id, fpl_entry_id").execute().data
+        rows = db.fetch_all(lambda: sb.table("profiles").select("id, fpl_entry_id"), "id")
     cutoff = datetime.now(timezone.utc) - timedelta(days=ACTIVE_DAYS)
     out, skipped = [], 0
     for p in rows:

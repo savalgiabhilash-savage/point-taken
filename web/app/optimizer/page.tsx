@@ -90,6 +90,7 @@ type Transfers = {
   hold_pts?: number;
   based_on?: number[]; // the squad (element ids) this plan was computed against
   sell?: Record<string, number>; // selling price of each owned player (tenths of £m)
+  fh_kept?: number | null; // Free Hit team kept from the last update: xPts a reshuffle would add
   risk?: { profile: string; dials?: unknown; cost_gw?: number; cost_plan?: number; balanced_captain?: string | null; used?: boolean };
   forced?: { lock: number[]; ban: number[]; ignored: boolean };
 };
@@ -583,6 +584,12 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
               {Math.max(0, transfers.risk.cost_gw ?? 0).toFixed(1)} expected pts this GW and {Math.max(0, transfers.risk.cost_plan).toFixed(1)} over the plan vs Balanced
               {transfers.risk.balanced_captain ? ` (Balanced would captain ${transfers.risk.balanced_captain})` : ""}
               <BecauseLine dials={asDials(transfers.risk.dials, "balanced")} />
+            </div>
+          ) : null}
+          {transfers?.fh_kept != null ? (
+            <div className="mt-1 text-xs text-muted-foreground">
+              • Free Hit team kept from the last update: a fresh pick would add {transfers.fh_kept.toFixed(2)} expected pts, under the
+              0.3 that&apos;s worth redoing your FPL changes for.
             </div>
           ) : null}
         </div>

@@ -166,7 +166,7 @@ def links(items: list[dict], pushed: dict[str, str], have: dict[int, bool], watc
 @_safe
 def link(sb) -> None:
     now, deadlines = datetime.now(timezone.utc), _deadlines(sb)
-    users = {r["user_id"] for r in sb.table("user_team_state").select("user_id").execute().data}
+    users = {r["user_id"] for r in db.fetch_all(lambda: sb.table("user_team_state").select("user_id, gw"), "user_id", "gw")}
     # "me" is the single-user plan from before accounts: no one to show a feed to.
     total = sum(_link_user(sb, uid, deadlines, now) or 0 for uid in users if uid and uid != "me")
     print(f"  news feed: {total} item(s) added to user feeds")

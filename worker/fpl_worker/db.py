@@ -80,3 +80,19 @@ def upsert(
         # minimal: without it the database sends every saved row back (~17 MB a refresh for projections).
         client.table(table).upsert(batch, on_conflict=on_conflict, returning=ReturnMethod.minimal).execute()
     return len(rows)
+
+
+def fetch_all(make_query, *order: str, size: int = 1000) -> list[dict]:
+    """Every row of a select, page by page (PostgREST returns at most 1,000 rows a request, silently).
+    make_query: a function returning a fresh filtered select; `order` columns must make the order unique, or pages
+    can overlap or skip rows."""
+    out, frm = [], 0
+    while True:
+        q = make_query()
+        for col in order:
+            q = q.order(col)
+        batch = q.range(frm, frm + size - 1).execute().data
+        out.extend(batch)
+        if len(batch) < size:
+            return out
+        frm += size

@@ -32,6 +32,7 @@ from xml.etree import ElementTree
 import anthropic
 import httpx
 
+from . import db
 from .news import USER_AGENT, _parse_date
 
 RSS = "https://www.bing.com/news/search"
@@ -202,8 +203,10 @@ def collect(sb, client, players: list[dict]) -> list[dict]:
     told: dict[int, list[str]] = {}
     ids = [p["fpl_id"] for p in players]
     for i in range(0, len(ids), 100):
-        rows = sb.table("player_news").select("player_id, url, title").eq("kind", "article").in_("player_id", ids[i:i + 100]) \
-            .order("at", desc=True).limit(1000).execute().data
+        chunk = ids[i:i + 100]
+        rows = db.fetch_all(lambda: sb.table("player_news").select("player_id, url, title, at").eq("kind", "article")
+                            .in_("player_id", chunk), "at", "player_id", "url")
+        rows.sort(key=lambda r: r["at"], reverse=True)  # newest first, as before
         for r in rows:
             known.setdefault(r["player_id"], set()).add(r["url"])
             told.setdefault(r["player_id"], []).append(r["title"])

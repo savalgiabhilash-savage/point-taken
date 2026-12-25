@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { fetchAll } from "@/lib/fetch-all";
 import { MODEL_VERSION } from "@/lib/supabase";
 
 // "Why" and "Risk" lines for every optimizer decision (transfers, hits, captain, vice, chips, rolling).
@@ -31,9 +32,10 @@ export async function loadMoveInfo(sb: SupabaseClient, ids: number[], gws: numbe
   const out = new Map<number, Info>();
   if (!ids.length || !gws.length) return out;
   const [proj, players] = await Promise.all([
-    sb.from("projections")
+    fetchAll((from, to) => sb.from("projections")
       .select("player_id, gw, x_pts, x_cs_pts, x_defcon_pts, p_start:components->p_start, range:components->range, opponents:components->opponents")
-      .eq("model_version", MODEL_VERSION).in("player_id", ids).in("gw", gws),
+      .eq("model_version", MODEL_VERSION).in("player_id", ids).in("gw", gws)
+      .order("player_id").order("gw").range(from, to)),
     sb.from("players").select("fpl_id, web_name, position, now_cost, status, chance_of_playing_next_round, news").in("fpl_id", ids),
   ]);
   for (const p of players.data ?? []) {

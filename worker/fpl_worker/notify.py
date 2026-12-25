@@ -59,7 +59,7 @@ def _clean(v: str | None) -> str:
 def _subs(sb, pref: str) -> dict[str, list[dict]]:
     """{user_id: [subscription rows]} for users who chose `pref` ('deadline' or 'injuries')."""
     try:
-        rows = sb.table("push_subscriptions").select("user_id, endpoint, p256dh, auth").eq(pref, True).execute().data
+        rows = db.fetch_all(lambda: sb.table("push_subscriptions").select("user_id, endpoint, p256dh, auth").eq(pref, True), "endpoint")
     except Exception:  # noqa: BLE001 — migration 0017 not applied yet
         print("  notify: push tables missing (migration 0017) — skipped")
         return {}
@@ -116,7 +116,7 @@ def _send(sb, subs: list[dict], payload: dict, key: str, ttl: int = 3600) -> int
 
 
 def _logged(sb, uid: str, kind: str) -> set[str]:
-    return {r["ref"] for r in sb.table("push_log").select("ref").eq("user_id", uid).eq("kind", kind).execute().data}
+    return {r["ref"] for r in db.fetch_all(lambda: sb.table("push_log").select("ref, at").eq("user_id", uid).eq("kind", kind), "at", "ref")}
 
 
 def _log(sb, uid: str, kind: str, refs: list[str], sent: bool) -> None:
@@ -150,7 +150,7 @@ def watch_list(sb, uid: str) -> dict[int, str]:
 
 def watched_ids(sb) -> set[int]:
     """Every player on any user's watch list (the news job reads news for these whatever their ownership)."""
-    users = {r["user_id"] for r in sb.table("user_team_state").select("user_id").execute().data}
+    users = {r["user_id"] for r in db.fetch_all(lambda: sb.table("user_team_state").select("user_id, gw"), "user_id", "gw")}
     ids: set[int] = set()
     for uid in users:
         ids |= set(watch_list(sb, uid))
@@ -371,7 +371,7 @@ def email_deadline(sb) -> None:
     if left.total_seconds() > DEADLINE_WINDOW_H * 3600:
         return
     try:
-        users = sb.table("profiles").select("id").eq("email_digest", True).execute().data
+        users = db.fetch_all(lambda: sb.table("profiles").select("id").eq("email_digest", True), "id")
     except Exception:  # noqa: BLE001 — migration 0025 not applied yet
         print("  notify: profiles.email_digest missing (migration 0025) — email skipped")
         return
@@ -430,7 +430,7 @@ def injuries(sb, key: str) -> None:
             continue
         players = sb.table("players").select(
             "fpl_id, web_name, status, chance_of_playing_next_round, news, team:teams(short_name)").in_("fpl_id", list(watch)).execute().data
-        logs = sb.table("push_log").select("ref, at").eq("user_id", uid).eq("kind", "flag").order("at").execute().data
+        logs = db.fetch_all(lambda: sb.table("push_log").select("ref, at").eq("user_id", uid).eq("kind", "flag"), "at", "ref")
         if not logs:
             # First run for this user: record today's flags as the starting point, send nothing.
             refs = [_flag_ref(p) for p in players if (p.get("status") or "a") != "a"]

@@ -66,10 +66,8 @@ def score_finished(sb, client: FplClient) -> None:
         print("  scoring: no finished gameweeks yet")
         return
     # A GW needs scoring if either its per-player log or its published Best XI is still unscored.
-    pending = (
-        sb.table("prediction_log").select("gw").eq("scored", False)
-        .in_("gw", list(finished)).execute().data
-    )
+    pending = db.fetch_all(lambda: sb.table("prediction_log").select("gw, player_id").eq("scored", False)
+                           .in_("gw", list(finished)), "gw", "player_id")
     pending_xi = (
         sb.table("gw_predictions").select("gw").eq("scored", False)
         .in_("gw", list(finished)).execute().data

@@ -41,8 +41,9 @@ def fixtures(sb, gws: list[int]) -> dict:
 def player_facts(sb, ids: set[int], gws: list[int]) -> dict:
     """{(player, gw): {start, blank, haul}} and {player: {status, chance, news}} for the flagged ones."""
     by, flags, all_ids = {}, {}, sorted(ids)
-    for k in range(0, len(all_ids), 40):  # 40 players x 22 GWs stays under the API's 1,000-row page
-        batch = all_ids[k:k + 40]
+    step = max(1, 1000 // max(1, len(gws)))  # players per request so players x GWs stays within the 1,000-row page
+    for k in range(0, len(all_ids), step):
+        batch = all_ids[k:k + step]
         for r in (sb.table("projections")
                   .select("player_id, gw, s:components->p_start, b:components->range->p_blank, h:components->range->p_haul")
                   .eq("model_version", MODEL_VERSION).in_("player_id", batch).in_("gw", gws).execute().data):

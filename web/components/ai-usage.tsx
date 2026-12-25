@@ -1,5 +1,6 @@
 "use client";
 
+import { fetchAll } from "@/lib/fetch-all";
 import { Notes } from "@/components/notes";
 import * as React from "react";
 import { createBrowserSupabase } from "@/lib/supabase/client";
@@ -39,15 +40,14 @@ export function AiUsage({ userId }: { userId: string }) {
   React.useEffect(() => {
     let alive = true;
     const t = setTimeout(() => { if (alive) { setRows(null); setErr(null); } }, 0);
-    let q = createBrowserSupabase()
-      .from("ai_usage")
-      .select("feature, model, calls, input_tokens, output_tokens, cache_write_tokens, cache_read_tokens, cost_usd")
-      .eq("user_id", userId)
-      .order("created_at", { ascending: false })
-      .limit(5000);
-    const from = since(period);
-    if (from) q = q.gte("created_at", from);
-    q.then(({ data, error }) => {
+    const sb = createBrowserSupabase(), start = since(period);
+    fetchAll<Row>((from, to) => {
+      let q = sb.from("ai_usage")
+        .select("feature, model, calls, input_tokens, output_tokens, cache_write_tokens, cache_read_tokens, cost_usd")
+        .eq("user_id", userId);
+      if (start) q = q.gte("created_at", start);
+      return q.order("created_at", { ascending: false }).order("id").range(from, to);
+    }).then(({ data, error }) => {
       if (!alive) return;
       if (error) setErr("Usage tracking isn't switched on yet (migration 0015).");
       else setRows((data ?? []) as Row[]);
