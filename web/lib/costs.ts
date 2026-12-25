@@ -93,7 +93,7 @@ export const LINKS: { group: string; items: { label: string; href: string; note?
       { label: "Plain-language summary (Google Doc)", href: "https://docs.google.com/document/d/13pV-kRLBT3uy-JO-O2rmskq1xlGnG4q9sxllL4eYcQs/edit" },
       { label: "How it works, visual (in the app)", href: "/docs/how", note: "summary + diagrams of every part; owner only" },
       { label: "How it works, visual (Claude artifact)", href: "https://claude.ai/artifact/QCmgdkrNbL7GPFVMbxqtoo" },
-      { label: "How it works, visual (Drive, HTML file)", href: "https://drive.google.com/file/d/1uir0Ch-yTWHk_2sw98QDaIoxsQ6JzxUy/view" },
+      { label: "How it works, visual (Drive, HTML file in the Point Taken folder)", href: "https://drive.google.com/drive/folders/1blR13EVQqpnwdHQf0xKzOiEDt3WDFV5s", note: "latest \"How Point Taken works (visual, rev N).html\"" },
       { label: "How it works, visual (GitHub source)", href: "https://github.com/savalgiabhilash-savage/point-taken/blob/master/web/content/how-it-works.html" },
       { label: "User guide", href: "/guide" },
     ],
