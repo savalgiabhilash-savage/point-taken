@@ -192,7 +192,8 @@ def simulate(season: str, horizon: int = 5, verbose: bool = False, chips: bool =
         current = [entry(e, sell[e], True) for e in owned]
         pool = [entry(int(e), int(price[e]), False) for e in now.index if int(e) not in owned]
         optimize._set_horizon_xp(current + pool, xp_by_gw, gws)
-        universe = optimize._bounded_universe(current, pool)
+        universe = optimize._bounded_universe(current, pool, xp_by_gw, sorted({k for by in xp_by_gw.values() for k in by}),
+                                              optimize.RULES.get("capv"))
         budget = sum(sell.values()) + bank
         joint = chips and optimize.JOINT_CHIPS and g != rounds[0]
 
@@ -335,6 +336,7 @@ def main() -> None:
     parser.add_argument("--known-ahead", type=int, help="doubles/blanks visible this many GWs ahead (0 = always: old)")
     parser.add_argument("--hit-cost", type=float, help="hit cost charged inside the plan (FPL's -4 is what's scored)")
     parser.add_argument("--gap", type=float, help="optimize.MIP_GAP: the path MILP's relative optimality gap")
+    parser.add_argument("--pool-exact", action="store_true", help="optimize.POOL_EXACT: lossless pool instead of the top-N shortlist")
     parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args()
     global TOP_SHRINK, CUBE
@@ -350,6 +352,7 @@ def main() -> None:
     JITTER = args.jitter
     if args.known_ahead is not None:
         KNOWN_AHEAD = args.known_ahead or None
+    optimize.POOL_EXACT = args.pool_exact
     if args.gap is not None:
         optimize.MIP_GAP = args.gap
     optimize.JOINT_CHIPS = args.joint
@@ -381,13 +384,14 @@ def main() -> None:
             label += f" ft-value={optimize.FT_VALUE}" if optimize.FT_VALUE else ""
             label += f" hit-cost={optimize.HIT_COST}"
             label += f" jitter={JITTER}" if JITTER is not None else ""
-            label += f" known-ahead={KNOWN_AHEAD} gap={optimize.MIP_GAP}"
+            label += f" known-ahead={KNOWN_AHEAD} gap={optimize.MIP_GAP} pool-exact={optimize.POOL_EXACT}"
             if args.chips:
                 label += f" chip bars x{scale}"
             print(f"{label} H={args.horizon}: " + " | ".join(
                 f"{r['season']} {r['points']:.0f} pts ({r['transfers']} transfers, {r['hits']} hits, "
                 f"{r['big']} GWs 80+, {r['poor']} GWs 40-)" for r in res)
-                + f" | total {sum(r['points'] for r in res):.0f} [{time.time() - t:.0f}s]", flush=True)
+                + f" | total {sum(r['points'] for r in res):.0f} [{time.time() - t:.0f}s]"
+                + f" solves={optimize.SOLVE_STATS['solves']} time-limited={optimize.SOLVE_STATS['time_limit']}", flush=True)
             for r in res:
                 if r["chips"]:
                     print(f"    {r['season']} chips: " + ", ".join(f"GW{g} {c} {p:.0f}" for g, c, p in r["chips"]), flush=True)

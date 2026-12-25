@@ -165,10 +165,51 @@ def _entry(p: dict, short_by_id, xp5, xpn, is_current: bool) -> dict:
     }
 
 
-def _bounded_universe(current: list[dict], pool: list[dict]) -> list[dict]:
+# Exact pool (2026-12-25): instead of a top-N shortlist, drop only players who can never be in a best plan. A player
+# is dropped when cheaper-or-equal players of his position beat-or-match him in EVERY gameweek (and as captain), and
+# those players come from at least SQUAD_QUOTA[pos] + 5 different clubs: a plan holding him has at most quota-1
+# others of his position and at most 5 full clubs, so one of them is always free to take his place for the same
+# price or less and no fewer points. Lossless by construction; the solver just has more players to search.
+POOL_EXACT = False
+SOLVE_STATS = {"solves": 0, "time_limit": 0}  # path solves this run and how many stopped on the clock
+
+
+def _dominated(cands: list[dict], pos: str, xp: dict, gws: list[int], cap: dict | None, banned: set[int]) -> set[int]:
+    def vec(p):
+        v = [xp.get(p["fpl_id"], {}).get(g, 0.0) for g in gws]
+        if cap is not None:
+            v += [cap.get(p["fpl_id"], {}).get(g, 0.0) for g in gws]
+        return v
+    need = SQUAD_QUOTA[pos] + 5
+    rows = sorted(((p["cost"], vec(p), p) for p in cands), key=lambda r: (r[0], r[2]["fpl_id"]))
+    out: set[int] = set()
+    for k, (c, v, p) in enumerate(rows):
+        clubs = set()
+        for c2, v2, q in rows[:k]:  # sorted by cost then id: everyone before him costs no more (ties: lower id)
+            if q["fpl_id"] in banned or q["team_id"] in clubs:
+                continue
+            if all(a >= b for a, b in zip(v2, v)):
+                clubs.add(q["team_id"])
+                if len(clubs) >= need:
+                    out.add(p["fpl_id"])
+                    break
+    return out
+
+
+def _bounded_universe(current: list[dict], pool: list[dict], xp: dict | None = None, gws: list[int] | None = None,
+                      cap: dict | None = None) -> list[dict]:
     """Your current squad + per-position candidates ranked on `xp5` (set to the plan horizon's total by
-    _set_horizon_xp): the top POOL_TOP by points and the top POOL_VALUE by points per £."""
+    _set_horizon_xp): the top POOL_TOP by points and the top POOL_VALUE by points per £. With POOL_EXACT (and the
+    per-GW values the solver will use), every candidate except the provably dominated ones."""
     have = {c["fpl_id"] for c in current}
+    if POOL_EXACT and xp is not None and gws:
+        banned = set(FORCE.get("ban") or [])
+        extra = []
+        for pos in SQUAD_QUOTA:
+            cands = [p for p in pool if p["position"] == pos and p["fpl_id"] not in have]
+            drop = _dominated(cands, pos, xp, list(gws), cap, banned)
+            extra += [p for p in cands if p["fpl_id"] not in drop]
+        return current + extra
     extra: dict[int, dict] = {}
     for pos in SQUAD_QUOTA:
         cands = [p for p in pool if p["position"] == pos and p["fpl_id"] not in have]
@@ -459,6 +500,10 @@ def _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, ft_unlimited=
     status = h.getModelStatus()
     if status not in (highspy.HighsModelStatus.kOptimal, highspy.HighsModelStatus.kTimeLimit):
         raise RuntimeError(f"path optimizer status: {status}")
+    if status == highspy.HighsModelStatus.kTimeLimit:  # a plan cut short by the clock: counted so it can't go unnoticed
+        SOLVE_STATS["time_limit"] += 1
+        print(f"  WARNING: path solve hit its {time_limit:.0f}s limit (gap {h.getInfo().mip_gap:.4f}); best plan found so far used")
+    SOLVE_STATS["solves"] += 1
     objective = h.getInfo().objective_function_value + sum(DECAY ** gi * (fh_val or 0.0)
                                                            for c, gi in sched.items() if c == "Free Hit")
 
@@ -890,7 +935,7 @@ def _look_ahead(squads, frees, people, budget, xp: dict, gws: list[int], later: 
         ids = {p["fpl_id"] for p in squads[-1]}
         ranked = [{**p, "is_current": p["fpl_id"] in ids} for p in first.values()]
         _set_horizon_xp(ranked, xp, block)
-        uni = _bounded_universe([p for p in ranked if p["is_current"]], ranked)
+        uni = _bounded_universe([p for p in ranked if p["is_current"]], ranked, xp, block, RULES.get("capv"))
         r = _solve_path(uni, budget, ids, ft, block, xp, time_limit=30.0)
         squads += r["plan_squads"]
         hits += r["hits_by_gw"]
@@ -942,7 +987,7 @@ def _chip_plan(plan_squads, hits_by_gw, universe, budget, xp_by_gw, gws, chips_a
                 ranked = list({u["fpl_id"]: u for u in reversed(wide)}.values())
                 _set_horizon_xp(ranked, xf, fg[i:i + LOOK_WEEKS])
                 own = {p["fpl_id"] for p in wsq[i]}
-                uni = _bounded_universe([u for u in ranked if u["fpl_id"] in own], ranked)
+                uni = _bounded_universe([u for u in ranked if u["fpl_id"] in own], ranked, xf, fg[i:i + LOOK_WEEKS], RULES.get("capv"))
                 opts.append(_chip_wildcard(wsq, whits, uni, budget, xf, fg, [i], wfrees, span=LOOK_WEEKS))
             if not opts:
                 return None
@@ -1783,7 +1828,7 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
         c["cost"] = sell.get(c["fpl_id"], c["cost"])
     owned = [{"fpl_id": c["fpl_id"], "web_name": c["web_name"], "position": c["position"],
               "team_short": c["team_short"]} for c in current]
-    universe = _bounded_universe(current, pool)
+    universe = _bounded_universe(current, pool, xp_by_gw, list(gws) + list(scan or []), RULES.get("capv"))
     if FORCE["lock"] or FORCE["ban"]:
         # Locked players must be in the solver's pool; banned ones you don't own are dropped (owned ones stay so
         # the MILP can sell them).
