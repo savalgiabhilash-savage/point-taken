@@ -55,6 +55,11 @@ https://claude.ai/artifact/MrVLaHc9qV1Ck19fXY58EA.
 - Then refresh the Google Doc mirror: upload the same file to the Google Drive folder "Point Taken"
   (https://drive.google.com/drive/folders/1blR13EVQqpnwdHQf0xKzOiEDt3WDFV5s) as a Google Doc named
   "Point Taken blueprint (rev N)" and move the previous revision to the bin.
+- Visual explainer (keep current — required): `web/content/how-it-works.html` (summary of 200–300 words, then every part
+  as diagrams, charts and animation; owner-only at `/docs/how`, linked from the Control room). Any change that updates the
+  blueprint also updates the matching part here, then re-upload it to the Claude artifact
+  https://claude.ai/artifact/QCmgdkrNbL7GPFVMbxqtoo and replace the HTML file in the Drive folder "Point Taken"
+  (upload as text/html with conversion off, bin the previous copy, update its link in `web/lib/costs.ts`).
 - New user-facing features: add a row to the app search index (`web/lib/command.ts` FEATURES) and a line in the
   Guide (`web/app/guide/page.tsx`). Cost, usage or plan-limit changes: update `web/lib/costs.ts` (shown in the
   owner-only Control room, `/control`) and the blueprint's "Control room, costs & capacity" section.

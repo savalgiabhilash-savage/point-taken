@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Point Taken works</title>
+<meta name="claude:search" content="A visual map of the Point Taken FPL app: an animated pipeline from data to your transfers, then charts and diagrams for the schedules, data sources, the expected-points model, team goals, calibration, the transfer planner, chips, play styles, Pro and Model Lab, alerts, pages, costs, testing gates, ideas left out, known issues and what may still be missing. Night-stadium navy with cyan and blue, like a TV football graphic.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wdth,wght@6..144,72..100,400..700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a1024);--ink:light-dark(#0a1024,#eef3ff);--soft:light-dark(#4a5878,#9fb0d6);--line:light-dark(#dfe5f2,#1f2a4d);--card:light-dark(#f3f7ff,#0f1833);--acc:light-dark(#0369a1,#22d3ee);--acc2:light-dark(#1d4ed8,#60a5fa);--good:light-dark(#15803d,#4ade80);--bad:light-dark(#b91c1c,#f87171);--warn:light-dark(#b45309,#fbbf24);--band:light-dark(#e8f3ff,#0d1a3a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Google Sans Flex",Inter,system-ui,sans-serif;overflow-x:clip}
+html{scroll-padding-top:60px}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+.alt{background:var(--band)}
+h1,h2,h3{font-stretch:80%;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,52px);max-width:20ch}
+h2{font-size:clamp(26px,3.4vw,38px);margin-bottom:6px}
+h3{font-size:18px;margin:22px 0 8px}
+.sub{color:var(--soft);max-width:70ch;margin:6px 0 18px}
+.sub b{color:var(--ink)}
+nav.scroll{position:sticky;top:0;z-index:9;display:flex;gap:6px;overflow-x:auto;padding:8px max(5vw,16px);background:var(--bg);border-bottom:1px solid var(--line)}
+nav.scroll a{flex:none;color:var(--soft);text-decoration:none;font-size:14px;padding:6px 10px;border-radius:999px}
+nav.scroll a:hover,nav.scroll a:focus-visible{color:var(--bg);background:var(--acc)}
+.scroll{overflow-x:auto}
+svg{display:block;width:100%;height:auto}
+figure{margin:0}
+figcaption{color:var(--soft);font-size:14px;margin-top:8px;max-width:80ch}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;margin-top:22px}
+.kpi{background:var(--card);border-radius:8px;padding:14px 16px}
+.kpi b{display:block;font-size:clamp(28px,4vw,40px);font-stretch:75%;line-height:1;background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.kpi span{font-size:14px;color:var(--soft)}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:24px;align-items:start}
+.g3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px}
+.g4{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+.tile{background:var(--card);border-radius:8px;padding:14px}
+.tile h4{margin:0 0 4px;font-size:16px}
+.tile p{margin:0;font-size:14px;color:var(--soft)}
+.tile .ic{width:30px;height:30px;margin-bottom:8px;color:var(--acc)}
+.chip{display:inline-block;font-size:13px;padding:3px 9px;border-radius:999px;background:var(--card);border:1px solid var(--line);margin:3px 4px 3px 0}
+.chip.on{border-color:var(--acc);color:var(--acc)}
+.chip.off{border-color:var(--bad);color:var(--bad)}
+.chip.wait{border-color:var(--warn);color:var(--warn)}
+.bars{display:grid;gap:7px;margin-top:8px}
+.bar{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 4.2em;gap:8px;align-items:center;font-size:14px}
+.bar i{display:block;height:18px;border-radius:3px;background:linear-gradient(90deg,var(--acc2),var(--acc));transform-origin:left;animation:grow .9s ease-out both}
+.bar i.b{background:var(--bad)}.bar i.w{background:var(--warn)}.bar i.s{background:var(--soft);opacity:.5}.bar i.g{background:var(--good)}
+.bar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.bar u{text-decoration:none;color:var(--soft)}
+@keyframes grow{from{transform:scaleX(0)}}
+.flow path.f{stroke-dasharray:6 6;animation:dash 1.2s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-12}}
+.pulse{animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:0;counter-reset:s}
+.steps div{position:relative;padding:14px 16px 14px 0}
+.steps div b{display:block;font-size:17px}
+.steps div span{font-size:14px;color:var(--soft)}
+.steps div::before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--acc),var(--acc2));color:var(--bg);font-weight:700;margin-bottom:8px}
+.steps div::after{content:"";position:absolute;top:31px;left:42px;right:8px;height:2px;background:linear-gradient(90deg,var(--acc) 50%,transparent 0) 0 0/14px 2px;animation:run 1s linear infinite}
+.steps div:last-child::after{display:none}
+@keyframes run{to{background-position:14px 0}}
+.f{font-family:"Google Sans Code",ui-monospace,Consolas,monospace;font-size:13px;background:var(--card);border-left:3px solid var(--acc);padding:10px 12px;margin:10px 0;white-space:pre-wrap;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--soft);font-weight:500}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--acc)}
+.dot.b{background:var(--bad)}.dot.w{background:var(--warn)}.dot.g{background:var(--good)}
+.lg{font-size:13px;color:var(--soft)}
+.tl{position:relative;height:74px;margin:10px 0 4px;border-bottom:2px solid var(--line)}
+.tl span{position:absolute;bottom:0;transform:translateX(-50%);font-size:12px;color:var(--soft);text-align:center;white-space:nowrap}
+.tl span::after{content:"";display:block;margin:3px auto 0;width:2px;height:12px;background:var(--acc)}
+.tl .t2::after{height:30px;width:4px;background:var(--acc2)}
+.tl .t3::after{height:44px;width:6px;background:var(--warn)}
+.ticks{position:absolute;inset:auto 0 0 0;height:6px;background:repeating-linear-gradient(90deg,var(--acc) 0 1px,transparent 1px calc(100%/72))}
+.miss{border-top:4px solid var(--bad)}
+.issue{border-top:4px solid var(--warn)}
+details{margin-top:10px;font-size:14px}
+summary{cursor:pointer;color:var(--acc);min-height:32px}
+details ul{color:var(--soft);padding-left:18px;margin:6px 0}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}.bar{grid-template-columns:minmax(0,7em) minmax(0,1fr) 3.6em;font-size:13px}.steps div::after{display:none}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>From raw FPL data to your transfers, every 2 hours</h1>
+<p class="sub">Point Taken projects <b>points for every player in every remaining gameweek</b>, then plans the moves, captain and chips that score most for <b>your</b> squad. Nothing ships unless it wins points on past seasons. Model rules-v9, 25 Dec 2026.</p>
+<figure class="scroll">
+<svg class="flow" viewBox="0 0 1100 430" style="min-width:820px" role="img" aria-label="Animated pipeline: five data sources feed four models; they combine into expected points per player per gameweek; the planner uses your team state to output transfers, captain, XI, bench and chip weeks.">
+<defs><linearGradient id="gr" x1="0" x2="1"><stop offset="0" stop-color="var(--acc2)"/><stop offset="1" stop-color="var(--acc)"/></linearGradient>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--acc)"/></marker></defs>
+<g font-size="13" fill="var(--soft)" font-weight="600"><text x="20" y="20">DATA</text><text x="260" y="20">MODELS</text><text x="520" y="20">EXPECTED POINTS</text><text x="760" y="20">PLANNER</text><text x="975" y="20">YOU</text></g>
+<g fill="var(--card)" stroke="var(--line)">
+<rect x="20" y="36" width="190" height="62" rx="8"/><rect x="20" y="108" width="190" height="62" rx="8"/><rect x="20" y="180" width="190" height="62" rx="8"/><rect x="20" y="252" width="190" height="62" rx="8"/><rect x="20" y="324" width="190" height="62" rx="8"/>
+<rect x="260" y="56" width="200" height="70" rx="8"/><rect x="260" y="146" width="200" height="70" rx="8"/><rect x="260" y="236" width="200" height="70" rx="8"/><rect x="260" y="326" width="200" height="70" rx="8"/>
+</g>
+<rect x="510" y="120" width="200" height="190" rx="10" fill="var(--card)" stroke="url(#gr)" stroke-width="2.5"/>
+<rect x="750" y="100" width="190" height="230" rx="10" fill="var(--card)" stroke="url(#gr)" stroke-width="2.5"/>
+<rect x="972" y="90" width="110" height="250" rx="18" fill="none" stroke="var(--ink)" stroke-opacity=".5" stroke-width="2"/>
+<rect x="1010" y="100" width="34" height="5" rx="2" fill="var(--ink)" fill-opacity=".4"/>
+<g font-size="13" fill="var(--ink)">
+<text x="34" y="60" font-weight="700">FPL API</text><text x="34" y="80" fill="var(--soft)" font-size="12">players, prices, xG, your team</text>
+<text x="34" y="132" font-weight="700">Bookmakers</text><text x="34" y="152" fill="var(--soft)" font-size="12">match odds, scorer odds</text>
+<text x="34" y="204" font-weight="700">News + line-ups</text><text x="34" y="224" fill="var(--soft)" font-size="12">flags, headlines, predicted XIs</text>
+<text x="34" y="276" font-weight="700">Fixtures</text><text x="34" y="296" fill="var(--soft)" font-size="12">league, cups, Europe</text>
+<text x="34" y="348" font-weight="700">Past seasons</text><text x="34" y="368" fill="var(--soft)" font-size="12">priors + every backtest</text>
+<text x="274" y="84" font-weight="700">Minutes</text><text x="274" y="104" fill="var(--soft)" font-size="12">will he start, for how long</text>
+<text x="274" y="174" font-weight="700">Role share</text><text x="274" y="194" fill="var(--soft)" font-size="12">his slice of team xG, xA</text>
+<text x="274" y="264" font-weight="700">Team goals</text><text x="274" y="284" fill="var(--soft)" font-size="12">goals for/against each fixture</text>
+<text x="274" y="354" font-weight="700">Live factors</text><text x="274" y="374" fill="var(--soft)" font-size="12">learn weights from results</text>
+<text x="526" y="150" font-weight="700" font-size="15">Points per player</text><text x="526" y="170" fill="var(--soft)" font-size="12">every GW to GW38</text>
+</g>
+<g font-size="12">
+<rect x="526" y="186" width="34" height="14" fill="var(--acc2)" class="pulse"/><text x="566" y="198" fill="var(--ink)">appearance</text>
+<rect x="526" y="206" width="58" height="14" fill="var(--acc)"/><text x="590" y="218" fill="var(--ink)">goals + assists</text>
+<rect x="526" y="226" width="26" height="14" fill="var(--good)"/><text x="558" y="238" fill="var(--ink)">clean sheet, saves</text>
+<rect x="526" y="246" width="20" height="14" fill="var(--warn)"/><text x="552" y="258" fill="var(--ink)">defence pts, bonus</text>
+<rect x="526" y="266" width="10" height="14" fill="var(--bad)"/><text x="542" y="278" fill="var(--ink)">− cards, goals conceded</text>
+<text x="526" y="298" fill="var(--soft)">× self-calibration</text>
+</g>
+<g font-size="12" fill="var(--ink)">
+<text x="766" y="128" font-weight="700" font-size="15">8-week plan</text>
+<text x="766" y="150" fill="var(--soft)">your bank, free transfers,</text><text x="766" y="166" fill="var(--soft)">chips, selling prices, style</text>
+<g fill="url(#gr)"><rect x="766" y="184" width="16" height="50" rx="2"/><rect x="786" y="189" width="16" height="45" rx="2"/><rect x="806" y="193" width="16" height="41" rx="2"/><rect x="826" y="197" width="16" height="37" rx="2"/><rect x="846" y="200" width="16" height="34" rx="2"/><rect x="866" y="203" width="16" height="31" rx="2"/><rect x="886" y="205" width="16" height="29" rx="2"/><rect x="906" y="208" width="16" height="26" rx="2"/></g>
+<text x="766" y="252" fill="var(--soft)">later weeks count 10% less each</text>
+<text x="766" y="276" fill="var(--soft)">£ budget · 3 per club · hits</text><text x="766" y="296" fill="var(--soft)">chips solved jointly</text>
+</g>
+<g font-size="12" fill="var(--ink)">
+<text x="984" y="130" font-weight="700">GW17</text>
+<text x="984" y="156" fill="var(--good)">▲ in</text><text x="984" y="174" fill="var(--bad)">▼ out</text>
+<circle cx="992" cy="198" r="9" fill="url(#gr)"/><text x="988" y="202" font-size="11" fill="var(--bg)" font-weight="700">C</text><text x="1006" y="202">captain</text>
+<text x="984" y="230">XI + bench</text><text x="984" y="254">chip week</text><text x="984" y="278" fill="var(--soft)">why + risk</text><text x="984" y="302" fill="var(--soft)">alerts</text>
+</g>
+<g stroke="var(--acc)" stroke-width="1.6" fill="none" marker-end="url(#ar)" opacity=".85">
+<path class="f" d="M210 67 C235 67 235 91 258 91"/><path class="f" d="M210 67 C235 67 235 181 258 181"/><path class="f" d="M210 139 C235 139 235 271 258 271"/><path class="f" d="M210 211 C235 211 235 101 258 101"/><path class="f" d="M210 211 C235 211 235 361 258 361"/><path class="f" d="M210 283 C235 283 235 281 258 281"/><path class="f" d="M210 355 C235 355 235 191 258 191"/>
+<path class="f" d="M460 91 C485 91 485 170 508 170"/><path class="f" d="M460 181 C485 181 485 205 508 205"/><path class="f" d="M460 271 C485 271 485 245 508 245"/><path class="f" d="M460 361 C485 361 485 280 508 280"/>
+<path class="f" d="M710 215 L748 215"/><path class="f" d="M940 215 L970 215"/>
+<path class="f" d="M210 67 C600 -20 760 40 830 98"/>
+</g>
+<text x="600" y="40" font-size="12" fill="var(--soft)">your squad, bank, chips</text>
+</svg>
+<figcaption>Dashed lines show data moving. Every number in the app can be traced back along these lines.</figcaption>
+</figure>
+<div class="kpis">
+<div class="kpi"><b>1.968</b><span>typical miss per player-GW (RMSE)</span></div>
+<div class="kpi"><b>67.4</b><span>Best XI points per GW</span></div>
+<div class="kpi"><b>+1.2</b><span>captain vs the most-captained player</span></div>
+<div class="kpi"><b>7,691</b><span>points over 3 replayed seasons</span></div>
+</div>
+</div></header>
+
+<section class="band alt" id="summary"><div class="in">
+<h2>The summary</h2>
+<div class="g2" style="margin-top:12px">
+<div style="max-width:68ch">
+<p>Point Taken asks three questions about every player, for every match left this season. <b>Will he play?</b> It looks at his recent starts and minutes, injury and suspension flags, return dates, news, predicted line-ups, busy cup or European weeks, and new managers. <b>What does he do when he plays?</b> It measures his share of his own team's chances to score and create, plus his bonus, cards and defensive work, using this season and last season, with price as a guide for new signings. <b>How good is the match?</b> It rates every team's attack and defence from the quality of chances made and conceded, recent games counting most, and for the next match it leans mostly on bookmakers' odds.</p>
+<p>Those answers become <b>expected points</b>, broken into appearance, goals, assists, clean sheet, saves, defensive points, bonus and deductions. Every week the app compares its predictions with real scores and corrects itself.</p>
+<p>A planner then plays out the next 8 gameweeks for <b>your</b> squad: your bank, free transfers, selling prices, chips and play style, inside FPL's rules (£ budget, 3 per club, formations, −4 hits). It picks transfers, captain, starting XI, bench order and the best weeks for chips, explaining the reason and risk behind each.</p>
+<p>Everything refreshes every 2 hours, with injury checks every 20 minutes. A change only ships if replaying past seasons shows it wins points. AI reads news and answers questions; it never sets a number.</p>
+</div>
+<div>
+<h3 style="margin-top:0">What is taken into account</h3>
+<div class="g3" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px" id="considers"></div>
+</div>
+</div>
+<p class="lg" style="margin-top:18px">The detailed version follows: every part, rule, number and test.</p>
+</div></section>
+
+<nav class="scroll"><a href="#summary">Summary</a><a href="#sched">Schedules</a><a href="#arch">Architecture</a><a href="#data">Data</a><a href="#min">Minutes</a><a href="#share">Role share</a><a href="#pts">Points</a><a href="#live">Live factors</a><a href="#team">Team goals</a><a href="#calib">Calibration</a><a href="#opt">Planner</a><a href="#chips">Chips</a><a href="#style">Play style</a><a href="#pro">Pro & Lab</a><a href="#sync">Alerts</a><a href="#ai">News & AI</a><a href="#pages">Pages</a><a href="#cost">Costs</a><a href="#gates">Testing</a><a href="#off">Left out</a><a href="#issues">Known issues</a><a href="#missing">Missing</a><a href="#params">Settings</a></nav>
+
+<section class="band" id="sched"><div class="in">
+<h2>A day in the pipeline</h2>
+<p class="sub">Supabase timers start GitHub Actions. Only users active in the last 7 days are re-planned on schedule; anyone returning after 7+ days is re-planned on arrival.</p>
+<div class="scroll"><div style="min-width:620px">
+<div class="tl"><div class="ticks"></div>
+<span class="t2" style="left:0%">00:20</span><span class="t2" style="left:8.33%">02:20</span><span class="t2" style="left:16.67%">04:20</span><span class="t3" style="left:27%">06:30<br>news</span><span class="t2" style="left:33.33%">08:20</span><span class="t2" style="left:41.67%">10:20</span><span class="t2" style="left:50%">12:20</span><span class="t2" style="left:58.33%">14:20</span><span class="t2" style="left:66.67%">16:20</span><span class="t3" style="left:77%">18:30<br>news</span><span class="t2" style="left:83.33%">20:20</span><span class="t2" style="left:91.67%">22:20</span></div>
+<p class="lg">UTC. <span class="dot"></span>flag check every 20 min · <span class="dot" style="background:var(--acc2)"></span>full refresh every 2 h · <span class="dot w"></span>news twice a day</p>
+</div></div>
+<div class="g4" style="margin-top:14px">
+<div class="tile"><h4>Flag check · 20 min</h4><p>One FPL read. A status, chance or news change alerts watchers at once and starts a refresh.</p></div>
+<div class="tile"><h4>Full refresh · 2 h</h4><p>FPL data → matching + difficulty → projections to GW38 → score finished GWs + recalibrate → sync teams → re-plan. After each deadline: save the top 1,000's picks.</p></div>
+<div class="tile"><h4>News · 06:30, 18:30</h4><p>Headlines read by Claude, the weekly preview (inside 48 h), new expert videos.</p></div>
+<div class="tile"><h4>Pre-deadline · −100 min</h4><p>Refresh, news, predicted line-ups (only run each GW), model, plan, reminders. This snapshot is what gets scored.</p></div>
+<div class="tile"><h4>Re-tune · Tuesdays</h4><p>Re-fits congestion, last-season weight and share shrinkage. Kept only if error drops ≥ 0.002.</p></div>
+<div class="tile"><h4>On demand · 1–2 min</h4><p>Re-optimize, sync, style, lock or ban re-plans one user. A newer request cancels the older.</p></div>
+</div>
+</div></section>
+
+<section class="band alt" id="arch"><div class="in">
+<h2>Three apps, one database</h2>
+<p class="sub">Only the Python worker talks to the outside world. The website and phone apps read the database under row-level security.</p>
+<figure class="scroll">
+<svg class="flow" viewBox="0 0 1000 300" style="min-width:720px" role="img" aria-label="Outside sources feed the Python worker on GitHub Actions; it writes to Supabase with the service key; the website on Vercel and the phone apps read Supabase; the website can ask GitHub Actions to re-plan one user.">
+<defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--acc)"/></marker></defs>
+<g fill="var(--card)" stroke="var(--line)"><rect x="10" y="40" width="200" height="220" rx="10"/><rect x="290" y="80" width="200" height="140" rx="10"/><rect x="570" y="80" width="170" height="140" rx="10" stroke="url(#gr)" stroke-width="2"/><rect x="820" y="40" width="170" height="100" rx="10"/><rect x="820" y="170" width="170" height="90" rx="10"/></g>
+<g font-size="13" fill="var(--ink)">
+<text x="26" y="66" font-weight="700">Outside sources</text>
+<g fill="var(--soft)" font-size="12"><text x="26" y="92">FPL API · past-season dataset</text><text x="26" y="114">Understat copy · ESPN fixtures</text><text x="26" y="136">football-data odds · Odds API</text><text x="26" y="158">Google + Bing News, YouTube</text><text x="26" y="180">Claude: Haiku · Sonnet · Opus</text><text x="26" y="202">FBref World Cup (one-off)</text></g>
+<text x="306" y="106" font-weight="700">Python worker</text><g fill="var(--soft)" font-size="12"><text x="306" y="130">GitHub Actions</text><text x="306" y="150">models · HiGHS planner</text><text x="306" y="170">alerts · news · scoring</text><text x="306" y="198" fill="var(--warn)">service key (server only)</text></g>
+<text x="586" y="106" font-weight="700">Supabase</text><g fill="var(--soft)" font-size="12"><text x="586" y="130">Postgres + Auth</text><text x="586" y="150">row-level security</text><text x="586" y="170">public: players, projections</text><text x="586" y="190">private: your team, plans</text></g>
+<text x="836" y="66" font-weight="700">Website</text><g fill="var(--soft)" font-size="12"><text x="836" y="88">Next.js 16 on Vercel</text><text x="836" y="108">Singapore, next to DB</text><text x="836" y="126">payments · Ask AI</text></g>
+<text x="836" y="196" font-weight="700">iOS / Android</text><g fill="var(--soft)" font-size="12"><text x="836" y="218">Expo shell + native</text><text x="836" y="236">sign-in, push, store IAP</text></g>
+</g>
+<g stroke="var(--acc)" stroke-width="1.6" fill="none" marker-end="url(#ar2)"><path class="f" d="M210 150 L288 150"/><path class="f" d="M490 150 L568 150"/><path class="f" d="M740 130 C780 130 780 90 818 90"/><path class="f" d="M740 170 C780 170 780 215 818 215"/><path class="f" d="M905 40 C905 0 390 0 390 78" stroke="var(--acc2)"/></g>
+<g font-size="11" fill="var(--soft)"><text x="222" y="142">pulls</text><text x="505" y="142">writes</text><text x="760" y="104">reads</text><text x="560" y="14">"re-plan me" (workflow dispatch)</text></g>
+</svg>
+<figcaption>The dashed blue arrow is the website asking GitHub Actions to re-plan one user.</figcaption>
+</figure>
+<div class="g3" style="margin-top:16px">
+<div class="tile"><h4>Security</h4><p>Shared tables public-read, worker-write. Your team, plans, planner, Lab models, billing and alerts are yours only. Docs and Control room return 404 for anyone but the owner. Own Claude keys AES-256 encrypted. Webhooks signed and de-duplicated.</p></div>
+<div class="tile"><h4>Safe writes</h4><p>New projections are written before old ones are removed. Every read/write retries after 5, 20, 60 s. Supabase caps reads at 1,000 rows, so long reads are paged.</p></div>
+<div class="tile"><h4>Records kept</h4><p>Every pre-deadline plan per user, every player prediction with actual points, every news event with the projection before and after.</p></div>
+</div>
+</div></section>
+
+<section class="band" id="data"><div class="in">
+<h2>Ten data sources, one job each</h2>
+<div class="g4" style="margin-top:12px" id="src"></div>
+<p class="lg" style="margin-top:10px">FPL calls: 1 a second, 4 retries, cached. Player matching to Understat: fuzzy names within each club (85+, 6 clear of the next), then all clubs for signings (92+); about 400 matched. PhysioRoom dropped (stopped updating March 2026).</p>
+</div></section>
+
+<section class="band alt" id="min"><div class="in">
+<h2>Will he play? Minutes come first</h2>
+<p class="sub">Every point scales by the chance he starts and how long he plays. Example below is a made-up midfielder.</p>
+<div class="g2">
+<div><h3>Building his start chance</h3><div class="bars" id="funnel"></div>
+<div class="f">P(start) = availability × start rate × congestion, then the line-up nudge
+P(plays) = P(start) + (1 − P(start)) × cameo rate
+expected minutes = P(start) × start minutes + P(cameo) × cameo minutes</div></div>
+<div><h3>Recent weeks count most</h3><div class="bars" id="recency"></div><p class="lg">Last 8 GWs his club played (a club blank isn't read as being dropped), plus half a game of last season. Minutes shape pulled to league defaults: 88% reach 60', 85 min starts, 15% cameo rate, 20 min cameos.</p></div>
+</div>
+<h3>Injured or doubtful: availability in later weeks</h3>
+<figure><svg id="fade" viewBox="0 0 700 220" role="img" aria-label="Availability by weeks ahead for a 25% doubt: a dated return jumps to 100% at the return week; no date fades the doubt by 40% a week; unknown return date holds at 25% for 6 weeks, then fades slowly."></svg>
+<figcaption>A 25% doubt, weeks ahead. A dated return ("Expected back 21 Dec") restores him from that GW. No date: the doubt shrinks 40% a week. "Unknown return date": held 6 GWs (none of 58 such players this season was back within 5), then fades 15% a week.</figcaption></figure>
+<div class="g4" style="margin-top:14px">
+<div class="tile"><h4><span class="dot b"></span>FPL flag</h4><p>Injured, suspended, left, on loan = 0. 25/50/75% used as given. Doubtful, no number = 50%.</p></div>
+<div class="tile"><h4><span class="dot w"></span>News</h4><p>Claude's minutes-risk cut can only lower him below FPL's view. Injury 100%, rotation 75%, transfer 50%; fades 3→14 days. Weight learned.</p></div>
+<div class="tile"><h4><span class="dot"></span>Busy week</h4><p>× 0.92 if another match within 3 days (cups, Europe from ESPN). Re-tuned weekly.</p></div>
+<div class="tile"><h4><span class="dot"></span>Predicted XI</h4><p>Next GW: named → toward 92%, left out → toward 10%, by confidence. Never above FPL's availability.</p></div>
+<div class="tile"><h4><span class="dot"></span>New manager</h4><p>Older games and last season count half; judged on his games once there are 3.</p></div>
+<div class="tile"><h4><span class="dot"></span>Back from injury</h4><p>Regular starter after 2+ missed games is ramped up. Learned weight: 0 (returners started less than predicted).</p></div>
+<div class="tile"><h4><span class="dot"></span>New signing</h4><p>No history: start-rate prior from price and position, fitted on last season.</p></div>
+</div>
+</div></section>
+
+<section class="band" id="share"><div class="in">
+<h2>What does he do when he plays? His share of the team</h2>
+<div class="g2">
+<figure><svg viewBox="0 0 320 220" role="img" aria-label="Example: a player takes 28 percent of his team's expected goals while on the pitch.">
+<circle cx="110" cy="110" r="80" fill="none" stroke="var(--line)" stroke-width="34"/>
+<circle cx="110" cy="110" r="80" fill="none" stroke="url(#gr)" stroke-width="34" stroke-dasharray="140.7 502.7" transform="rotate(-90 110 110)" class="pulse"/>
+<text x="110" y="106" text-anchor="middle" font-size="30" font-weight="700" fill="var(--ink)">28%</text><text x="110" y="128" text-anchor="middle" font-size="12" fill="var(--soft)">of team xG</text>
+<g font-size="12" fill="var(--soft)"><text x="214" y="80">his xG ÷ team xG</text><text x="214" y="98">while he's on</text><text x="214" y="130">this + last season</text><text x="214" y="148">(equal weight)</text></g></svg>
+<figcaption>Example. Measured against his own team's chances, so a big night against a weak side doesn't inflate it.</figcaption></figure>
+<div>
+<div class="f">goal share = (his xG + 2 × position avg share) ÷ (team xG while on + 2)
+assist share: same with xA
+bonus/90, cards/90: pulled to position average by 6 games
+defensive actions/90: pulled to position average by 3 games</div>
+<h3>New signings: price sets the starting share</h3><div class="bars" id="newcomer"></div>
+<p class="lg">Last season comes from FPL's own data, matched by player code, so every player has history.</p>
+</div></div>
+</div></section>
+
+<section class="band alt" id="pts"><div class="in">
+<h2>Points per fixture</h2>
+<p class="sub">Each part is stored and shown. A double gameweek adds both fixtures; a blank adds none.</p>
+<div class="bars" id="stack" style="max-width:760px"></div>
+<p class="lg">Example midfielder, one fixture.</p>
+<div class="g4" style="margin-top:14px" id="parts"></div>
+</div></section>
+
+<section class="band" id="live"><div class="in">
+<h2>Signals that earn their weight live</h2>
+<p class="sub">Penalties, set pieces, injury returns, predicted line-ups, scorer odds and news can't be replayed on past seasons. Each affected player is logged before the deadline with and without the factor; after the GW the weight is refitted to what happened.</p>
+<div class="g2">
+<div><h3>Learned weight today</h3><div class="bars" id="weights"></div></div>
+<div><h3>How much a fit counts, by GWs of evidence</h3><div class="bars" id="evidence"></div><p class="lg">g ÷ (g + 1): half after one GW, 8/9 after eight. News weight is pulled toward 1.0 by 30 cases.</p></div>
+</div>
+<div class="g3" style="margin-top:16px">
+<div class="tile"><h4>Bookmaker scorer odds</h4><p>30 h before the deadline, at most every 12 h (~150 of 500 free credits a month). Median price → chance → goals; margin removed per club so the market only shares out the team's goals. Replaces the penalty term where priced.</p></div>
+<div class="tile"><h4>Crowd signal · next GW only</h4><p>Ownership and this window's net transfers, per position (they react to team news fastest). Next GW only: replay 7,218 vs 7,128, hits 40 vs 92.</p></div>
+<div class="tile"><h4>Predicted line-ups</h4><p>One Claude Opus web search per GW, ~$1–2. A squad's other players count as "not starting" only if 10 of 11 names matched.</p></div>
+</div>
+</div></section>
+
+<section class="band alt" id="team"><div class="in">
+<h2>Team goals: who scores against whom</h2>
+<div class="g2">
+<div>
+<div class="f">home goals = exp(base + home edge + home attack + away defence)
+away goals = exp(base + away attack + home defence)</div>
+<h3>Next round blend</h3>
+<div style="display:flex;height:34px;border-radius:6px;overflow:hidden;font-size:13px;font-weight:600"><div style="flex:75;background:linear-gradient(90deg,var(--acc2),var(--acc));color:var(--bg);display:grid;place-items:center">75% bookmaker odds</div><div style="flex:25;background:var(--card);display:grid;place-items:center">25% model</div></div>
+<p class="lg">Odds (match result + over/under 2.5, margin removed) exist only for the next round; later weeks use the model alone. Home edge fitted (about ×1.15).</p>
+</div>
+<div><h3>Match weight by age (half every 90 days)</h3><div class="bars" id="halflife"></div></div>
+</div>
+<div class="g3" style="margin-top:16px">
+<div class="tile"><h4>Blowout guard</h4><div class="bars" id="blow"></div><p>xG above 3.0 counts half. Man Utd 5.15 vs Ipswich → 4.08.</p></div>
+<div class="tile"><h4>Promoted clubs</h4><p>Start weaker: attack −0.25, defence +0.25, held as 3 virtual matches.</p></div>
+<div class="tile"><h4>Data</h4><p>Last season's matches + this season's, rebuilt each run from FPL live data. Every projection stores its fixture's goals for and against.</p></div>
+</div>
+</div></section>
+
+<section class="band" id="calib"><div class="in">
+<h2>Calibration, ranges and the scorecard</h2>
+<div class="g2">
+<div><h3>Weekly self-correction</h3>
+<figure><svg viewBox="0 0 420 150" role="img" aria-label="Two multipliers: by position between 0.8 and 1.2, and by prediction level between 0.9 and 1.3.">
+<g font-size="12" fill="var(--soft)"><text x="0" y="30">by position</text><text x="0" y="100">by level</text></g>
+<rect x="100" y="18" width="300" height="16" rx="8" fill="var(--card)" stroke="var(--line)"/><rect x="175" y="18" width="150" height="16" rx="8" fill="url(#gr)" opacity=".8"/>
+<g font-size="11" fill="var(--soft)"><text x="168" y="54">0.8</text><text x="244" y="54">1.0</text><text x="318" y="54">1.2</text></g>
+<rect x="100" y="88" width="300" height="16" rx="8" fill="var(--card)" stroke="var(--line)"/><rect x="213" y="88" width="150" height="16" rx="8" fill="url(#gr)" opacity=".8"/>
+<g font-size="11" fill="var(--soft)"><text x="206" y="124">0.9</text><text x="356" y="124">1.3</text></g></svg></figure>
+<p class="lg">Actual ÷ predicted over scored GWs from GW6 (predictions 2+), pulled to 1 by 3 GWs. Each prediction keeps the multiplier it carried, so it never corrects its own correction. Every part is scaled, so parts still add up.</p></div>
+<div><h3>Range of outcomes (2,000 simulations a fixture)</h3>
+<figure><svg id="hist" viewBox="0 0 420 170" role="img" aria-label="Example score distribution with 10th percentile, median and 90th percentile marked."></svg></figure>
+<div class="bars" id="cover"></div><p class="lg">Share of real scores inside the range vs expected, 89,550 player-GWs.</p></div>
+</div>
+<div class="g2" style="margin-top:10px">
+<div><h3>Captain: by average still wins</h3><div class="bars" id="capt"></div></div>
+<div><h3>How every week is scored</h3>
+<div class="steps"><div><b>Snapshot</b><span>last pre-deadline run</span></div><div><b>GW ends</b><span>actual points filled in</span></div><div><b>Refit</b><span>calibration, news, live weights</span></div><div><b>Publish</b><span>Accuracy page, review</span></div></div>
+<p class="lg">Accuracy page: Best XI (£100m and uncapped), top 20 vs average and best 20, captain vs the most-captained, right order %, typical miss, by position and week, a "we said / it happened" card per GW. Your Review: your team vs the app's plan, split into players, armband, line-up and bench, hits.</p></div>
+</div>
+</div></section>
+
+<section class="band alt" id="opt"><div class="in">
+<h2>The planner solves 8 weeks at once</h2>
+<p class="sub">A mixed-integer optimizer (HiGHS) chooses every week together, so this week's move knows what it sets up later. Only this week's moves are made; then it re-plans.</p>
+<div class="g2">
+<div><h3>Week weights (0.9 a week)</h3><div class="bars" id="decay"></div>
+<div class="f">maximise Σ 0.9^week × points × (starter + captain + 0.1 × bench) − hit charge × hits
+hit charge: Balanced 5 · Safe 6 · Bold 4 (FPL's real −4 is scored and shown)</div></div>
+<div><h3>Why 8 weeks: replay points by horizon (with chips)</h3><div class="bars" id="horizon"></div>
+<h3>Projection skill by weeks ahead</h3><div class="bars" id="skill"></div></div>
+</div>
+<h3>Starts from</h3>
+<span class="chip on">your 15</span><span class="chip on">selling prices from transfer history</span><span class="chip on">bank</span><span class="chip on">free transfers rebuilt from history</span><span class="chip on">chips left per half</span><span class="chip on">play style</span><span class="chip on">locks ≤ 6 · bans ≤ 15</span><span class="chip on">pool: top GK 8 · DEF 25 · MID 25 · FWD 15 + value picks 4 · 8 · 8 · 5</span>
+<h3>Rules every week</h3>
+<span class="chip">15 = 2 GK · 5 DEF · 5 MID · 3 FWD</span><span class="chip">≤ 3 per club</span><span class="chip">within budget</span><span class="chip">XI: 1 GK · 3–5 DEF · 2–5 MID · 1–3 FWD</span><span class="chip">captain starts</span><span class="chip">free transfers roll to 5</span><span class="chip">Bench Boost week: ≤ 1 GK/DEF ≤ £4.5m per club</span><span class="chip">1% solver gap · one thread · time limit min(300, 45 + 7 × weeks) s</span>
+<h3>Outputs</h3>
+<span class="chip on">transfers in/out</span><span class="chip on">hits</span><span class="chip on">FTs banked</span><span class="chip on">XI</span><span class="chip on">captain + vice</span><span class="chip on">bench order</span><span class="chip on">gain vs holding</span><span class="chip on">why + risk on each move</span>
+<h3>Situations it handles</h3>
+<div class="g4" id="scen"></div>
+<details><summary>Why and risk lines on every decision</summary><ul>
+<li>Why: points gained over the plan and this week, both players' next 3 opponents, when a hit pays back, captain vs next best, chip gain vs its bar.</li>
+<li>Risk High/Med/Low with the number: FPL flag (≤ 50% High), start chance under 75%, blank chance 35%+, worse this week, never overtakes the sold player, 60%+ of gain after week 3, sold player's haul chance 10%+.</li>
+<li>Cheap regular starters explained as freeing budget; low-clean-sheet defenders as scoring through minutes and defensive actions.</li>
+<li>Risks are shown, never acted on. A rule that changes the plan ships only if the replay gains points.</li></ul></details>
+</div></section>
+
+<section class="band" id="chips"><div class="in">
+<h2>Chips are planned with the transfers</h2>
+<div class="steps" style="margin-top:12px"><div><b>Plan with no chips</b><span>baseline</span></div><div><b>Try Free Hit</b><span>its 3 best weeks, full re-plan each</span></div><div><b>Try Wildcard</b><span>next 4 transfer weeks</span></div><div><b>TC + Bench Boost</b><span>best remaining week</span></div><div><b>Solve all together</b><span>keep what raises the plan</span></div></div>
+<div class="g2" style="margin-top:14px">
+<div><h3>Promised vs delivered, 125 past deadlines</h3><div class="bars" id="chipreal"></div><p class="lg">A Free Hit picks the 11 most over-rated players of one week, so 5 points come off every Free Hit's projected gain. The others held.</p></div>
+<div><h3>Least gain worth using it</h3><div class="bars" id="chipbar"></div>
+<h3>Two sets a season</h3>
+<div style="display:flex;gap:4px;font-size:12px;font-weight:600"><div style="flex:19;padding:8px;background:linear-gradient(90deg,var(--acc2),var(--acc));color:var(--bg);border-radius:4px">GW1–19 · lost at GW19 deadline</div><div style="flex:19;padding:8px;background:var(--card);border:1px solid var(--acc);border-radius:4px">GW20–38</div></div>
+<p class="lg">The plan looks to the end of each half, so a chip is used where it adds most before it expires; near the end every bar drops to 0. GW20–38 chips get an early look while in the first half.</p></div>
+</div>
+<div class="g4" style="margin-top:12px">
+<div class="tile"><h4>Triple Captain</h4><p>Captain counts once more that week.</p></div>
+<div class="tile"><h4>Bench Boost</h4><p>Bench counts in full; cheap-defender spread rule.</p></div>
+<div class="tile"><h4>Wildcard</h4><p>That week's moves free; judged on the weeks after, needs 4 GWs in view.</p></div>
+<div class="tile"><h4>Free Hit</h4><p>One-week squad from every player; your squad untouched and kept steady between refreshes.</p></div>
+</div>
+<details><summary>The case shown for each chip week</summary><ul><li>Up to 4 reasons, the main risk, every week side by side; fixtures targeted (ranked against all 20 clubs), where the gain comes from, cost, what would change the call, track record, expiry.</li><li>How firm: under 1 point close, 1–2 fairly clear, 2+ clear. All from the optimizer's numbers, none written by AI.</li><li>Chip already active in FPL: you tell the app and it's fixed in week 0. "Not this week" moves it later if a week clears its bar. Doubles and blanks are labelled only when confirmed.</li></ul></details>
+</div></section>
+
+<section class="band alt" id="style"><div class="in">
+<h2>Play style: your taste, points first</h2>
+<div class="g2">
+<div><h3>Four dials, each −1 to +1</h3>
+<div class="bars" id="dials"></div>
+<p class="lg">Set by a short interview (goals, how you use the app, pages you need, 4 style questions). Safe / Balanced / Bold set all four; any other mix is Custom.</p>
+<div class="f">Bold:  points + 0.25 × (ceiling − points) − 0.15 × points × ownership
+Safe:  points − 0.25 × (points − floor) + 0.15 × points × ownership, × 0.9 if start chance &lt; 70%</div></div>
+<div><h3>Replay points, four seasons</h3><div class="bars" id="styles"></div>
+<h3>Points-first gate</h3>
+<div class="steps"><div><b>Solve your style</b><span></span></div><div><b>Solve Balanced</b><span>always</span></div><div><b>Gives up ≤ 0.5 a week?</b><span>yes → yours · no → Balanced, and it says so</span></div></div>
+<p class="lg">All numbers shown in plain expected points. Mini-league picks shape Rivals only. In simulated leagues, beating rivals followed season points, so Balanced is the default.</p></div>
+</div>
+</div></section>
+
+<section class="band" id="pro"><div class="in">
+<h2>Free, Pro and Model Lab</h2>
+<div class="g2">
+<div><h3>Planning further ahead is worth points (replay, per season)</h3><div class="bars" id="ladder"></div></div>
+<div><table><thead><tr><th></th><th>Free</th><th>Pro</th></tr></thead><tbody>
+<tr><td>Research pages, best for this week</td><td>✓</td><td>✓</td></tr>
+<tr><td>Multi-week plan, chip timing, Planner, lock/ban</td><td>–</td><td>✓</td></tr>
+<tr><td>Rivals deep-dive, plan-change alerts, Model Lab</td><td>–</td><td>✓</td></tr>
+<tr><td>AI credits a month</td><td>20</td><td>80</td></tr>
+<tr><td>Price</td><td>$0</td><td>$3.99/mo · $19.99 season</td></tr></tbody></table>
+<p class="lg">Top-up $3.99 = 300 credits. Own-key pass $9.99/season. Credits: Ask AI 1, screenshot 2, re-optimize 1, refunded on failure. Trial 7 days from first team, no card. Referrals 20 credits each side. The worker still solves the full plan for free users to show its value.</p></div>
+</div>
+<h3>Model Lab: build your own model</h3>
+<span class="chip on">29 dials in 7 groups</span><span class="chip on">15 starting models</span><span class="chip on">13 planning styles</span><span class="chip on">captain rules: safest · biggest haul · differential</span><span class="chip on">compare with ours</span><span class="chip on">plan on yours</span><span class="chip on">both plans scored on both models</span><span class="chip on">replay decisions on last season</span>
+</div></section>
+
+<section class="band alt" id="sync"><div class="in">
+<h2>Your team, alerts and the deadline</h2>
+<div class="scroll"><div style="min-width:620px">
+<div class="tl"><div class="ticks" style="background:none"></div>
+<span class="t2" style="left:4%">every 2 h<br>sync + plan</span><span class="t2" style="left:30%">every 20 min<br>injury alerts</span><span class="t3" style="left:62%">−100 min<br>final run</span><span class="t2" style="left:80%">−60 min<br>reminder</span><span class="t2" style="left:92%">−25 min<br>"done in FPL?"</span></div>
+<p class="lg">Leading up to a deadline.</p></div></div>
+<div class="g4" style="margin-top:12px">
+<div class="tile"><h4>Sync</h4><p>Squad, bank, value, rank, chips. Free transfers +1 a week to 5; Wildcard / Free Hit weeks frozen. Free Hit saves the team you return to.</p></div>
+<div class="tile"><h4>Screenshot import</h4><p>Claude reads 15 names and armbands; must be a legal squad.</p></div>
+<div class="tile"><h4>Push alerts</h4><p>Deadline moves + chip; flag changes for owned, planned and Free Hit players; their news twice a day; plan changes (line-up-only from 0.3 pts); trial ending.</p></div>
+<div class="tile"><h4>News feed + Live GW</h4><p>Every flag, return and article kept with projection before/after. Live points, auto-subs, vice rule, live league ranks.</p></div>
+</div>
+</div></section>
+
+<section class="band" id="ai"><div class="in">
+<h2>News and Ask AI: AI reads, never decides</h2>
+<figure class="scroll"><svg class="flow" viewBox="0 0 1000 150" style="min-width:700px" role="img" aria-label="News flow: Google News headlines go to Claude Haiku which returns sentiment, topic and a minutes-risk cut; that cut lowers availability with a learned weight. Ask AI answers only from the app's own data tools.">
+<defs><marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--acc)"/></marker></defs>
+<g fill="var(--card)" stroke="var(--line)"><rect x="10" y="20" width="200" height="60" rx="8"/><rect x="270" y="20" width="200" height="60" rx="8"/><rect x="530" y="20" width="200" height="60" rx="8"/><rect x="790" y="20" width="200" height="60" rx="8"/></g>
+<g font-size="13" fill="var(--ink)"><text x="24" y="44" font-weight="700">Targets ≤ 200</text><text x="24" y="64" font-size="12" fill="var(--soft)">flagged + owned 5%+ + watched</text><text x="284" y="44" font-weight="700">Headlines</text><text x="284" y="64" font-size="12" fill="var(--soft)">≤ 5, last 21 days</text><text x="544" y="44" font-weight="700">Claude Haiku</text><text x="544" y="64" font-size="12" fill="var(--soft)">topic, sentiment, risk 0 to −1</text><text x="804" y="44" font-weight="700">Availability</text><text x="804" y="64" font-size="12" fill="var(--soft)">only ever lowered</text></g>
+<g stroke="var(--acc)" stroke-width="1.6" fill="none" marker-end="url(#ar3)"><path class="f" d="M210 50 L268 50"/><path class="f" d="M470 50 L528 50"/><path class="f" d="M730 50 L788 50"/></g>
+<text x="10" y="120" font-size="12" fill="var(--soft)">Red "injury" badge needs an FPL flag. If over half the reads fail, the last good set stays. Can't be backtested (no free past news).</text></svg></figure>
+<h3>Ask AI (Claude Sonnet 5.5) can only use these tools</h3>
+<span class="chip on">top players</span><span class="chip on">a player: news, start chance, range</span><span class="chip on">your team</span><span class="chip on">the plan</span><span class="chip on">chip case</span><span class="chip on">Best XI</span>
+<p class="lg">States only numbers a tool returned, gives the app's chip verdict, calls injuries only from FPL flags or news. Signed-in only, 1 credit an answer. Other AI: weekly preview (Opus, every number checked against its facts), expert video tips (Haiku), screenshot reader (Haiku).</p>
+</div></section>
+
+<section class="band alt" id="pages"><div class="in">
+<h2>Five tabs, one job each</h2>
+<div class="g4" id="tabs" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))"></div>
+<p class="lg" style="margin-top:10px">Also: public landing and player pages, setup (team, style, tour), guided tour, "show me this page", search (Ctrl+K), dark/light, installable, local times.</p>
+</div></section>
+
+<section class="band" id="cost"><div class="in">
+<h2>Costs and capacity</h2>
+<div class="g2">
+<div><h3>Fixed cost a month (estimates)</h3><div class="bars" id="fixed"></div>
+<h3>Total a month by users</h3><div class="bars" id="total"></div></div>
+<div><h3>Active users before each free limit</h3><div class="bars" id="cap"></div><p class="lg">Bars on a log scale. Per active user: ~35 s planner time a refresh, ~$0.19 of Ask AI a month. Payments: Dodo (web), App Store / Play (RevenueCat).</p></div>
+</div>
+</div></section>
+
+<section class="band alt" id="gates"><div class="in">
+<h2>How a change gets in</h2>
+<div class="steps" style="margin-top:12px"><div><b>Backtest</b><span>2023/24 to now, only what was known at each deadline; 2022/23 unseen</span></div><div><b>Accuracy gate</b><span>RMSE down; top-20, captain, best XI, ranking not worse (90% intervals)</span></div><div><b>Season replay</b><span>planner plays 3 seasons with chips; must not lose points</span></div><div><b>Live check</b><span>unbacktestable signals start at 0 weight</span></div></div>
+<div class="g2" style="margin-top:14px">
+<div><h3>Replay noise: what counts as real</h3><div class="bars" id="noise"></div><p class="lg">Same settings, different random seeds: about ±35 a season. Identical runs can differ by 85. Gains under ~100 over 3 seasons are noise.</p></div>
+<div><h3>Unseen season vs tuned seasons (RMSE, lower is better)</h3><div class="bars" id="oos"></div></div>
+</div>
+</div></section>
+
+<section class="band" id="off"><div class="in">
+<h2>Tested and left out</h2>
+<p class="sub">Each idea was built and measured. Red = failed a gate. Amber = waiting on data. Tap one for the result.</p>
+<div class="g3" id="offgrid"></div>
+</div></section>
+
+<section class="band alt" id="issues"><div class="in">
+<h2>Known open issues</h2>
+<div class="g3" id="issuegrid"></div>
+</div></section>
+
+<section class="band" id="missing"><div class="in">
+<h2>What we might be missing</h2>
+<p class="sub">Gaps the app doesn't yet account for. <span class="dot b"></span>likely to cost points · <span class="dot w"></span>worth testing · <span class="dot"></span>housekeeping</p>
+<div class="g3" id="missgrid"></div>
+</div></section>
+
+<section class="band alt" id="params"><div class="in">
+<h2>Key settings</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>Setting</th><th>Value</th><th>Meaning</th></tr></thead><tbody id="ptab"></tbody></table></div>
+<p class="lg" style="margin-top:12px">Kept in step with the blueprint (web/content/architecture.html). Updated 25 Dec 2026.</p>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// rows: [label, value, shown, cls]; o: {max, min, log}
+const bars=(id,rows,o={})=>{const el=$(id);if(!el)return;const f=v=>o.log?Math.log10(v):v;const vals=rows.map(r=>f(r[1]));const mx=o.max!=null?f(o.max):Math.max(...vals);const mn=o.min!=null?f(o.min):0;
+el.innerHTML=rows.map((r,i)=>{const w=Math.max(1.5,Math.min(100,(vals[i]-mn)/(mx-mn)*100));return `<div class="bar"><u>${esc(r[0])}</u><i class="${r[3]||''}" style="width:${w}%;animation-delay:${i*60}ms"></i><em>${esc(r[2]??r[1])}</em></div>`}).join('')};
+const tiles=(id,rows,cls='tile')=>{$(id).innerHTML=rows.map(r=>`<div class="${cls}${r[3]?' '+r[3]:''}"><h4>${r[2]?`<span class="dot ${r[2]}"></span>`:''}${esc(r[0])}</h4><p>${esc(r[1])}</p></div>`).join('')};
+
+tiles('considers',[['Recent minutes','starts in the last 8 weeks'],['Injuries & bans','FPL flags, return dates'],['News','headlines read by AI'],['Predicted line-ups','before each deadline'],['Busy weeks','cup and European games'],['New manager','older games count less'],['Share of chances','goals and assists created'],['Bonus, cards, defence','his own rates'],['Penalties & set pieces','who takes them'],['Team strength','chances made and conceded'],['Bookmaker odds','next match, scorers'],['Home or away','and doubles, blanks'],['The crowd','transfers in and out'],['Your squad','bank, transfers, chips'],['FPL rules','£, 3 per club, hits'],['Your style','safe, balanced, bold']].map(r=>[r[0],r[1],'']),'tile');
+
+tiles('src',[['FPL API','players, prices, flags, xG/xA, ownership, fixtures, live points, your team, leagues'],['Past FPL seasons','per-fixture xG, minutes, bonus: priors + all backtests'],['Understat (saved copy)','team xG for the Fixtures page and name matching'],['football-data.co.uk','match odds: next round live, full past seasons'],['The Odds API','anytime-scorer odds, next GW'],['ESPN','Champions/Europa/Conference, FA Cup, League Cup'],['Claude web search','predicted XIs, manager changes'],['Google + Bing News','headlines and articles per player'],['YouTube (9 creators)','experts\u2019 tips'],['FBref World Cup','one-off preseason form nudge']]);
+
+{const a=.75,s=a*.9,c=s*.92,l=Math.min(a,c+.5*.7*(.92-c));bars('funnel',[['FPL availability',a*100,'75%'],['× start rate 90%',s*100,Math.round(s*100)+'%'],['× busy week 0.92',c*100,Math.round(c*100)+'%'],['+ named in XI',l*100,Math.round(l*100)+'%','g']],{max:100});}
+bars('recency',[...Array(8)].map((_,k)=>[k?k+' GW'+(k>1?'s':'')+' ago':'last GW',0.5**(k/3),Math.round(0.5**(k/3)*100)+'%']),{max:1});
+{const sv=$('fade'),W=700,H=220,L=40,B=190,T=20,n=10,x=k=>L+k*(W-L-20)/n,y=v=>B-v*(B-T);
+const d=(f)=>[...Array(n+1)].map((_,k)=>(k?'L':'M')+x(k).toFixed(1)+' '+y(f(k)).toFixed(1)).join(' ');
+const lines=[['var(--good)',k=>k<3?.25:1,'dated return (GW3)'],['var(--acc)',k=>1-.75*.6**k,'no date'],['var(--warn)',k=>k<=6?.25:1-.75*.85**(k-6),'unknown date']];
+let g=`<g font-size="12" fill="var(--soft)"><text x="0" y="${y(1)+4}">100%</text><text x="0" y="${y(.5)+4}">50%</text><text x="0" y="${y(0)+4}">0</text>${[...Array(n+1)].map((_,k)=>`<text x="${x(k)}" y="${H-8}" text-anchor="middle">+${k}</text>`).join('')}</g><g stroke="var(--line)"><line x1="${L}" x2="${W-20}" y1="${y(1)}" y2="${y(1)}"/><line x1="${L}" x2="${W-20}" y1="${y(.5)}" y2="${y(.5)}"/><line x1="${L}" x2="${W-20}" y1="${y(0)}" y2="${y(0)}"/></g>`;
+g+=lines.map(([c,f,t],i)=>`<path d="${d(f)}" fill="none" stroke="${c}" stroke-width="3" stroke-dasharray="900" stroke-dashoffset="900"><animate attributeName="stroke-dashoffset" to="0" dur="1.6s" begin="${i*.3}s" fill="freeze"/></path><text x="${x(n)-4}" y="${y(f(n))-8-i*14}" text-anchor="end" font-size="12" fill="${c}">${t}</text>`).join('');
+sv.innerHTML=g;if(matchMedia('(prefers-reduced-motion: reduce)').matches)sv.querySelectorAll('path').forEach(p=>p.removeAttribute('stroke-dasharray'));}
+bars('newcomer',[['MID £6m',11,'11%'],['MID £10m',20,'20%']],{max:30});
+
+{const parts=[['Appearance',1.7,'var(--acc2)'],['Goals',1.6,'var(--acc)'],['Assists',0.9,'#7dd3fc'],['Clean sheet',0.3,'var(--good)'],['Defence pts',0.3,'#a3e635'],['Bonus',0.5,'var(--warn)'],['Deductions',-0.2,'var(--bad)']];const tot=parts.reduce((s,p)=>s+Math.abs(p[1]),0);
+$('stack').innerHTML=`<div style="display:flex;height:44px;border-radius:6px;overflow:hidden">${parts.map((p,i)=>`<div title="${p[0]}" style="flex:${Math.abs(p[1])};background:${p[2]};animation:grow .8s ${i*.1}s ease-out both;transform-origin:left"></div>`).join('')}</div><div style="display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;margin-top:8px">${parts.map(p=>`<span><span class="dot" style="background:${p[2]}"></span>${p[0]} ${p[1]>0?'+':''}${p[1]}</span>`).join('')}<b>= ${parts.reduce((s,p)=>s+p[1],0).toFixed(1)} pts</b></div>`;}
+tiles('parts',[['Appearance','P(plays) + P(60+): 1 pt to play, 1 more for 60\u2032.'],['Goals','share × team goals × minutes/90 × points (GK 10, DEF 6, MID 5, FWD 4).'],['Assists','assist share × team goals × minutes/90 × 3.'],['Penalties','taker: + weight × 0.14 × fixture × minutes × 0.78 goals. Dropped where scorer odds cover him.'],['Set pieces','corners +0.06 xA/90, direct free kicks +0.02 xG/90, × learned weight.'],['Clean sheet','chance of 0 conceded × P(60+) × 4 (GK/DEF), 1 (MID).'],['Saves','keepers: whole sets of 3 from 2.1 saves per expected goal against.'],['Defensive points','2 × chance of reaching 10 (DEF) or 12 (MID/FWD) actions.'],['Bonus','bonus/90 × minutes × fixture (attack for MID/FWD, clean-sheet chance for GK/DEF).'],['Deductions','−1 per 2 conceded (GK/DEF), yellow cards. No reds, own goals, penalty misses.']]);
+
+bars('weights',[['News',1,'1.0'],['Predicted line-ups',.5,'≈0.5','g'],['Penalties',.04,'≈0','s'],['Set pieces',.04,'≈0','s'],['Scorer odds',.02,'0 → learning','w'],['Back from injury',.02,'0','b']],{max:1});
+bars('evidence',[1,2,3,4,6,8].map(g=>[g+' GW'+(g>1?'s':''),g/(g+1),Math.round(g/(g+1)*100)+'%']),{max:1});
+bars('halflife',[0,30,60,90,180,270].map(d=>[d?d+' days old':'today',0.5**(d/90),Math.round(0.5**(d/90)*100)+'%']),{max:1});
+bars('blow',[['raw xG',5.15,'5.15','s'],['counted',4.08,'4.08']],{max:5.5});
+{const sv=$('hist'),p=[.13,.12,.27,.14,.09,.07,.06,.04,.03,.02,.015,.01,.008,.005,.003,.002],W=420,B=140,bw=(W-20)/p.length,mx=.3;
+sv.innerHTML=p.map((v,i)=>`<rect x="${10+i*bw+1}" y="${B-v/mx*120}" width="${bw-2}" height="${v/mx*120}" fill="${i<1?'var(--soft)':i>=9?'var(--acc)':'var(--acc2)'}" opacity="${i>=1&&i<=8?.85:.6}"/>`).join('')+[[1,'P10'],[3,'median'],[9,'P90']].map(([k,t])=>`<line x1="${10+k*bw+bw/2}" x2="${10+k*bw+bw/2}" y1="14" y2="${B}" stroke="var(--ink)" stroke-dasharray="3 3"/><text x="${10+k*bw+bw/2}" y="10" text-anchor="middle" font-size="11" fill="var(--ink)">${t}</text>`).join('')+`<g font-size="11" fill="var(--soft)">${p.map((_,i)=>i%3==0?`<text x="${10+i*bw+bw/2}" y="${B+16}" text-anchor="middle">${i}</text>`:'').join('')}<text x="${W-10}" y="${B+16}" text-anchor="end">pts</text></g>`;}
+bars('cover',[['All',93.0,'93.0 / 92.7'],['GK',95.6,'95.6 / 96.0'],['DEF',92.8,'92.8 / 92.4'],['MID',92.6,'92.6 / 92.2'],['FWD',92.6,'92.6 / 92.3']],{min:80,max:100});
+bars('capt',[['by average',7.17,'7.17','g'],['by ceiling',6.68,'6.68','s'],['by haul chance',6.60,'6.60','s']],{min:5,max:7.5});
+
+bars('decay',[...Array(8)].map((_,k)=>['week '+(k+1),.9**k,Math.round(.9**k*100)+'%']),{max:1});
+bars('horizon',[['5 weeks',7782],['6 weeks',7733],['8 weeks',7925,'7,925','g'],['10 weeks',7693],['12 weeks',7696],['15 weeks',7690]].map(r=>[r[0],r[1],r[2]||r[1].toLocaleString('en'),r[3]]),{min:7400});
+bars('skill',[['next GW',100,'100%'],['+1',96,'96%'],['+4',89,'89%'],['+8',85,'85%'],['+11',82,'82%'],['+18',80,'80%']],{min:50,max:100});
+tiles('scen',[['Squad changed','plan flagged stale, not shown as current'],['Moves not yet in FPL data','screenshot: free transfers and bank at real selling prices'],['Between deadline and refresh','locked GW skipped'],['Selling prices fail','last plan\u2019s, then today\u2019s prices'],['Free Hit set in FPL','team kept unless a new one is 0.3+ better or a player is out'],['Chip active in FPL','fixed in week 0, others planned around it'],['"Not this week"','chip moved later if a week clears its bar'],['Locks/bans impossible','solved without them, page says so'],['Solve hits time limit','best plan found, warning logged'],['Made the moves?','asked, with reminders at −60 and −25 min']]);
+
+{const el=$('chipreal'),r=[['Free Hit',5.1,0.3],['Triple Captain',8.1,7.8],['Bench Boost',10.8,10.3],['Wildcard (8 GWs)',9.4,9.2]];el.innerHTML=r.map((x,i)=>`<div class="bar" style="grid-template-columns:minmax(0,7em) minmax(0,1fr) 6em"><u>${x[0]}</u><span style="display:grid;gap:3px"><i class="s" style="width:${x[1]/11*100}%;animation-delay:${i*80}ms"></i><i class="${x[2]<x[1]/2?'b':'g'}" style="width:${Math.max(1.5,x[2]/11*100)}%;animation-delay:${i*80+40}ms"></i></span><em>${x[1]} → ${x[2]}</em></div>`).join('')+'<p class="lg">grey = promised, colour = delivered</p>';}
+bars('chipbar',[['Bench Boost',9],['Triple Captain',6],['Wildcard',4],['Free Hit',4]].map(r=>[r[0],r[1],r[1]+' pts']),{max:10});
+{const d=[['Captain','avoid blanks','go for hauls'],['Hits','avoid −4','take hits'],['Rotation risk','nailed only','upside'],['Template','follow crowd','own picks']];$('dials').innerHTML=d.map(x=>`<div class="bar" style="grid-template-columns:minmax(0,7em) minmax(0,1fr)"><u>${x[0]}</u><div style="position:relative;height:28px"><div style="position:absolute;top:12px;left:0;right:0;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--good),var(--line),var(--warn))"></div><div style="position:absolute;top:6px;left:calc(50% - 8px);width:16px;height:16px;border-radius:50%;background:var(--acc)" class="pulse"></div><span class="lg" style="position:absolute;left:0;top:18px">${x[1]}</span><span class="lg" style="position:absolute;right:0;top:18px">${x[2]}</span></div></div>`).join('')+'<p class="lg">Balanced sits in the middle (0) on all four.</p>';}
+bars('styles',[['Balanced',8725,'8,725','g'],['Custom (tested mix)',8617,'8,617'],['Bold',8557,'8,557'],['Safe',8492,'8,492']],{min:8300});
+bars('ladder',[['1 week + hits',2210,'2,210','s'],['1 week (Free)',2238,'2,238','s'],['3 weeks',2436,'2,436'],['8 weeks',2527,'2,527'],['8 weeks + chips (Pro)',2592,'2,592','g']],{min:2000});
+$('tabs').innerHTML=[['My Team','Squad · News · Rivals · Review','your 15 with live points, this-week checklist, captain options; news on your players; mini-league threats, win chance, how to move up; your team vs the plan'],['Plan','Transfers · Experts · Chips · Rate','the plan with why and risk, Planner, lock/ban, style; top managers, top 1,000, creators\u2019 tips, scoreboard; chip windows; rate any team 1–99'],['Players','All players · Compare · Set pieces · Prices','projected, ceiling, in form, differentials; 2–3 side by side; takers; price predictor'],['Gameweek','Preview · Best XI · Fixtures · Line-ups · Stats','AI preview checked against facts; best £100m XI; ticker (60% form, 40% model); predicted XIs; GW summary'],['More','Features · Guide · Model Lab · Accuracy · Pricing','search, help, your own model, how often we were right; Docs and Control room for the owner']].map(t=>`<div class="tile"><h4>${t[0]}</h4><p style="color:var(--acc);margin-bottom:6px">${t[1]}</p><p>${t[2]}</p></div>`).join('');
+
+bars('fixed',[['Vercel Pro',20,'$20'],['News reading (AI)',18,'$18'],['Line-up check (AI)',2,'$2'],['Expert tips (AI)',2,'$2'],['Odds, Supabase, Actions, email',0.2,'$0','s']],{max:22});
+bars('total',[['10 users',41,'$41'],['100 users',46,'$46'],['1,000 users',127,'$127'],['10,000 users',735,'$735']],{max:800});
+bars('cap',[['Supabase transfer',330,'330','w'],['Planner time / refresh',170,'170','w'],['Vercel CPU',3000,'3,000'],['Database size',4000,'4,000'],['Vercel transfer',4200,'4,200'],['Function calls',11000,'11,000'],['Sign-ins',50000,'50,000']],{log:true,min:100,max:60000});
+
+{const el=$('noise'),r=[['2023/24',2537,2610],['2024/25',2688,2779],['2025/26',2316,2407]],mn=2250,mx=2850,p=v=>(v-mn)/(mx-mn)*100;el.innerHTML=r.map(x=>`<div class="bar"><u>${x[0]}</u><div style="position:relative;height:18px;background:var(--card);border-radius:3px"><div class="pulse" style="position:absolute;left:${p(x[1])}%;width:${p(x[2])-p(x[1])}%;top:0;bottom:0;background:var(--warn);border-radius:3px"></div></div><em>${x[2]-x[1]}</em></div>`).join('');}
+bars('oos',[['Tuned seasons',1.968,'1.97','g'],['2022/23 unseen',2.145,'2.15','w'],['… GW1–20',2.28,'2.2–2.36','b'],['… GW21–38',2.025,'2.02–2.03']],{min:1.5,max:2.4});
+
+tiles('offgrid',[['Faster team form','30–60 day memory: no gain; odds react fastest'],['Player share recency','half-lives 4–16 weeks: no gain'],['Recent FPL points','noisier than chances: worse'],['Home/away shares','no measurable gain'],['Game state','favourites sub early: no gain'],['Bonus simulation','lost on accuracy'],['xG cap, form blend, DefCon last season, DefCon by opponent, clean-sheet mixing, bench-keeper weight','no gain'],['Defence on goals too','30%/50%: accuracy same, best XI −0.3'],['Table position / motivation','next GW no gain; 2–6 GWs 0.001 better, top-20 mixed'],['LightGBM correction','RMSE 2.004→1.972 but captain −0.55, best XI −1.5'],['Component calibration, shots & big chances','failed the gates'],['Captain by haul / ceiling','6.60 / 6.68 vs 7.17'],['Crowd split in doubles','captain 7.57 → 7.48'],['Hit guard','only N=2 won: noise'],['Value for banked FTs','replayed worse'],['Each chip on its own week','7,617 vs 7,925'],['Rivals\u2019 ownership tie-break','−117 / −284 over 4 seasons'],['Fixed Safe/Bold, auto style switching','none beat Balanced across seasons'],['Tighter solver 0.1%','7,540 vs 7,561, 2.3× slower'],['Tighter solver + full pool','+60 in 3 seasons, one season, 10× slower'],['Score state (lead early, sit back)','needs Understat shot times; retried daily','w']].map(r=>[r[0],r[1],r[2]||'b',r[2]?'issue':'miss']));
+tiles('issuegrid',[['Replay noise','identical runs differ up to 85 a season; plans may wobble between refreshes'],['In-sample replay','tuned on the same seasons; 2022/23 replay to do; some older comparisons ran on flattered data'],['Availability by week','can\u2019t be backtested; 25/50/75% fade rates have too few cases'],['Injury returns','restart from recent zeros (fix at weight 0)'],['Penalty/set-piece overlap','with FPL xG/xA; learned weights absorb it'],['Mid-season transfers','old-club xG credited to the new club'],['Promoted clubs','prior held all season; players lack a last-season anchor'],['Planner gaps','Wildcard + next-week Bench Boost not tried as a pair; hits not discounted; sold-and-rebought keeps one price'],['Partial reads','a plan during a projection rewrite can read a partial set']].map(r=>[r[0],r[1],'w','issue']));
+tiles('missgrid',[['Score state','early-lead teams look worse than they are; ready to test when Understat returns','b'],['Keeper and shot quality','no post-shot xG or keeper skill; saves at league-average 2.1 per xGA','b'],['Correlated players','three defenders from one club look less risky than they are','b'],['Odds only for next GW','weeks 2–8, most of the plan, rest on the model alone','b'],['Early-season accuracy','weakest GW1–20 on unseen seasons (bias −0.4 to −0.65)','b'],['Lasting finishing skill','long over-performance treated as luck; multi-season skill untried','w'],['Role changes','new role or new penalty duty picked up slowly','w'],['Tactics and opponent style','no possession or pressing effect on defence or bonus','w'],['Fatigue','busy weeks cut starts, not performance','w'],['Price changes','team value and buying before rises ignored','w'],['Risk across the squad','planner is risk-neutral beyond styles and the Bench Boost rule','w'],['Rank awareness','plans for points, not rank (covering rivals lost points)','w'],['Fixed constraint order','would make plans repeatable and shrink noise','w'],['Rare events','no reds, own goals, penalty misses',''],['Unused signal','FPL\u2019s own expected points logged, never used',''],['No shot-data source','Understat down, FBref behind bot protection',''],['Slow-learning live signals','news, line-ups, odds can\u2019t be backtested',''],['Ask AI rate limit','credits only; follow cap checked in the API only',''],['Phone tabs hard-coded','a tab change needs an app build',''],['Deadline emails','built, switched off',''],['Security Advisor','warnings still to review','']].map(r=>[r[0],r[1],r[2]||'','miss']));
+$('ptab').innerHTML=[['Minutes window · half-life · prior','8 GWs · 3 GWs · 0.5 games','start-rate history'],['Share · bonus shrinkage · last-season weight','2 team xG · 6 games · 1.0','role share'],['Congestion','×0.92 within 3 days','busy weeks, re-tuned weekly'],['Team half-life · prior · odds','90 days · 3 matches · 75%','team goals'],['Blowout guard','xG over 3.0 counts half','team goals'],['Saves · defence thresholds','2.1 per xGA · DEF 10, MID/FWD 12','keeper and defensive points'],['Calibration','from GW6 · ×0.8–1.2 position · ×0.9–1.3 level','self-correction'],['Horizon · discount · bench','8 GWs · 0.9 · 0.1','planner'],['Hit charge · FT cap','5 (Safe 6, Bold 4) · 5','planner'],['Chip bars · Free Hit correction','TC 6, BB 9, WC 4, FH 4 · −5','chips'],['Bench Boost spread','1 GK/DEF ≤ £4.5m per club','Bench Boost week'],['Solver gap · pool','1% · 8/25/25/15 + 4/8/8/5','speed vs exactness'],['Style · Free Hit · alert margins','0.5 · 0.3 · 0.3 pts','when to switch']].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+}
+</script>
+</body>
+</html>

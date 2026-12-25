@@ -9,6 +9,7 @@ const nextConfig: NextConfig = {
   // The owner-only Docs route reads this file at runtime; make sure it ships with the deployment.
   outputFileTracingIncludes: {
     "/docs/content": ["./content/**"],
+    "/docs/how": ["./content/**"],
   },
 };
 
