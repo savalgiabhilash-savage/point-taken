@@ -95,6 +95,7 @@ def predict_gw(df: pd.DataFrame, g: int, season: str, team_list: list[dict], pro
     ref = min(datetime.fromisoformat(str(k).replace("Z", "+00:00")) for k in deadline_rows["kickoff_time"])
     fitted = [m for m in tm["cur"] if m["round"] < asof]
     strengths = team_model.fit(tm["prev"] + fitted, ref, tm["teams"], tm["promoted"])
+    settled = context_model.settled_teams(fitted, [t["name"] for t in team_list]) if context_model.MOTIVATION_DROP else set()
 
     # This season's per-GW history per player — the same shape the live model builds from event/{gw}/live.
     history = fpl_history.entries_before(past, asof - 1)
@@ -130,7 +131,8 @@ def predict_gw(df: pd.DataFrame, g: int, season: str, team_list: list[dict], pro
                                                  form_model.prior_start(pri, price) if not last else None)}
         opp = id_to_name[int(r.opponent_team)]
         h, a = (r.team, opp) if r.was_home else (opp, r.team)
-        lam_h, lam_a = team_model.blend(team_model.model_goals(strengths, h, a),
+        lam_h, lam_a = team_model.blend(context_model.motivation(*team_model.model_goals(strengths, h, a),
+                                                                 h in settled, a in settled),
                                         tm["odds"].get((h, a)) if g == asof else None)
         lam_for, lam_against = (lam_h, lam_a) if r.was_home else (lam_a, lam_h)
         rot, _ = context_model.rotation_factor(tm["dates"].get(r.team, []), date.fromisoformat(str(r.kickoff_time)[:10]))

@@ -104,13 +104,15 @@ def season_matches(df: pd.DataFrame) -> list[dict]:
     for the team goals model."""
     side = df.groupby(["fixture", "was_home"]).agg(
         team=("team", "first"), xg=("expected_goals", "sum"),
-        kickoff=("kickoff_time", "first"), round=("round", "first")).reset_index()
+        kickoff=("kickoff_time", "first"), round=("round", "first"),
+        hs=("team_h_score", "first"), as_=("team_a_score", "first")).reset_index()
     home = side[side["was_home"]].set_index("fixture")
     away = side[~side["was_home"]].set_index("fixture")
     out = []
     for f in home.index.intersection(away.index):
         h, a = home.loc[f], away.loc[f]
         out.append({"home": h["team"], "away": a["team"], "hxg": h["xg"], "axg": a["xg"], "round": int(h["round"]),
+                    "hg": h["hs"], "ag": h["as_"],  # final score (league table, context_model.settled_teams)
                     "date": datetime.fromisoformat(str(h["kickoff"]).replace("Z", "+00:00"))})
     return out
 
