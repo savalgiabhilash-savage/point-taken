@@ -334,6 +334,7 @@ def main() -> None:
     parser.add_argument("--jitter", type=int, help="seed: perturb projections +-5%% per player-GW (replay noise test)")
     parser.add_argument("--known-ahead", type=int, help="doubles/blanks visible this many GWs ahead (0 = always: old)")
     parser.add_argument("--hit-cost", type=float, help="hit cost charged inside the plan (FPL's -4 is what's scored)")
+    parser.add_argument("--gap", type=float, help="optimize.MIP_GAP: the path MILP's relative optimality gap")
     parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args()
     global TOP_SHRINK, CUBE
@@ -349,6 +350,8 @@ def main() -> None:
     JITTER = args.jitter
     if args.known_ahead is not None:
         KNOWN_AHEAD = args.known_ahead or None
+    if args.gap is not None:
+        optimize.MIP_GAP = args.gap
     optimize.JOINT_CHIPS = args.joint
     optimize.CHIP_TAIL = not args.no_tail
     for flag, name in ((args.hold_scale, "HOLD_SCALE"), (args.hold_visible, "HOLD_VISIBLE"), (args.ft_value, "FT_VALUE")):
@@ -378,7 +381,7 @@ def main() -> None:
             label += f" ft-value={optimize.FT_VALUE}" if optimize.FT_VALUE else ""
             label += f" hit-cost={optimize.HIT_COST}"
             label += f" jitter={JITTER}" if JITTER is not None else ""
-            label += f" known-ahead={KNOWN_AHEAD}"
+            label += f" known-ahead={KNOWN_AHEAD} gap={optimize.MIP_GAP}"
             if args.chips:
                 label += f" chip bars x{scale}"
             print(f"{label} H={args.horizon}: " + " | ".join(

@@ -47,6 +47,7 @@ HIT_COST = 4
 # respect bans but not locks (a one-week team).
 FORCE: dict[str, set[int]] = {"lock": set(), "ban": set()}
 FT_CAP = 5              # 2026/27: free transfers accumulate up to 5
+MIP_GAP = 0.01         # the path MILP stops once within this share of the best plan (1% ~ 3-4 pts over 8 GWs)
 DECAY = 0.9            # discount future GWs in the objective (uncertainty grows with distance)
 # Hit guard: a -4 this GW must pay for itself within this many GWs (the hit plan's projected XI points over
 # those GWs, minus its hits, must beat the best plan without a hit now). None = off: the whole horizon decides.
@@ -353,7 +354,7 @@ def _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, ft_unlimited=
     h.setOptionValue("output_flag", False)
     h.setOptionValue("threads", 1)  # deterministic: same inputs, same plan (parallel search varies run to run)
     h.setOptionValue("time_limit", time_limit)
-    h.setOptionValue("mip_rel_gap", 0.01)
+    h.setOptionValue("mip_rel_gap", MIP_GAP)
     n = len(universe)
     ids = [u["fpl_id"] for u in universe]
     pos = [u["position"] for u in universe]
