@@ -216,15 +216,23 @@ def _bounded_universe(current: list[dict], pool: list[dict], xp: dict | None = N
             cands = [p for p in pool if p["position"] == pos and p["fpl_id"] not in have]
             drop = _dominated(cands, pos, xp, list(gws), cap, banned)
             extra += [p for p in cands if p["fpl_id"] not in drop]
-        return current + extra
+        return _canonical(current + extra)
     extra: dict[int, dict] = {}
     for pos in SQUAD_QUOTA:
         cands = [p for p in pool if p["position"] == pos and p["fpl_id"] not in have]
-        for p in sorted(cands, key=lambda p: -p["xp5"])[:POOL_TOP[pos]]:
+        for p in sorted(cands, key=lambda p: (-p["xp5"], p["fpl_id"]))[:POOL_TOP[pos]]:
             extra[p["fpl_id"]] = p
-        for p in sorted(cands, key=lambda p: -p["xp5"] / max(p["cost"], 1))[:POOL_VALUE[pos]]:
+        for p in sorted(cands, key=lambda p: (-p["xp5"] / max(p["cost"], 1), p["fpl_id"]))[:POOL_VALUE[pos]]:
             extra[p["fpl_id"]] = p
-    return current + list(extra.values())
+    return _canonical(current + list(extra.values()))
+
+
+def _canonical(universe: list[dict]) -> list[dict]:
+    """R1 (deterministic planner): the solver sees players in one fixed order (by FPL id), whatever order the
+    database or the caller supplied them in. HiGHS stops at the first plan within MIP_GAP of the best, and which
+    plan that is depends on the order of columns and rows; a fixed order makes the same inputs give the same plan
+    (and the season replay the same score). Ties in the shortlist above break on FPL id for the same reason."""
+    return sorted(universe, key=lambda p: p["fpl_id"])
 
 
 def _set_horizon_xp(entries: list[dict], xp_by_gw: dict, gws: list[int]) -> None:
@@ -336,7 +344,7 @@ def _solve(universe: list[dict], budget: int, current_count: int, free_transfers
     h.addConstr(sum(cost[i] * squad[i] for i in range(n)) <= budget)
     for P, q in SQUAD_QUOTA.items():
         h.addConstr(sum(squad[i] for i in range(n) if pos[i] == P) == q)
-    for t in set(team):
+    for t in sorted(set(team)):
         idxs = [i for i in range(n) if team[i] == t]
         if len(idxs) > 3:
             h.addConstr(sum(squad[i] for i in idxs) <= 3)
@@ -427,7 +435,7 @@ def _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, ft_unlimited=
     free = [h.addVariable(0, 15) for _ in range(H)]  # free transfers available going into GW g (0 once used up)
     pen = [h.addVariable(0, 15) for _ in range(H)]        # paid (hit) transfers at GW g
 
-    teams = set(team)
+    teams = sorted(set(team))
     for i in range(n):
         if ids[i] in FORCE["lock"] or ids[i] in FORCE["ban"]:
             for g in range(H):
