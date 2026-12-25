@@ -1,6 +1,7 @@
 # Season replay of the transfer optimizer (worker/fpl_worker/optimizer_backtest.py) with the live settings
 # (8-GW plan, chips planned with the transfers), one job per season and setting. Started by hand to test an
-# optimizer change before it ships. Projection cubes come from Supabase Storage (bucket "replay", prefix optcube_gaptest/).
+# optimizer change before it ships. Projection cubes come from Supabase Storage (bucket "replay", prefix optcube_<base_cube|cand_cube>/,
+# default gaptest); a model test uploads cubes built with the test setting and passes them as cand_cube.
 # Requires repo secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
 name: opt-replay
 
@@ -9,7 +10,16 @@ on:
     inputs:
       extra:
         description: "extra optimizer_backtest args for the candidate, e.g. --gap 0.001"
-        required: true
+        required: false
+        default: ""
+      base_cube:
+        description: "projection cube for the base arm (Storage replay/optcube_<this>/)"
+        required: false
+        default: "gaptest"
+      cand_cube:
+        description: "projection cube for the candidate arm (a model test: cubes built with the test setting)"
+        required: false
+        default: "gaptest"
 
 jobs:
   replay:
@@ -40,11 +50,12 @@ jobs:
       - name: Fetch projection cube
         env:
           SEASON: ${{ matrix.season }}
+          TAG: ${{ matrix.arm == 'cand' && github.event.inputs.cand_cube || github.event.inputs.base_cube }}
         run: |
           uv run python -c "
           import os; from pathlib import Path; from fpl_worker.db import get_client
-          s = os.environ['SEASON']; p = Path('.cache/optcube') / f'{s}.pkl'; p.parent.mkdir(parents=True, exist_ok=True)
-          p.write_bytes(get_client().storage.from_('replay').download(f'optcube_gaptest/{s}.pkl')); print('cube', p.stat().st_size)"
+          s, t = os.environ['SEASON'], os.environ['TAG'] or 'gaptest'; p = Path('.cache/optcube') / f'{s}.pkl'; p.parent.mkdir(parents=True, exist_ok=True)
+          p.write_bytes(get_client().storage.from_('replay').download(f'optcube_{t}/{s}.pkl')); print('cube', t, p.stat().st_size)"
 
       - name: Replay
         env:
