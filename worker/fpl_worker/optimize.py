@@ -175,8 +175,9 @@ POOL_EXACT = False
 # nothing there (a first version capped bench players per club and the solver just moved one into the XI). What can
 # sink a Bench Boost together is cheap defence from one club: at most BB_CHEAP_DEF_CLUB_MAX keepers/defenders costing
 # up to BB_CHEAP_PRICE (tenths of £m) per club in that week's squad. Locked players don't count. None = off.
-# Season replay 2023/24-2025/26: 2,594 / 2,719 / 2,378 = 7,691 vs 7,627 without; 40-or-worse weeks 8 vs 12.
-BB_CHEAP_DEF_CLUB_MAX: int | None = 1
+# Shipped on a replay of 7,691 vs 7,627, but that replay read stale 2 Nov (rules-v8) projections. On rules-v9
+# projections (opt-replay run 51796720140): 2,314 / 2,537 / 2,123 = 6,974 vs 7,098 without, so it is off again.
+BB_CHEAP_DEF_CLUB_MAX: int | None = None
 BB_CHEAP_PRICE = 45
 SOLVE_STATS = {"solves": 0, "time_limit": 0}  # path solves this run and how many stopped on the clock
 

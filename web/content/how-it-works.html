@@ -109,11 +109,50 @@ nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--grad);color:var(-
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}}
 .gwstrip{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 8px}.gwstrip .gw{width:30px;height:26px;display:grid;place-items:center;border-radius:6px;font:600 12px/1 var(--mono,monospace);border:1px solid var(--line)}
 .gwstrip .ok{background:color-mix(in srgb,#22c55e 22%,transparent)}.gwstrip .miss{color:var(--soft);border-style:dashed}.gwstrip .bad{background:color-mix(in srgb,#ef4444 25%,transparent)}
+nav.chap{position:sticky;top:0;z-index:10;display:flex;align-items:stretch;gap:6px;padding:8px max(5vw,16px) 0;background:var(--bg);border-bottom:1px solid var(--line)}
+nav.chap .tabs{display:flex;gap:4px;overflow-x:auto;flex:1;scrollbar-width:none}
+nav.chap .tabs button{flex:none;font:inherit;font-size:14px;font-weight:600;color:var(--soft);background:none;border:0;border-bottom:3px solid transparent;padding:8px 12px 9px;cursor:pointer;min-height:44px;white-space:nowrap}
+nav.chap .tabs button b{font-stretch:72%;margin-right:6px;color:var(--soft)}
+nav.chap .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--tc,var(--acc))}
+nav.chap .tabs button[aria-selected=true] b{color:var(--tc,var(--acc))}
+#findbtn{flex:none;font:inherit;font-size:13px;color:var(--soft);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:0 10px;margin-bottom:6px;cursor:pointer;min-height:36px;align-self:center}
+#findbtn kbd{font:600 11px/1 "Google Sans Code",monospace;margin-left:6px;padding:2px 4px;border:1px solid var(--line);border-radius:4px}
+.pills{position:sticky;top:53px;z-index:9;display:flex;gap:6px;overflow-x:auto;padding:8px max(5vw,16px);background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 90%,transparent);mask-image:linear-gradient(90deg,#000 90%,transparent)}
+.pills::-webkit-scrollbar,nav.chap .tabs::-webkit-scrollbar{display:none}
+.pills a{flex:none;font-size:13px;color:var(--soft);text-decoration:none;padding:6px 10px;border:1px solid var(--line);border-radius:5px;background:var(--card);min-height:32px;display:flex;align-items:center}
+.pills a[aria-current=true]{background:var(--grad);color:var(--onb);border-color:transparent;font-weight:600}
+html{scroll-padding-top:110px}
+.chintro{padding:22px max(5vw,16px) 4px}.chintro .in{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}
+.chintro b{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--tc,var(--acc))}
+.chintro span{color:var(--soft)}
+.kp{max-width:80ch;margin:0 0 16px;padding:10px 14px;background:var(--card);border:1px solid var(--line);border-left:3px solid var(--tc,var(--acc));border-radius:0 6px 6px 0;font-size:15px}
+.kp b{color:var(--tc,var(--acc))}
+.kp span{display:block;color:var(--soft);font-size:14px;margin-top:3px}
+.pager{display:flex;justify-content:space-between;gap:12px;padding:24px max(5vw,16px) 48px}
+.pager a{flex:1;max-width:420px;text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px 16px;min-height:44px}
+.pager a small{display:block;color:var(--soft);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.pager a.next{text-align:right;margin-left:auto}
+#finder{width:min(560px,92vw);border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);padding:0}
+#finder::backdrop{background:rgb(5 10 25/.6)}
+#finder input{width:100%;font:inherit;font-size:16px;padding:14px 16px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);outline:none}
+#finder ul{list-style:none;margin:0;padding:6px;max-height:60vh;overflow:auto}
+#finder li a{display:block;padding:9px 10px;border-radius:5px;color:var(--ink);text-decoration:none}
+#finder li a small{display:block;color:var(--soft);font-size:12px}
+#finder li a:hover,#finder li a:focus,#finder li.sel a{background:color-mix(in srgb,var(--acc) 16%,transparent);outline:none}
+.walk{display:grid;gap:10px;counter-reset:w;margin-top:8px}
+.walk>div{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px 14px}
+.walk>div::before{counter-increment:w;content:counter(w);display:grid;place-items:center;width:34px;height:34px;border-radius:6px;transform:skewX(-10deg);background:var(--grad);color:var(--onb);font-weight:700}
+.walk h4{margin:0;font-size:16px}.walk p{margin:2px 0 0;font-size:14px;color:var(--soft)}
+.walk em{font-style:normal;font-stretch:75%;font-weight:700;font-size:26px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.illus{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.05em;padding:3px 9px;border:1px dashed var(--warn);color:var(--warn);border-radius:5px;text-transform:uppercase}
+@media(max-width:600px){.pills{top:53px}.walk>div{grid-template-columns:38px minmax(0,1fr);}.walk em{grid-column:2;font-size:22px}}
 h4.mini{font-size:13px;margin:0 0 4px;color:var(--soft);text-transform:none;letter-spacing:0}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
+<nav class="chap" aria-label="Chapters"><div class="tabs" role="tablist" id="chtabs"></div><button id="findbtn" type="button" aria-label="Find a section">Find<kbd>Ctrl K</kbd></button></nav>
+<div class="pills" id="pills" aria-label="Sections in this chapter"></div>
 <header class="band"><div class="in">
 <h1>From raw FPL data to your transfers, every 2 hours</h1><p style="margin:10px 0 0"><span class="live">REFRESHING EVERY 2 H</span></p>
 <p class="sub">Point Taken projects <b>points for every player in every remaining gameweek</b>, then plans the moves, captain and chips that score most for <b>your</b> squad. Nothing ships unless it wins points on past seasons. Model rules-v9, 25 Dec 2026.</p>
@@ -195,13 +234,26 @@ h4.mini{font-size:13px;margin:0 0 4px;color:var(--soft);text-transform:none;lett
 <div class="g3" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px" id="considers"></div>
 </div>
 </div>
-<p class="lg" style="margin-top:18px">The detailed version follows: every part, rule, number and test.</p>
+<p class="lg" style="margin-top:18px">Next: a worked example, then every part, rule, number and test.</p>
 </div></section>
 
-<nav class="scroll"><a href="#summary">Summary</a><a href="#sched">Schedules</a><a href="#arch">Architecture</a><a href="#data">Data</a><a href="#min">Minutes</a><a href="#share">Role share</a><a href="#pts">Points</a><a href="#live">Live factors</a><a href="#team">Team goals</a><a href="#calib">Calibration</a><a href="#opt">Planner</a><a href="#chips">Chips</a><a href="#style">Play style</a><a href="#pro">Pro & Lab</a><a href="#sync">Alerts</a><a href="#ai">News & AI</a><a href="#pages">Pages</a><a href="#cost">Costs</a><a href="#gates">Testing</a><a href="#off">Left out</a><a href="#issues">Known issues</a><a href="#missing">Missing</a><a href="#roadmap">Roadmap</a><a href="#params">Settings</a></nav>
+<section class="band" id="example"><div class="in">
+<h2>Worked example: one striker, one match</h2>
+<p class="sub"><span class="illus">Illustration</span> Round numbers for a made-up first-choice striker at home to a mid-table side. Not a live projection; the real numbers for any player are on his page in the app.</p>
+<div class="walk">
+<div><div><h4>Will he play?</h4><p>Started 9 of the last 10, no flags, no cup game midweek: 92% chance he starts, about 84 minutes if he does.</p></div><em>92%</em></div>
+<div><div><h4>What does he do when he plays?</h4><p>He takes 35% of his team's expected goals and 8% of its expected assists while on the pitch.</p></div><em>35%</em></div>
+<div><div><h4>How good is the match?</h4><p>His team is expected to score 1.9 goals here (team model blended with bookmakers' odds), so he is expected 0.6 goals and 0.15 assists.</p></div><em>1.9</em></div>
+<div><div><h4>Points per fixture</h4><p>Appearance 1.9 + goals 2.4 (0.6 &times; 4) + assists 0.45 + bonus 0.6 &minus; cards 0.1. Every part is shown in the app.</p></div><em>5.3</em></div>
+<div><div><h4>Late signals and calibration</h4><p>No news, no penalty change; this week's calibration for forwards nudges it up a little.</p></div><em>5.4</em></div>
+<div><div><h4>The planner</h4><p>Across your 15 and the next 8 weeks, he is the highest projection this week, so he is captain: his points count twice.</p></div><em>&times;2</em></div>
+</div>
+<p class="lg" style="margin-top:12px">Each step is one chapter section: tap a step's title in the Predicting points and Planning chapters for the detail.</p>
+</div></section>
+
 
 <section class="band" id="sched"><div class="in">
-<h2>A day in the pipeline</h2>
+<h2>One refresh cycle, through the day</h2>
 <p class="sub">Supabase timers start GitHub Actions. Only users active in the last 7 days are re-planned on schedule; anyone returning after 7+ days is re-planned on arrival.</p>
 <div class="scroll"><div style="min-width:620px">
 <div class="tl"><div class="ticks"></div>
@@ -246,7 +298,7 @@ h4.mini{font-size:13px;margin:0 0 4px;color:var(--soft);text-transform:none;lett
 </div></section>
 
 <section class="band" id="data"><div class="in">
-<h2>Ten data sources, one job each</h2>
+<h2>Where the data comes from: ten sources</h2>
 <div class="g4" style="margin-top:12px" id="src"></div>
 <p class="lg" style="margin-top:10px">FPL calls: 1 a second, 4 retries, cached. Player matching to Understat: fuzzy names within each club (85+, 6 clear of the next), then all clubs for signings (92+); about 400 matched. PhysioRoom dropped (stopped updating March 2026).</p>
 </div></section>
@@ -295,7 +347,7 @@ defensive actions/90: pulled to position average by 3 games</div>
 </div></section>
 
 <section class="band alt" id="pts"><div class="in">
-<h2>Points per fixture</h2>
+<h2>Points per fixture: the parts add up</h2>
 <p class="sub">Each part is stored and shown. A double gameweek adds both fixtures; a blank adds none.</p>
 <div class="bars" id="stack" style="max-width:760px"></div>
 <p class="lg">Example midfielder, one fixture.</p>
@@ -303,7 +355,7 @@ defensive actions/90: pulled to position average by 3 games</div>
 </div></section>
 
 <section class="band" id="live"><div class="in">
-<h2>Signals that earn their weight live</h2>
+<h2>Late signals: news, line-ups, penalties</h2>
 <p class="sub">Penalties, set pieces, injury returns, predicted line-ups, scorer odds and news can't be replayed on past seasons. Each affected player is logged before the deadline with and without the factor; after the GW the weight is refitted to what happened.</p>
 <div class="g2">
 <div><h3>Learned weight today</h3><div class="bars" id="weights"></div></div>
@@ -317,7 +369,7 @@ defensive actions/90: pulled to position average by 3 games</div>
 </div></section>
 
 <section class="band alt" id="team"><div class="in">
-<h2>Team goals: who scores against whom</h2>
+<h2>How good is the match? Team goals</h2>
 <div class="g2">
 <div>
 <div class="f">home goals = exp(base + home edge + home attack + away defence)
@@ -336,7 +388,7 @@ away goals = exp(base + away attack + home defence)</div>
 </div></section>
 
 <section class="band" id="calib"><div class="in">
-<h2>Calibration, ranges and the scorecard</h2>
+<h2>Are we learning? Calibration and the scorecard</h2>
 <div class="g2">
 <div><h3>Weekly self-correction</h3>
 <figure><svg viewBox="0 0 420 150" role="img" aria-label="Two multipliers: by position between 0.8 and 1.2, and by prediction level between 0.9 and 1.3.">
@@ -404,7 +456,7 @@ hit charge: Balanced 5 · Safe 6 · Bold 4 (FPL's real −4 is scored and shown)
 </div>
 <div class="g4" style="margin-top:12px">
 <div class="tile"><h4>Triple Captain</h4><p>Captain counts once more that week.</p></div>
-<div class="tile"><h4>Bench Boost</h4><p>Bench counts in full; cheap-defender spread rule.</p></div>
+<div class="tile"><h4>Bench Boost</h4><p>Bench counts in full; the cheap-defender spread rule was tested and is off (replay −124).</p></div>
 <div class="tile"><h4>Wildcard</h4><p>That week's moves free; judged on the weeks after, needs 4 GWs in view.</p></div>
 <div class="tile"><h4>Free Hit</h4><p>One-week squad from every player; your squad untouched and kept steady between refreshes.</p></div>
 </div>
@@ -605,6 +657,96 @@ tiles('outside',[['Shot-level data','Understat is down and FBref sits behind bot
 tiles('bydesign',[['Correlated players','Stacking one club\u2019s defence raises the swing, not the expected points. The goal is points, so the planner stays risk-neutral.',''],['Risk across the squad','Same reason; play styles already let you choose safer or bolder.',''],['Rank awareness','Covering rivals was tested and lost 117–284 points over four seasons.','']]);
 
 $('ptab').innerHTML=[['Minutes window · half-life · prior','8 GWs · 3 GWs · 0.5 games','start-rate history'],['Share · bonus shrinkage · last-season weight','2 team xG · 6 games · 1.0','role share'],['Congestion','×0.92 within 3 days','busy weeks, re-tuned weekly'],['Team half-life · prior · odds','90 days · 3 matches · 75%','team goals'],['Blowout guard','xG over 3.0 counts half','team goals'],['Saves · defence thresholds','2.1 per xGA · DEF 10, MID/FWD 12','keeper and defensive points'],['Calibration','from GW6 · ×0.8–1.2 position · ×0.9–1.3 level','self-correction'],['Horizon · discount · bench','8 GWs · 0.9 · 0.1','planner'],['Hit charge · FT cap','5 (Safe 6, Bold 4) · 5','planner'],['Chip bars · Free Hit correction','TC 6, BB 9, WC 4, FH 4 · −5','chips'],['Bench Boost spread','1 GK/DEF ≤ £4.5m per club','Bench Boost week'],['Solver gap · pool','1% · 8/25/25/15 + 4/8/8/5','speed vs exactness'],['Style · Free Hit · alert margins','0.5 · 0.3 · 0.3 pts','when to switch']].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+}
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const CH=[
+ ['overview','Overview','What Point Taken does, in five minutes','#22d3ee',['summary','example','sched','arch']],
+ ['predict','Predicting points','How one player\u2019s score for one match is built','#3b82f6',['data','min','share','team','pts','live','calib']],
+ ['plan','Planning your team','How transfers, captain, bench and chips are chosen','#818cf8',['opt','chips','style']],
+ ['proof','Proof','How we know a change helps before it ships','#38bdf8',['gates','off','params']],
+ ['app','The app & what\u2019s next','What runs, what it costs, what is still open','#a5b4fc',['pages','pro','sync','ai','cost','issues','missing','roadmap']]];
+const PILL={summary:'Summary',example:'Worked example',sched:'Refresh cycle',arch:'Architecture',data:'Data sources',min:'Will he play?',share:'What does he do?',team:'How good is the match?',pts:'Points per fixture',live:'Late signals',calib:'Are we learning?',opt:'8-week planner',chips:'Chips',style:'Play style',gates:'How a change gets in',off:'Tested and left out',params:'Key settings',pages:'App pages',pro:'Pro & Lab',sync:'Alerts',ai:'News & AI',cost:'Costs',issues:'Known issues',missing:'What we\u2019re missing',roadmap:'Roadmap'};
+// one line per section: the point, then what to look at in its diagram
+const KP={
+summary:['Three questions per player per match (will he play, what does he do, how good is the match) become expected points; a planner turns them into your moves.','The tiles on the right: everything the model takes into account.'],
+example:['One made-up striker followed through every step, from start chance to captaincy.','The big number in each step: what that step adds.'],
+sched:['Data refreshes every 2 hours, injuries every 20 minutes, and a final run about 100 minutes before each deadline.','The day strip: when each job runs.'],
+arch:['Only the Python worker talks to the outside world; the website and phone apps just read the database.','The lines: outside sources reach only the worker; the apps read the database.'],
+data:['Ten free sources, each used for one job: FPL for players and your team, odds for matches, news and line-ups for late changes.','Each tile: the source and the one thing it is trusted for.'],
+min:['Every point is scaled by the chance he starts and how long he plays, so a rotation risk is marked down before anything else.','The chain: each step multiplies his start chance (availability, start rate, busy weeks, news).'],
+share:['His attacking value is his share of his own team\u2019s chances while he is on the pitch, this season and last, with price as a guide for new signings.','The 28% tile: his xG divided by his team\u2019s xG while he plays.'],
+team:['Each team\u2019s attack and defence are rated from chance quality (xG), recent games counting most; the next match leans on bookmakers\u2019 odds.','The formula, then the next-round blend: 75% odds, 25% model.'],
+pts:['Expected points are a sum of parts (appearance, goals, assists, clean sheet, saves, defence, bonus, deductions), each stored and shown.','The bars: how much each part adds for the example player.'],
+live:['Signals that can\u2019t be replayed on past seasons (news, line-ups, penalties) only get weight once they prove themselves week by week.','The weights: near zero means the signal has not earned trust yet.'],
+calib:['Every week predictions are checked against real scores and scaled back into line; the scorecard shows whether we are actually learning.','Green gameweeks: the correction helped.'],
+opt:['A solver plans all 8 weeks for your squad at once inside FPL\u2019s rules, but only this week\u2019s moves are made; then it re-plans.','The plan strip: this week is made, later weeks are a forecast.'],
+chips:['Chips are planned with the transfers: each chip is tried in its best weeks and kept only if it beats the plan without it.','The bars: average points each chip adds when it is played.'],
+style:['Four dials from \u22121 to +1 (captain, hits, rotation, template). Balanced is 0 on all four, and points still come first.','The four dials and what each end means.'],
+gates:['A model change ships only if it beats the current model on past seasons; a planner change only if the season replay doesn\u2019t lose points.','The steps: every gate a change must pass, in order.'],
+off:['Ideas that were built, tested and left out, with the result that decided it.','Red = failed a gate. Amber = waiting on data.'],
+params:['The main settings and their current values, kept in step with the blueprint.','The value column: what the live model uses today.'],
+pages:['Five app tabs, one job each: My Team, Plan, Players, Gameweek, More.','Each tile: the tab and what you do there.'],
+pro:['Free plans this week; Pro plans 8 weeks with chips and adds Model Lab, where you replay a past season with your own decisions.','The bars: replay points a season by how far ahead you plan.'],
+sync:['Your squad, bank and chips sync every 2 hours, injury alerts run every 20 minutes, and reminders come before each deadline.','The timeline: what happens in the 100 minutes before a deadline.'],
+ai:['AI reads the news and answers questions using the app\u2019s own numbers; it never sets a number.','The flow: headlines go to Claude Haiku for topic and risk; it can only ever lower availability.'],
+cost:['About $41 a month at 10 users, rising to about $735 at 10,000; the biggest items are Vercel Pro and AI news reading.','The totals by number of users, and the free limits below them.'],
+issues:['Known problems we are tracking, and what is being done about each.','Each tile: the issue and its current state.'],
+missing:['What the app does not yet account for, ranked by how much it might cost.','Red = likely to cost points. Amber = worth testing.'],
+roadmap:['The order of work to close those gaps: trusted tests first, then measurable gains, then the planner, then pre-season.','Ticks: done. Crosses: tested and rejected.']};
+const main=document.createElement('main');main.id='chapters';
+const head=document.querySelector('header.band');
+head.before(main);
+const where={};
+CH.forEach(([id,name,q,c,secs],n)=>{
+ const ch=document.createElement('div');ch.className='chapter';ch.id='ch-'+id;ch.hidden=true;ch.style.setProperty('--tc',c);
+ ch.innerHTML=`<div class="chintro"><div class="in"><b>Chapter ${n+1} of ${CH.length}</b><span>${q}</span></div></div>`;
+ if(id==='overview')ch.prepend(head);
+ for(const sid of secs){const sec=$(sid);if(!sec)continue;ch.append(sec);where[sid]=id;
+  const h=sec.querySelector('h2');if(h){h.dataset.tag=String(n+1).padStart(2,'0')+' \u00b7 '+name;h.style.setProperty('--tc',c);
+   const k=KP[sid];if(k){const p=document.createElement('p');p.className='kp';p.style.setProperty('--tc',c);p.innerHTML='<b>In one line:</b> '+k[0]+'<span>Look at: '+k[1]+'</span>';h.after(p)}}}
+ const pg=document.createElement('div');pg.className='pager';
+ const prev=CH[n-1],next=CH[n+1];
+ pg.innerHTML=(prev?`<a href="#${prev[0]}"><small>\u2190 Previous chapter</small>${prev[1]}</a>`:'<span></span>')+(next?`<a class="next" href="#${next[0]}"><small>Next chapter \u2192</small>${next[1]}</a>`:'');
+ ch.append(pg);main.append(ch)});
+$('chtabs').innerHTML=CH.map(([id,name,,c],n)=>`<button role="tab" id="tab-${id}" aria-controls="ch-${id}" style="--tc:${c}" data-ch="${id}"><b>${n+1}</b>${name}</button>`).join('');
+let cur=null,obs=null;
+function pills(id){const secs=CH.find(c=>c[0]===id)[4];
+ $('pills').innerHTML=secs.filter(s=>$(s)).map(s=>`<a href="#${id}/${s}" data-s="${s}">${PILL[s]||s}</a>`).join('');
+ obs&&obs.disconnect();obs=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){for(const a of $('pills').children)a.setAttribute('aria-current',a.dataset.s===e.target.id)}},{rootMargin:'-120px 0px -60% 0px'});
+ secs.forEach(s=>$(s)&&obs.observe($(s)))}
+function show(ch,sec,push){
+ if(!CH.some(c=>c[0]===ch))ch='overview';
+ if(ch!==cur){for(const c of CH){$('ch-'+c[0]).hidden=c[0]!==ch;$('tab-'+c[0]).setAttribute('aria-selected',c[0]===ch)}cur=ch;pills(ch)}
+ const target=sec&&$(sec);
+ if(target)target.scrollIntoView({block:'start'});else window.scrollTo(0,0);
+ const h='#'+ch+(sec?'/'+sec:'');if(push&&location.hash!==h)history.pushState(null,'',h);
+ const a=$('pills').querySelector(`[data-s="${sec||CH.find(c=>c[0]===ch)[4][0]}"]`);if(a){for(const x of $('pills').children)x.setAttribute('aria-current',x===a);a.scrollIntoView({block:'nearest',inline:'center'})}}
+function route(hash,push){const h=decodeURIComponent((hash||'').replace(/^#/,''));
+ if(!h)return show('overview',null,push);
+ const [a,b]=h.split('/');if(CH.some(c=>c[0]===a))return show(a,b,push);
+ if(where[a])return show(where[a],a,push);show('overview',null,push)}
+document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(a&&!e.defaultPrevented){e.preventDefault();$('finder').open&&$('finder').close();route(a.getAttribute('href'),true)}
+ const t=e.target.closest('#chtabs button');if(t)show(t.dataset.ch,null,true)});
+$('chtabs').addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight'].includes(e.key))return;const i=CH.findIndex(c=>c[0]===cur)+(e.key==='ArrowRight'?1:-1);const c=CH[(i+CH.length)%CH.length];show(c[0],null,true);$('tab-'+c[0]).focus()});
+addEventListener('popstate',()=>route(location.hash,false));
+addEventListener('hashchange',()=>route(location.hash,false));
+// finder (Ctrl K or /)
+const dlg=document.createElement('dialog');dlg.id='finder';dlg.setAttribute('aria-label','Find a section');
+dlg.innerHTML='<input type="search" placeholder="Find a section: minutes, chips, costs\u2026" aria-label="Search sections"><ul></ul>';document.body.append(dlg);
+const inp=dlg.querySelector('input'),ul=dlg.querySelector('ul');
+const items=Object.keys(where).map(s=>{const c=CH.find(x=>x[0]===where[s]);return {s,c:c[0],cn:c[1],t:($(s).querySelector('h2')||{}).textContent||PILL[s],p:PILL[s],k:(KP[s]||[''])[0]}});
+let sel=0;
+function list(){const q=inp.value.trim().toLowerCase();const r=items.filter(i=>!q||(i.t+' '+i.p+' '+i.k+' '+i.cn).toLowerCase().includes(q));sel=Math.min(sel,Math.max(r.length-1,0));
+ ul.innerHTML=r.map((i,n)=>`<li class="${n===sel?'sel':''}"><a href="#${i.c}/${i.s}">${i.t}<small>${i.cn} \u00b7 ${i.k}</small></a></li>`).join('')||'<li style="padding:10px;color:var(--soft)">No section matches.</li>'}
+inp.addEventListener('input',()=>{sel=0;list()});
+inp.addEventListener('keydown',e=>{const n=ul.querySelectorAll('a').length;if(e.key==='ArrowDown'){sel=Math.min(sel+1,n-1);list();e.preventDefault()}else if(e.key==='ArrowUp'){sel=Math.max(sel-1,0);list();e.preventDefault()}else if(e.key==='Enter'){const a=ul.querySelectorAll('a')[sel];if(a){dlg.close();route(a.getAttribute('href'),true)}}});
+function openFind(){inp.value='';sel=0;list();dlg.showModal();inp.focus()}
+$('findbtn').addEventListener('click',openFind);
+addEventListener('keydown',e=>{if((e.key==='k'&&(e.ctrlKey||e.metaKey))||(e.key==='/'&&!/input|textarea/i.test(document.activeElement.tagName))){e.preventDefault();openFind()}});
+route(location.hash,false);
 }
 </script>
 </body>
