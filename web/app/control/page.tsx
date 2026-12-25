@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { isOwner } from "@/lib/current-user";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { adminClient } from "@/lib/billing";
+import { OWN_ACCOUNT_IDS } from "@/lib/owner";
 import { PageHeader } from "@/components/shell";
 import { PRO_NET_USD } from "@/lib/pricing";
 import { AI_PER_USER_USD, FIXED, FIXED_USD, LEVERS, LIMITS, LINKS, PER_USER, REVIEWED, SCENARIOS, STACK, usersFor } from "@/lib/costs";
@@ -43,6 +44,41 @@ async function loadSiteFunnel(): Promise<SiteFunnel | null> {
     return null;
   }
 }
+
+type Kind = "real" | "code" | "own";
+type Account = { id: string; email: string; joined: string; team: boolean; paid: boolean; kind: Kind };
+
+/** Every account sorted into real users, access-code (free season) users and the owner's own accounts, so the
+ * counts and the funnel only show real users. Service role, owner-only page. */
+async function loadAccounts(): Promise<Account[] | null> {
+  try {
+    const ad = adminClient();
+    const [au, pr, bi, cu] = await Promise.all([
+      ad.auth.admin.listUsers({ perPage: 1000 }),
+      ad.from("profiles").select("id, fpl_entry_id"),
+      ad.from("billing").select("user_id").not("pay_customer_id", "is", null),
+      ad.from("access_code_uses").select("user_id"),
+    ]);
+    if (au.error || pr.error || bi.error || cu.error) return null;
+    const team = new Set(pr.data.filter((r) => r.fpl_entry_id != null).map((r) => r.id as string));
+    const paid = new Set(bi.data.map((r) => r.user_id as string));
+    const coded = new Set(cu.data.map((r) => r.user_id as string));
+    return au.data.users.map((u) => ({
+      id: u.id, email: (u.email ?? "").toLowerCase(), joined: u.created_at, team: team.has(u.id), paid: paid.has(u.id),
+      kind: OWN_ACCOUNT_IDS.includes(u.id) ? "own" : coded.has(u.id) ? "code" : "real",
+    }));
+  } catch {
+    return null;
+  }
+}
+
+// Monday (UTC) of a timestamp's week, as YYYY-MM-DD: matches site_funnel's date_trunc('week').
+const weekOf = (iso: string) => {
+  const d = new Date(iso);
+  d.setUTCHours(0, 0, 0, 0);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+};
 
 const TABS = [
   { id: "today", label: "Today", q: "Is anything wrong?" },
@@ -134,13 +170,27 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
   const want = (await searchParams).tab;
   const tab: TabId = TABS.some((t) => t.id === want) ? (want as TabId) : "today";
   const sb = await createServerSupabase();
-  const [sr, fun, ur, codes, score, site] = await Promise.all([
-    sb.rpc("admin_stats"), sb.rpc("admin_funnel"), sb.rpc("admin_users"), loadCodes(), loadScorecard(), loadSiteFunnel(),
+  const [sr, fun, ur, codes, score, siteRaw, accounts] = await Promise.all([
+    sb.rpc("admin_stats"), sb.rpc("admin_funnel"), sb.rpc("admin_users"), loadCodes(), loadScorecard(), loadSiteFunnel(), loadAccounts(),
   ]);
+  // Account steps of the funnel (accounts, Team ID, paid) count real users only: not the owner's own accounts and
+  // not access-code users (their season is free). Recomputed here from the accounts list.
+  const real = (accounts ?? []).filter((a) => a.kind === "real");
+  const site: SiteFunnel | null = siteRaw && accounts ? {
+    ...siteRaw,
+    weeks: siteRaw.weeks.map((w) => {
+      const wk = real.filter((a) => weekOf(a.joined) === String(w.week).slice(0, 10));
+      return { ...w, signups: wk.length, team_id: wk.filter((a) => a.team).length, paid: wk.filter((a) => a.paid).length };
+    }),
+    totals: { signups: real.length, team_id: real.filter((a) => a.team).length, paid: real.filter((a) => a.paid).length },
+  } : siteRaw;
   const st = (sr.error ? null : sr.data) as Stats | null;
   const fn = (fun.error ? null : fun.data) as Funnel | null;
   const users = (ur.error ? null : ur.data) as UserRow[] | null;
-  const online = (users ?? []).filter((u) => isLive(u.last_active)).length;
+  const kindOf = new Map((accounts ?? []).map((a) => [a.email, a.kind]));
+  const group = (k: Kind) => (users ?? []).filter((u) => (kindOf.get((u.email ?? "").toLowerCase()) ?? "real") === k);
+  const realUsers = group("real");
+  const online = realUsers.filter((u) => isLive(u.last_active)).length;
   const dbMb = st ? st.db_bytes / 1e6 : null;
   // Database capacity uses the live size: room left / per-user growth.
   const limits = LIMITS.map((l) =>
@@ -184,11 +234,11 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
       {tab === "today" && <>
       <Section title="At a glance">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <Tile label="Online now" value={users ? fmtN(online) : "—"} sub={users ? `of ${fmtN(users.length)} accounts (last hour)` : "needs migration 0027"} />
+          <Tile label="Online now" value={users ? fmtN(online) : "—"} sub={users ? `of ${fmtN(realUsers.length)} real users (last hour)` : "needs migration 0027"} />
           <Tile label="Sign-ups this week" value={site ? fmtN(site.weeks[0]?.signups ?? 0) : fn ? fmtN(fn.cohorts[0]?.signups ?? 0) : "—"}
             sub={site ? `${fmtN(site.weeks[0]?.visitors ?? 0)} visitors this week` : "visitors need migration 0048"} />
-          <Tile label="Paying" value={st?.pro_users == null ? "—" : fmtN(st.pro_users + (st.own_key_users ?? 0))}
-            sub={st?.pro_users == null ? "needs migration 0021" : `${fmtN(st.pro_users)} Pro · ${fmtN(st.own_key_users ?? 0)} season pass`} />
+          <Tile label="Paying" value={accounts ? fmtN(real.filter((a) => a.paid).length) : "—"}
+            sub={accounts ? `real users who paid · ${fmtN(group("code").length)} on an access code` : "accounts not loading"} />
           <Tile label="Model" value={st ? ago(st.last_projection) : "—"} sub="last projections" warn={stale(st?.last_projection)} />
         </div>
         <h3 className="mb-2 mt-4 text-sm font-semibold">Needs attention</h3>
@@ -243,45 +293,18 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
         <SiteFunnelView site={site} />
       </Section>
 
-      {/* users (migration 0027) */}
+      {/* users (migration 0027), split into real users, access-code users and your own accounts */}
       <Section title="Users">
         {users ? (
-          <>
-            <p className="mb-2 text-sm text-muted-foreground">
-              <span className="font-semibold text-emerald-400">{online} active in the last hour</span> · {users.length} accounts, most recent first.
-              Accurate to about an hour (session refreshes and page visits).
+          <div className="space-y-5">
+            <p className="text-sm text-muted-foreground">
+              <span className="font-semibold text-emerald-400">{online} active in the last hour</span> · {realUsers.length} real users, most recent first.
+              Accurate to about an hour (session refreshes and page visits). Only real users count in the funnel and the headline numbers.
             </p>
-            <div className="max-h-[420px] overflow-auto rounded-xl border">
-              <table className="w-full min-w-[460px] text-sm">
-                <thead className="sticky top-0 bg-card text-left text-xs whitespace-nowrap text-muted-foreground">
-                  <tr><th className="px-3 py-2">User</th><th className="px-3 py-2">FPL team</th><th className="px-3 py-2">Joined</th><th className="px-3 py-2">Last active</th></tr>
-                </thead>
-                <tbody>
-                  {users.map((u, i) => {
-                    const live = isLive(u.last_active);
-                    return (
-                      <tr key={i} className="border-t">
-                        <td className="max-w-[14rem] px-3 py-2">
-                          <div className="flex items-center gap-2">
-                            <span className={`size-2 shrink-0 rounded-full ${live ? "bg-emerald-400" : "bg-muted"}`} />
-                            <div className="min-w-0">
-                              <div className="truncate font-medium">{u.name ?? u.email ?? "—"}</div>
-                              {u.name && u.email && <div className="truncate text-xs text-muted-foreground">{u.email}</div>}
-                            </div>
-                          </div>
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2">
-                          {u.team_id ? <a className="text-brand hover:underline" href={`https://fantasy.premierleague.com/entry/${u.team_id}/history`} target="_blank" rel="noreferrer">{u.team_id}</a> : <span className="text-muted-foreground">not connected</span>}
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2 text-muted-foreground"><LocalTime at={u.joined} show="date" /></td>
-                        <td className={`whitespace-nowrap px-3 py-2 ${live ? "text-emerald-400" : "text-muted-foreground"}`}>{ago(u.last_active)}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </>
+            <UserTable title={`Real users (${realUsers.length})`} rows={realUsers} />
+            <UserTable title={`Access code, free season (${group("code").length})`} rows={group("code")} />
+            <UserTable title={`Your accounts (${group("own").length})`} rows={group("own")} />
+          </div>
         ) : (
           <p className="text-sm text-amber-300">The user list needs database migration 0027 (admin_users). Run it in the Supabase SQL editor.</p>
         )}
@@ -562,7 +585,47 @@ function SiteFunnelView({ site }: { site: SiteFunnel | null }) {
           <p className="mt-1 text-xs text-muted-foreground">Tag links you share with ?ref=name (for example pointtakenfpl.com/?ref=reddit) to see each channel here.</p>
         </div>
       ) : null}
-      <p className="text-xs text-muted-foreground">All time: {fmtN(site.totals.signups)} accounts · {fmtN(site.totals.team_id)} with a Team ID · {fmtN(site.totals.paid)} paid (your own account excluded).</p>
+      <p className="text-xs text-muted-foreground">All time: {fmtN(site.totals.signups)} accounts · {fmtN(site.totals.team_id)} with a Team ID · {fmtN(site.totals.paid)} paid (your own accounts and access-code users excluded).</p>
+    </div>
+  );
+}
+
+function UserTable({ title, rows }: { title: string; rows: UserRow[] }) {
+  return (
+    <div>
+      <h3 className="mb-1.5 text-sm font-semibold">{title}</h3>
+      {rows.length ? (
+        <div className="max-h-[420px] overflow-auto rounded-xl border">
+          <table className="w-full min-w-[460px] text-sm">
+            <thead className="sticky top-0 bg-card text-left text-xs whitespace-nowrap text-muted-foreground">
+              <tr><th className="px-3 py-2">User</th><th className="px-3 py-2">FPL team</th><th className="px-3 py-2">Joined</th><th className="px-3 py-2">Last active</th></tr>
+            </thead>
+            <tbody>
+              {rows.map((u, i) => {
+                const live = isLive(u.last_active);
+                return (
+                  <tr key={i} className="border-t">
+                    <td className="max-w-[14rem] px-3 py-2">
+                      <div className="flex items-center gap-2">
+                        <span className={`size-2 shrink-0 rounded-full ${live ? "bg-emerald-400" : "bg-muted"}`} />
+                        <div className="min-w-0">
+                          <div className="truncate font-medium">{u.name ?? u.email ?? "—"}</div>
+                          {u.name && u.email && <div className="truncate text-xs text-muted-foreground">{u.email}</div>}
+                        </div>
+                      </div>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2">
+                      {u.team_id ? <a className="text-brand hover:underline" href={`https://fantasy.premierleague.com/entry/${u.team_id}/history`} target="_blank" rel="noreferrer">{u.team_id}</a> : <span className="text-muted-foreground">not connected</span>}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2 text-muted-foreground"><LocalTime at={u.joined} show="date" /></td>
+                    <td className={`whitespace-nowrap px-3 py-2 ${live ? "text-emerald-400" : "text-muted-foreground"}`}>{ago(u.last_active)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : <p className="text-sm text-muted-foreground">None.</p>}
     </div>
   );
 }
