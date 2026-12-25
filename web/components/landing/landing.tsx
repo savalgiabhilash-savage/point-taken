@@ -10,6 +10,7 @@ import {
   Video, UserPlus, CircleCheck, TriangleAlert,
 } from "lucide-react";
 import { LogoMark } from "@/components/nav";
+import { SiteBeacon } from "@/components/landing/site-beacon";
 import { HeroCanvas, type HeroPlayer } from "@/components/landing/hero-canvas";
 import { FREE_FEATURES, PRODUCTS, PRO_FEATURES, REPLAY, TRIAL_DAYS } from "@/lib/pricing";
 import { FAQ } from "@/lib/landing-content";
@@ -1416,6 +1417,7 @@ function Tour({ data }: { data: Showcase }) {
 export function Landing({ showcase }: { showcase: Showcase | null }) {
   return (
     <div className="lp relative overflow-x-clip">
+      <SiteBeacon start={START} />
       <Header deadline={showcase?.deadline ?? null} />
       <Hero deadline={showcase?.deadline ?? null} xi={showcase?.heroXi ?? null} />
       <Marquee />

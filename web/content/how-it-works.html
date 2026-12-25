@@ -45,10 +45,10 @@ figcaption{color:var(--soft);font-size:14px;margin-top:8px;max-width:80ch}
 .chip.off{border-color:var(--bad);color:var(--bad)}
 .chip.wait{border-color:var(--warn);color:var(--warn)}
 .bars{display:grid;gap:7px;margin-top:8px}
-.bar{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 4.2em;gap:8px;align-items:center;font-size:14px}
+.bar{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) minmax(4.2em,auto);gap:8px;align-items:center;font-size:14px}
 .bar i{display:block;height:18px;border-radius:3px;background:linear-gradient(90deg,var(--acc2),var(--acc));transform-origin:left;animation:grow .9s ease-out both}
 .bar i.b{background:var(--bad)}.bar i.w{background:var(--warn)}.bar i.s{background:var(--soft);opacity:.5}.bar i.g{background:var(--good)}
-.bar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.bar em{font-style:normal;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .bar u{text-decoration:none;color:var(--soft)}
 @keyframes grow{from{transform:scaleX(0)}}
 .flow path.f{stroke-dasharray:6 6;animation:dash 1.2s linear infinite}
@@ -105,19 +105,19 @@ nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--grad);color:var(-
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .live{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:3px 10px;transform:skewX(-12deg);background:#ef4444;color:#fff;vertical-align:middle;margin-left:8px}
 .live::before{content:"";width:7px;height:7px;border-radius:50%;background:#fff;animation:pulse 1.4s infinite}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}.bar{grid-template-columns:minmax(0,7em) minmax(0,1fr) 3.6em;font-size:13px}.steps div::after{display:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}.bar{grid-template-columns:minmax(0,7em) minmax(0,1fr) minmax(3.6em,auto);font-size:13px}.steps div::after{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}}
 .gwstrip{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 8px}.gwstrip .gw{width:30px;height:26px;display:grid;place-items:center;border-radius:6px;font:600 12px/1 var(--mono,monospace);border:1px solid var(--line)}
 .gwstrip .ok{background:color-mix(in srgb,#22c55e 22%,transparent)}.gwstrip .miss{color:var(--soft);border-style:dashed}.gwstrip .bad{background:color-mix(in srgb,#ef4444 25%,transparent)}
 nav.chap{position:sticky;top:0;z-index:10;display:flex;align-items:stretch;gap:6px;padding:8px max(5vw,16px) 0;background:var(--bg);border-bottom:1px solid var(--line)}
-nav.chap .tabs{display:flex;gap:4px;overflow-x:auto;flex:1;scrollbar-width:none}
+nav.chap .tabs{display:flex;gap:4px;overflow-x:auto;flex:1;min-width:0;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}
 nav.chap .tabs button{flex:none;font:inherit;font-size:14px;font-weight:600;color:var(--soft);background:none;border:0;border-bottom:3px solid transparent;padding:8px 12px 9px;cursor:pointer;min-height:44px;white-space:nowrap}
 nav.chap .tabs button b{font-stretch:72%;margin-right:6px;color:var(--soft)}
 nav.chap .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--tc,var(--acc))}
 nav.chap .tabs button[aria-selected=true] b{color:var(--tc,var(--acc))}
 #findbtn{flex:none;font:inherit;font-size:13px;color:var(--soft);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:0 10px;margin-bottom:6px;cursor:pointer;min-height:36px;align-self:center}
 #themebtn{flex:none;display:flex;align-items:center;gap:6px;font:inherit;font-size:13px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:0 10px;margin-bottom:6px;cursor:pointer;min-height:36px;min-width:44px;align-self:center}
-#themebtn .moon{display:none}:root.is-light #themebtn .sun{display:none}:root.is-light #themebtn .moon{display:inline}
+#themebtn svg{width:18px;height:18px;flex:none}#themebtn .moon{display:none}:root.is-light #themebtn .sun{display:none}:root.is-light #themebtn .moon{display:inline}
 @media(max-width:600px){#themebtn span{display:none}}
 #findbtn kbd{font:600 11px/1 "Google Sans Code",monospace;margin-left:6px;padding:2px 4px;border:1px solid var(--line);border-radius:4px}
 .pills{position:sticky;top:53px;z-index:9;display:flex;gap:6px;overflow-x:auto;padding:8px max(5vw,16px);background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 90%,transparent);mask-image:linear-gradient(90deg,#000 90%,transparent)}
@@ -528,6 +528,13 @@ Safe:  points − 0.25 × (points − floor) + 0.15 × points × ownership, × 0
 <h2>Five tabs, one job each</h2>
 <div class="g4" id="tabs" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))"></div>
 <p class="lg" style="margin-top:10px">Also: public landing and player pages, setup (team, style, tour), guided tour, "show me this page", search (Ctrl+K), dark/light, installable, local times.</p>
+<h3 style="margin-top:22px">Control room (owner only): four tabs</h3>
+<div class="g4" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))">
+<div class="tile"><h4>Today</h4><p>Is anything wrong? Online now, sign-ups, paying, model freshness, and a worst-first attention list.</p></div>
+<div class="tile"><h4>Growth</h4><p>Visited &rarr; clicked Start &rarr; account &rarr; Team ID &rarr; paid, biggest drop in amber, by week and by source (?ref=). Visits are anonymous: no cookies.</p></div>
+<div class="tile"><h4>Model</h4><p>The prediction scorecard and the hypothesis ledger.</p></div>
+<div class="tile"><h4>Money &amp; setup</h4><p>Capacity, costs, tool stack and links.</p></div>
+</div>
 </div></section>
 
 <section class="band" id="cost"><div class="in">
@@ -619,7 +626,7 @@ tiles('parts',[['Appearance','P(plays) + P(60+): 1 pt to play, 1 more for 60\u20
 bars('partshare',[['Goals',.47,'47%','w'],['Assists',.15,'15%'],['Clean sheet',.11,'11%'],['Appearance',.07,'7%'],['DefCon',.06,'6%'],['Bonus',.06,'6%'],['Deductions',.06,'6%'],['Saves',.02,'2%']],{max:.5});
 bars('learnok',[['Accuracy correction',1,'5 of 5','g'],['Predicted line-ups',1,'9 of 9','g'],['News',.5,'5 of 10'],['Penalty order',.2,'2 of 10','s'],['Set pieces',0,'0 of 10 (4 worse)','s'],['Return from injury',0,'0 of 10','s']],{max:1});
 {const g=$('gwstrip');if(g)g.innerHTML=Array.from({length:16},(_,i)=>{const n=i+1,c=n==1?'bad':n<6?'miss':'ok';return `<span class="gw ${c}" title="GW${n}: ${c=='ok'?'scored':c=='bad'?'invalid':'not logged'}">${n}</span>`}).join('')}
-bars('weights',[['News',.05,'≈0.05 (learned: news alone barely predicts starts)','s'],['Predicted line-ups',.5,'≈0.5','g'],['Penalties',.04,'≈0','s'],['Set pieces',.04,'≈0','s'],['Scorer odds',.02,'0 → learning','w'],['Back from injury',.02,'0','b']],{max:1});
+bars('weights',[['News (barely predicts starts)',.05,'≈0.05','s'],['Predicted line-ups',.5,'≈0.5','g'],['Penalties',.04,'≈0','s'],['Set pieces',.04,'≈0','s'],['Scorer odds (still learning)',.02,'0','w'],['Back from injury',.02,'0','b']],{max:1});
 bars('evidence',[1,2,3,4,6,8].map(g=>[g+' GW'+(g>1?'s':''),g/(g+1),Math.round(g/(g+1)*100)+'%']),{max:1});
 bars('halflife',[0,30,60,90,180,270].map(d=>[d?d+' days old':'today',0.5**(d/90),Math.round(0.5**(d/90)*100)+'%']),{max:1});
 bars('blow',[['raw xG',5.15,'5.15','s'],['counted',4.08,'4.08']],{max:5.5});

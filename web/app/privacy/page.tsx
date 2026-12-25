@@ -11,6 +11,7 @@ export default function PrivacyPage() {
         <li>Your email address and sign-in details (Supabase Auth; Google or Apple sign-in if you use it).</li>
         <li>Your FPL entry ID and the team data synced from FPL, saved plans, preferences and notification subscriptions (in the iPhone and Android apps, a push token for your phone).</li>
         <li>Usage of paid features (which feature, tokens used, estimated cost) and your plan and credit balance.</li>
+        <li>Anonymous visit counts on the home page (a visit, or a press of Start free / Sign in, with the referring site). No cookie is set and no personal data is kept: each visitor is a one-way code that changes every day.</li>
         <li>If you save your own Claude API key: stored encrypted, used only for your requests, never shown back in full.</li>
       </ul>
       <h2>Who processes it</h2>

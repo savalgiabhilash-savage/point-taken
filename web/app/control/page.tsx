@@ -26,11 +26,38 @@ type Funnel = {
   totals: { signups: number; connected: number; returned: number; email_optin: number };
 };
 
+type SiteWeek = { week: string; visitors: number; clickers: number; signups: number; team_id: number; paid: number };
+type SiteFunnel = {
+  weeks: SiteWeek[];
+  sources: { source: string; visitors: number; clickers: number }[];
+  tracking_since: string | null;
+  totals: { signups: number; team_id: number; paid: number };
+};
+
+/** Visit → click → sign-up → Team ID → paid (migration 0048, site_funnel). Service role, owner-only page. */
+async function loadSiteFunnel(): Promise<SiteFunnel | null> {
+  try {
+    const { data, error } = await adminClient().rpc("site_funnel");
+    return error ? null : (data as SiteFunnel);
+  } catch {
+    return null;
+  }
+}
+
+const TABS = [
+  { id: "today", label: "Today", q: "Is anything wrong?" },
+  { id: "growth", label: "Growth", q: "Are people coming, signing up and paying?" },
+  { id: "model", label: "Model", q: "Are the predictions getting better?" },
+  { id: "money", label: "Money & setup", q: "What it costs, how far it scales, where everything lives" },
+] as const;
+type TabId = (typeof TABS)[number]["id"];
+
 type UserRow = { email: string | null; name: string | null; team_id: number | null; joined: string; last_active: string | null };
 
 // Active within the last hour (admin_users' last_active is accurate to about an hour).
 const isLive = (iso: string | null) => iso != null && Date.now() - Date.parse(iso) < 60 * 60 * 1000;
 
+const stale = (iso: string | null | undefined) => iso != null && Date.now() - Date.parse(iso) > 3 * 60 * 60 * 1000;
 const fmtN = (n: number) => n.toLocaleString("en-GB");
 const pctOf = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "—");
 const ago = (iso: string | null) => {
@@ -102,17 +129,17 @@ async function loadScorecard(): Promise<{ cards: Card[]; season: Season | null; 
   }
 }
 
-export default async function ControlPage() {
+export default async function ControlPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   if (!(await isOwner())) notFound();
+  const want = (await searchParams).tab;
+  const tab: TabId = TABS.some((t) => t.id === want) ? (want as TabId) : "today";
   const sb = await createServerSupabase();
-  const { data, error } = await sb.rpc("admin_stats");
-  const st = (error ? null : data) as Stats | null;
-  const fun = await sb.rpc("admin_funnel");
+  const [sr, fun, ur, codes, score, site] = await Promise.all([
+    sb.rpc("admin_stats"), sb.rpc("admin_funnel"), sb.rpc("admin_users"), loadCodes(), loadScorecard(), loadSiteFunnel(),
+  ]);
+  const st = (sr.error ? null : sr.data) as Stats | null;
   const fn = (fun.error ? null : fun.data) as Funnel | null;
-  const ur = await sb.rpc("admin_users");
   const users = (ur.error ? null : ur.data) as UserRow[] | null;
-  const codes = await loadCodes();
-  const score = await loadScorecard();
   const online = (users ?? []).filter((u) => isLive(u.last_active)).length;
   const dbMb = st ? st.db_bytes / 1e6 : null;
   // Database capacity uses the live size: room left / per-user growth.
@@ -121,14 +148,63 @@ export default async function ControlPage() {
   );
   const tightest = [...limits].filter((l) => l.service !== "Supabase" || l.what !== "Monthly active users").sort((a, b) => a.users - b.users)[0];
 
+  // Today's attention list, worst first. Refreshes run every 2 h, so 3 h without one means a run failed.
+  const attention: { level: "bad" | "warn"; text: string; tab?: TabId }[] = [];
+  if (!st) attention.push({ level: "bad", text: "Live numbers aren't loading (admin_stats)" });
+  else {
+    if (stale(st.last_projection)) attention.push({ level: "bad", text: `No new projections for ${ago(st.last_projection).replace(" ago", "")}: check the refresh workflow on GitHub` });
+    if (stale(st.last_optimize)) attention.push({ level: "bad", text: `No new plans for ${ago(st.last_optimize).replace(" ago", "")}: check the optimize workflow` });
+    if (dbMb != null && dbMb > 400) attention.push({ level: "warn", text: `Database at ${dbMb.toFixed(0)} of 500 MB`, tab: "money" });
+  }
+  const gaps = score?.season ? score.season.missing.length + score.season.invalid.length : 0;
+  if (gaps) attention.push({ level: "warn", text: `Prediction log: ${gaps} gameweek${gaps > 1 ? "s" : ""} missing or invalid`, tab: "model" });
+  if (!site) attention.push({ level: "warn", text: "Visitor funnel needs database migration 0048 (Supabase SQL editor)", tab: "growth" });
+  if (tightest.users < 200) attention.push({ level: "warn", text: `About ${fmtN(tightest.users)} active users before the first free limit (${tightest.service})`, tab: "money" });
+  for (const k of codes ?? []) if (k.active && k.uses.length >= k.max_uses) attention.push({ level: "warn", text: `Access code ${k.code} is used up (${k.uses.length} of ${k.max_uses})`, tab: "growth" });
+
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-8">
       <PageHeader title="Control room">
         <ul>
           <li>• Only you can see this page</li>
-          <li>• Live users and spend, what the app costs to run, how many users the current setup carries, and links to every service</li>
+          <li>• {TABS.find((t) => t.id === tab)!.q}</li>
         </ul>
       </PageHeader>
+
+      <nav aria-label="Control room" className="fade-right mt-4 flex gap-2 overflow-x-auto pb-1 pr-8 [scrollbar-width:none]">
+        {TABS.map((t) => (
+          <Link key={t.id} href={t.id === "today" ? "/control" : `/control?tab=${t.id}`} aria-current={t.id === tab ? "page" : undefined}
+            className={`press inline-flex h-10 shrink-0 items-center rounded-md px-4 font-display text-[15px] tracking-wide whitespace-nowrap ${
+              t.id === tab ? "bg-grad glow" : "border border-border bg-card text-muted-foreground hover:text-foreground"}`}>
+            {t.label}
+          </Link>
+        ))}
+      </nav>
+
+      {tab === "today" && <>
+      <Section title="At a glance">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <Tile label="Online now" value={users ? fmtN(online) : "—"} sub={users ? `of ${fmtN(users.length)} accounts (last hour)` : "needs migration 0027"} />
+          <Tile label="Sign-ups this week" value={site ? fmtN(site.weeks[0]?.signups ?? 0) : fn ? fmtN(fn.cohorts[0]?.signups ?? 0) : "—"}
+            sub={site ? `${fmtN(site.weeks[0]?.visitors ?? 0)} visitors this week` : "visitors need migration 0048"} />
+          <Tile label="Paying" value={st?.pro_users == null ? "—" : fmtN(st.pro_users + (st.own_key_users ?? 0))}
+            sub={st?.pro_users == null ? "needs migration 0021" : `${fmtN(st.pro_users)} Pro · ${fmtN(st.own_key_users ?? 0)} season pass`} />
+          <Tile label="Model" value={st ? ago(st.last_projection) : "—"} sub="last projections" warn={stale(st?.last_projection)} />
+        </div>
+        <h3 className="mb-2 mt-4 text-sm font-semibold">Needs attention</h3>
+        {attention.length ? (
+          <ul className="space-y-1.5 text-sm">
+            {attention.map((a) => (
+              <li key={a.text} className="flex gap-2">
+                <span className={`mt-1.5 size-2 shrink-0 rounded-full ${a.level === "bad" ? "bg-red-400" : "bg-amber-400"}`} />
+                <span>{a.text}{a.tab ? <> · <Link href={`/control?tab=${a.tab}`} className="text-sky-300 hover:underline">open</Link></> : null}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-emerald-400">All clear: projections and plans are fresh, the prediction log is complete and nothing is near a limit.</p>
+        )}
+      </Section>
 
       {/* live */}
       <Section title="Live">
@@ -150,11 +226,21 @@ export default async function ControlPage() {
         )}
       </Section>
 
+      </>}
+
+      {tab === "model" && <>
       {/* prediction scorecard (migration 0047) */}
       <Section title="Prediction scorecard">
         {score ? <Scorecard {...score} /> : (
           <p className="text-sm text-amber-300">The scorecard needs database migration 0047 (scorecard, hypotheses). Run it in the Supabase SQL editor; the next refresh fills it.</p>
         )}
+      </Section>
+
+      </>}
+
+      {tab === "growth" && <>
+      <Section title="Funnel: visit to paid">
+        <SiteFunnelView site={site} />
       </Section>
 
       {/* users (migration 0027) */}
@@ -237,8 +323,8 @@ export default async function ControlPage() {
         )}
       </Section>
 
-      {/* funnel (migration 0025) */}
-      <Section title="Funnel">
+      {/* after sign-up (migration 0025) */}
+      <Section title="After sign-up: do they stay?">
         {fn ? (
           <>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -270,6 +356,9 @@ export default async function ControlPage() {
         )}
       </Section>
 
+      </>}
+
+      {tab === "money" && <>
       {/* capacity */}
       <Section title="Capacity on the current (free) setup">
         <p className="mb-3 text-sm text-muted-foreground">
@@ -345,6 +434,7 @@ export default async function ControlPage() {
           ))}
         </div>
       </Section>
+      </>}
     </main>
   );
 }
@@ -409,6 +499,70 @@ function Scorecard({ cards, season, hypos }: { cards: Card[]; season: Season | n
             <span key="s" className={h.status === "proved" ? "text-emerald-400" : h.status === "rejected" ? "text-red-400" : h.status === "testing" ? "text-sky-300" : "text-muted-foreground"}>
               {h.status}{h.result ? <span className="block text-xs text-muted-foreground">{h.result}</span> : null}</span>])} />
       </div>
+    </div>
+  );
+}
+
+const STEPS: { key: keyof Omit<SiteWeek, "week">; label: string; what: string }[] = [
+  { key: "visitors", label: "Visited", what: "people on the landing page (once a day each, bots removed)" },
+  { key: "clickers", label: "Clicked Start", what: "pressed Start free or Sign in" },
+  { key: "signups", label: "Created an account", what: "new accounts" },
+  { key: "team_id", label: "Added Team ID", what: "of those accounts, connected their FPL team" },
+  { key: "paid", label: "Paid", what: "of those accounts, bought Pro, the season pass or credits" },
+];
+
+/** Visit → click → sign-up → Team ID → paid, the last 4 weeks, with the biggest drop called out; then by week and by source. */
+function SiteFunnelView({ site }: { site: SiteFunnel | null }) {
+  if (!site) return <p className="text-sm text-amber-300">Needs database migration 0048 (site_events, site_funnel). Run it in the Supabase SQL editor; visits are counted from then on.</p>;
+  const last4 = site.weeks.slice(0, 4);
+  const sum = (k: keyof Omit<SiteWeek, "week">) => last4.reduce((a, w) => a + w[k], 0);
+  const vals = STEPS.map((s) => sum(s.key));
+  const top = Math.max(...vals, 1);
+  // Biggest drop = the step that keeps the smallest share of the step before it (only where the step before has people).
+  let drop = -1;
+  for (let i = 1; i < vals.length; i++) if (vals[i - 1] > 0 && (drop < 0 || vals[i] / vals[i - 1] < vals[drop] / vals[drop - 1])) drop = i;
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        Last 4 weeks.{" "}
+        {site.tracking_since ? <>Visits counted since <LocalTime at={site.tracking_since} show="date" />. </> : "No visits recorded yet. "}
+        Visits and clicks are anonymous (no cookies), so they are counted per week; accounts, Team IDs and payments are the same people, by the week they signed up.
+      </p>
+      <div className="space-y-2">
+        {STEPS.map((s, i) => (
+          <div key={s.key} className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto] items-center gap-3 text-sm">
+            <div className="min-w-0">
+              <div className="font-medium">{s.label}</div>
+              <div className="text-xs text-muted-foreground">{s.what}</div>
+            </div>
+            <div className="h-7 rounded-md bg-background/60">
+              <div className={`h-7 rounded-md ${i === drop ? "bg-amber-500/70" : "bg-grad"}`} style={{ width: `${Math.max(vals[i] ? 2 : 0, (vals[i] / top) * 100)}%` }} />
+            </div>
+            <div className="w-24 text-right tabular-nums">
+              <b>{fmtN(vals[i])}</b>
+              <div className="text-xs text-muted-foreground">{i ? `${pctOf(vals[i], vals[i - 1])} of above` : "\u00a0"}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+      {drop > 0 ? (
+        <p className="text-sm"><span className="font-semibold text-amber-300">Biggest drop:</span> {STEPS[drop - 1].label} → {STEPS[drop].label} ({pctOf(vals[drop], vals[drop - 1])} carry on).</p>
+      ) : null}
+      <Table head={["Week", "Visited", "Clicked", "Accounts", "Team ID", "Paid"]}
+        rows={site.weeks.filter((w) => w.visitors + w.signups > 0).map((w) => [
+          new Date(w.week).toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
+          fmtN(w.visitors), `${fmtN(w.clickers)} (${pctOf(w.clickers, w.visitors)})`, fmtN(w.signups),
+          `${fmtN(w.team_id)} (${pctOf(w.team_id, w.signups)})`, `${fmtN(w.paid)} (${pctOf(w.paid, w.signups)})`,
+        ])} />
+      {site.sources.length ? (
+        <div>
+          <p className="mb-1 text-sm font-semibold">Where visitors came from (30 days)</p>
+          <Table head={["Source", "Visited", "Clicked Start"]}
+            rows={site.sources.map((x) => [x.source, fmtN(x.visitors), `${fmtN(x.clickers)} (${pctOf(x.clickers, x.visitors)})`])} />
+          <p className="mt-1 text-xs text-muted-foreground">Tag links you share with ?ref=name (for example pointtakenfpl.com/?ref=reddit) to see each channel here.</p>
+        </div>
+      ) : null}
+      <p className="text-xs text-muted-foreground">All time: {fmtN(site.totals.signups)} accounts · {fmtN(site.totals.team_id)} with a Team ID · {fmtN(site.totals.paid)} paid (your own account excluded).</p>
     </div>
   );
 }
