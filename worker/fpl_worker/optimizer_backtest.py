@@ -42,8 +42,10 @@ BENCH_GRID = {"BENCH_WEIGHT_GK": [0.0, 0.03, 0.1], "BENCH_WEIGHT": [0.1, 0.2, 0.
 
 
 def projection_cube(season: str) -> pd.DataFrame:
-    """[element, asof, round, pred]: the projection for `round` as made at `asof`'s deadline."""
-    path = CUBE / f"{season}.pkl"
+    """[element, asof, round, pred]: the projection for `round` as made at `asof`'s deadline.
+    Cached per model version: an unversioned cache once kept 2 Nov (rules-v8, pre look-ahead fix) projections in
+    every replay until 25 Dec. A model change that keeps MODEL_VERSION still needs --cube-tag or a deleted cache."""
+    path = CUBE / f"{season}_{backtest.model.MODEL_VERSION}.pkl"
     if path.exists():
         return pd.read_pickle(path)
     df, team_list, profiles, base, tm = backtest.season_setup(season)

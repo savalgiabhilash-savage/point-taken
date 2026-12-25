@@ -35,10 +35,11 @@ def _now() -> str:
 
 def ensure_cube(sb, season: str = SEASON) -> None:
     """The season's projection cube on disk: from Storage, else built here and uploaded for next time."""
-    path = ob.CUBE / f"{season}.pkl"
+    version = ob.backtest.model.MODEL_VERSION  # same versioned name as optimizer_backtest.projection_cube
+    path = ob.CUBE / f"{season}_{version}.pkl"
     if path.exists():
         return
-    key = f"optcube/{season}.pkl"
+    key = f"optcube_{version}/{season}.pkl"
     try:
         data = sb.storage.from_(BUCKET).download(key)
         path.parent.mkdir(parents=True, exist_ok=True)

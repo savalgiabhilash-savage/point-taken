@@ -1,7 +1,8 @@
 # Season replay of the transfer optimizer (worker/fpl_worker/optimizer_backtest.py) with the live settings
 # (8-GW plan, chips planned with the transfers), one job per season and setting. Started by hand to test an
 # optimizer change before it ships. Projection cubes come from Supabase Storage (bucket "replay", prefix optcube_<base_cube|cand_cube>/,
-# default gaptest); a model test uploads cubes built with the test setting and passes them as cand_cube.
+# default = the current MODEL_VERSION, e.g. optcube_rules-v9/, rebuilt 25 Dec; optcube_gaptest/ is the stale 2 Nov rules-v8 set).
+# A model test uploads cubes built with the test setting and passes them as cand_cube.
 # Requires repo secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
 name: opt-replay
 
@@ -15,11 +16,11 @@ on:
       base_cube:
         description: "projection cube for the base arm (Storage replay/optcube_<this>/)"
         required: false
-        default: "gaptest"
+        default: "rules-v9"
       cand_cube:
         description: "projection cube for the candidate arm (a model test: cubes built with the test setting)"
         required: false
-        default: "gaptest"
+        default: "rules-v9"
 
 jobs:
   replay:
@@ -54,7 +55,8 @@ jobs:
         run: |
           uv run python -c "
           import os; from pathlib import Path; from fpl_worker.db import get_client
-          s, t = os.environ['SEASON'], os.environ['TAG'] or 'gaptest'; p = Path('.cache/optcube') / f'{s}.pkl'; p.parent.mkdir(parents=True, exist_ok=True)
+          from fpl_worker.model import MODEL_VERSION as V
+          s, t = os.environ['SEASON'], os.environ['TAG'] or V; p = Path('.cache/optcube') / f'{s}_{V}.pkl'; p.parent.mkdir(parents=True, exist_ok=True)
           p.write_bytes(get_client().storage.from_('replay').download(f'optcube_{t}/{s}.pkl')); print('cube', t, p.stat().st_size)"
 
       - name: Replay
