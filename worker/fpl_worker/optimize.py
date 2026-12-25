@@ -171,9 +171,10 @@ def _entry(p: dict, short_by_id, xp5, xpn, is_current: bool) -> dict:
 # others of his position and at most 5 full clubs, so one of them is always free to take his place for the same
 # price or less and no fewer points. Lossless by construction; the solver just has more players to search.
 POOL_EXACT = False
-# Bench Boost spread (tested 2026-12-25): at most this many of the 4 bench players from one club in the Bench Boost
-# week, so one bad result can't sink the bench together. None = off (expected points alone decide).
-BB_BENCH_CLUB_MAX: int | None = None
+# Bench Boost spread (2026-12-25): at most this many of the 4 bench players from one club in the Bench Boost week, so
+# one bad result can't sink the bench together. Season replay 2023/24-2025/26: 2,556 / 2,727 / 2,348 = 7,631 vs
+# 7,630 without (40-or-worse weeks 9 vs 10): no points lost. Locked players don't count. None = off.
+BB_BENCH_CLUB_MAX: int | None = 1
 SOLVE_STATS = {"solves": 0, "time_limit": 0}  # path solves this run and how many stopped on the clock
 
 
@@ -437,8 +438,9 @@ def _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, ft_unlimited=
             idxs = [i for i in range(n) if team[i] == t]
             if len(idxs) > 3:
                 h.addConstr(sum(own[i][g] for i in idxs) <= 3)
-            if BB_BENCH_CLUB_MAX is not None and chip_at.get(g) == "Bench Boost" and len(idxs) > BB_BENCH_CLUB_MAX:
-                h.addConstr(sum(own[i][g] - start[i][g] for i in idxs) <= BB_BENCH_CLUB_MAX)
+            free_idxs = [i for i in idxs if ids[i] not in FORCE["lock"]]  # locks can't be made infeasible
+            if BB_BENCH_CLUB_MAX is not None and chip_at.get(g) == "Bench Boost" and len(free_idxs) > BB_BENCH_CLUB_MAX:
+                h.addConstr(sum(own[i][g] - start[i][g] for i in free_idxs) <= BB_BENCH_CLUB_MAX)
         for i in range(n):
             h.addConstr(start[i][g] <= own[i][g])
             h.addConstr(cap[i][g] <= start[i][g])
