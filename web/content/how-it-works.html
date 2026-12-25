@@ -6,12 +6,12 @@
 <title>How Point Taken works</title>
 <meta name="claude:search" content="A visual map of the Point Taken FPL app: an animated pipeline from data to your transfers, then charts and diagrams for the schedules, data sources, the expected-points model, team goals, calibration, the transfer planner, chips, play styles, Pro and Model Lab, alerts, pages, costs, testing gates, ideas left out, known issues and what may still be missing. Night-stadium navy with cyan and blue, like a TV football graphic.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wdth,wght@6..144,72..100,400..700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wdth,wght@6..144,72..100,400..700&family=Google+Sans+Code:wght@400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a1024);--ink:light-dark(#0a1024,#eef3ff);--soft:light-dark(#4a5878,#9fb0d6);--line:light-dark(#dfe5f2,#1f2a4d);--card:light-dark(#f3f7ff,#0f1833);--acc:light-dark(#0369a1,#22d3ee);--acc2:light-dark(#1d4ed8,#60a5fa);--good:light-dark(#15803d,#4ade80);--bad:light-dark(#b91c1c,#f87171);--warn:light-dark(#b45309,#fbbf24);--band:light-dark(#e8f3ff,#0d1a3a)}
+:root{color-scheme:light dark;--bg:light-dark(#eef2f9,#0a1024);--ink:light-dark(#0a1024,#eef2ff);--soft:light-dark(#4a5878,#94a3c7);--line:light-dark(#d6deee,#223056);--card:light-dark(#ffffff,#111a33);--acc:light-dark(#0369a1,#22d3ee);--acc2:light-dark(#1d4ed8,#3b82f6);--good:light-dark(#15803d,#4ade80);--bad:light-dark(#b91c1c,#f87171);--warn:light-dark(#b45309,#fbbf24);--band:light-dark(#e4eaf5,#0c142d);--onb:#0a1024;--grad:linear-gradient(90deg,#22d3ee,#3b82f6)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Google Sans Flex",Inter,system-ui,sans-serif;overflow-x:clip}
+body{margin:0;position:relative;background:var(--bg);color:var(--ink);font:16px/1.5 "Google Sans Flex",Inter,system-ui,sans-serif;overflow-x:clip}
 html{scroll-padding-top:60px}
 .band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
 .in{max-width:1240px;margin:0 auto}
@@ -81,6 +81,30 @@ th{color:var(--soft);font-weight:500}
 details{margin-top:10px;font-size:14px}
 summary{cursor:pointer;color:var(--acc);min-height:32px}
 details ul{color:var(--soft);padding-left:18px;margin:6px 0}
+
+/* Matchday skin: floodlights, broadcast lower-third headers, scoreboard tiles, sharp corners */
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(38rem 26rem at 0% -8%,color-mix(in srgb,#22d3ee 14%,transparent),transparent 70%),radial-gradient(38rem 26rem at 100% -8%,color-mix(in srgb,#3b82f6 14%,transparent),transparent 70%)}
+.band,header.band{background-color:transparent}
+.alt{background:var(--band)}
+h1,h2{text-transform:uppercase;font-stretch:72%;font-weight:700;letter-spacing:.01em}
+h3,.tile h4,.kpi b,.bar em,.steps div b,.steps div::before{font-stretch:80%}
+.bar em,.kpi b,td{font-variant-numeric:tabular-nums}
+section.band h2{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 14px 10px 16px;margin-bottom:12px;border-left:5px solid var(--tc,var(--acc));background:linear-gradient(90deg,color-mix(in srgb,var(--tc,var(--acc)) 14%,var(--card)),var(--card) 70%);border-radius:0 6px 6px 0;overflow:hidden}
+section.band h2::before{content:attr(data-tag);font-size:12px;letter-spacing:.06em;padding:4px 10px;transform:skewX(-12deg);background:var(--tc,var(--acc));color:var(--onb);font-weight:700}
+section.band h2::after{content:"";position:absolute;right:-40px;top:50%;width:120px;height:120px;transform:translateY(-50%);border:2px solid var(--line);border-radius:50%;box-shadow:inset 60px 0 0 -58px var(--line);opacity:.6;pointer-events:none}
+header.band{position:relative;overflow:hidden}
+header.band::after{content:"";position:absolute;inset:auto -10% -40% auto;width:420px;height:420px;border:2px solid var(--line);border-radius:50%;opacity:.35;pointer-events:none}
+.kpi{border-top:3px solid transparent;border-image:var(--grad) 1;border-radius:0 0 6px 6px;background:var(--card);box-shadow:inset 0 -40px 60px -50px color-mix(in srgb,#22d3ee 40%,transparent)}
+.kpi b{color:var(--ink);background:none;-webkit-background-clip:initial;background-clip:initial;font-size:clamp(32px,4.4vw,46px)}
+.tile,.kpi{border-radius:6px;border:1px solid var(--line)}
+.chip{border-radius:5px}
+nav.scroll a{border-radius:5px;font-weight:500}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--grad);color:var(--onb)}
+.steps div::before{border-radius:6px;transform:skewX(-10deg);background:var(--grad);color:var(--onb)}
+.f{font-family:"Google Sans Code",ui-monospace,Consolas,monospace;border-radius:0 6px 6px 0}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:3px 10px;transform:skewX(-12deg);background:#ef4444;color:#fff;vertical-align:middle;margin-left:8px}
+.live::before{content:"";width:7px;height:7px;border-radius:50%;background:#fff;animation:pulse 1.4s infinite}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--soft)}.stack td:empty{display:none}.bar{grid-template-columns:minmax(0,7em) minmax(0,1fr) 3.6em;font-size:13px}.steps div::after{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}}
 </style>
@@ -88,7 +112,7 @@ details ul{color:var(--soft);padding-left:18px;margin:6px 0}
 </head>
 <body>
 <header class="band"><div class="in">
-<h1>From raw FPL data to your transfers, every 2 hours</h1>
+<h1>From raw FPL data to your transfers, every 2 hours</h1><p style="margin:10px 0 0"><span class="live">REFRESHING EVERY 2 H</span></p>
 <p class="sub">Point Taken projects <b>points for every player in every remaining gameweek</b>, then plans the moves, captain and chips that score most for <b>your</b> squad. Nothing ships unless it wins points on past seasons. Model rules-v9, 25 Dec 2026.</p>
 <figure class="scroll">
 <svg class="flow" viewBox="0 0 1100 430" style="min-width:820px" role="img" aria-label="Animated pipeline: five data sources feed four models; they combine into expected points per player per gameweek; the planner uses your team state to output transfers, captain, XI, bench and chip weeks.">
@@ -483,6 +507,9 @@ Safe:  points − 0.25 × (points − floor) + 0.15 × points × ownership, × 0
 <script>
 {
 const $=id=>document.getElementById(id);
+const TAG={summary:['Summary','#22d3ee'],sched:['Pipeline','#22d3ee'],arch:['Pipeline','#22d3ee'],data:['Pipeline','#22d3ee'],min:['Model','#3b82f6'],share:['Model','#3b82f6'],pts:['Model','#3b82f6'],live:['Model','#3b82f6'],team:['Model','#3b82f6'],calib:['Model','#3b82f6'],opt:['Planner','#818cf8'],chips:['Planner','#818cf8'],style:['Planner','#818cf8'],pro:['App','#38bdf8'],sync:['App','#38bdf8'],ai:['App','#38bdf8'],pages:['App','#38bdf8'],cost:['App','#38bdf8'],gates:['Proof','#22d3ee'],off:['Proof','#22d3ee'],issues:['Open','#818cf8'],missing:['Open','#818cf8'],params:['Reference','#38bdf8']};
+for(const [id,[t,c]] of Object.entries(TAG)){const h=document.querySelector('#'+id+' h2');if(h){h.dataset.tag=t;h.style.setProperty('--tc',c)}}
+
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // rows: [label, value, shown, cls]; o: {max, min, log}
 const bars=(id,rows,o={})=>{const el=$(id);if(!el)return;const f=v=>o.log?Math.log10(v):v;const vals=rows.map(r=>f(r[1]));const mx=o.max!=null?f(o.max):Math.max(...vals);const mn=o.min!=null?f(o.min):0;
