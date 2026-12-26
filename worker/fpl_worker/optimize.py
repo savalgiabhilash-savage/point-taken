@@ -2157,19 +2157,23 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
                objective="max_xpts_multiweek", horizon=len(gws), chip_reco=chips["reco"], user_id=user_id)
 
 
-_STARTED = datetime.now(timezone.utc)  # this process's start: a plan saved by another run after it is newer
+_STARTED = datetime.now(timezone.utc)  # when this process started, i.e. when it read the users' settings
 _WROTE: set = set()                     # users this process has already written
 
 
 def _write_run(sb, gw, squad, captain, transfers, gain, objective, horizon=5, chip_reco=None, user_id="me") -> None:
-    # A slower run (e.g. the 2-hourly all-users plan) must not replace a plan another run saved after this one read
-    # the user's settings (2026-12-26 audit): that newer plan reflects their latest change.
+    # Overlapping runs: the one that STARTED later read the user's latest settings, so it wins. A slower run (e.g. the
+    # 2-hourly all-users plan) that started earlier must not replace it (2026-12-26 audit). Each plan stores its run's
+    # start time; plans without one (older code) never block a write.
+    if isinstance(transfers, dict):
+        transfers["started_at"] = _STARTED.isoformat()
     if user_id not in _WROTE:
         try:
-            last = (sb.table("optimizer_runs").select("created_at").eq("user_id", user_id)
+            last = (sb.table("optimizer_runs").select("transfers").eq("user_id", user_id)
                     .order("created_at", desc=True).limit(1).execute().data)
-            if last and datetime.fromisoformat(last[0]["created_at"].replace("Z", "+00:00")) > _STARTED:
-                print(f"\nA newer plan was saved for this user since this run started: not overwriting it.")
+            other = ((last[0].get("transfers") or {}).get("started_at") if last else None)
+            if other and datetime.fromisoformat(other) > _STARTED:
+                print("\nA plan from a run that started after this one is already saved: not overwriting it.")
                 return
         except Exception:  # noqa: BLE001 — never block a write on this check
             pass
