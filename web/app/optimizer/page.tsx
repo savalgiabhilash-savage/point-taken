@@ -14,6 +14,7 @@ import { chipStatus, chipVerdict } from "@/lib/chips";
 import { RECOMMENDED_HORIZON } from "@/lib/horizon";
 import { asDials, asRisk, savedCustom, DIALS, styleBlurb, styleLabel, styleOf, type Dials, type Style } from "@/lib/play-style";
 import { StyleRecommendation } from "@/components/play-style";
+import { StyleVersion, type StyleAlt } from "@/components/style-version";
 import { PlanWeeks } from "@/components/planner";
 import { loadPlanData } from "@/lib/planner-data";
 import { current, type Chip as PlanChip, type Plan } from "@/lib/planner";
@@ -93,7 +94,8 @@ type Transfers = {
   based_on?: number[]; // the squad (element ids) this plan was computed against
   sell?: Record<string, number>; // selling price of each owned player (tenths of £m)
   fh_kept?: number | null; // Free Hit team kept from the last update: xPts a reshuffle would add
-  risk?: { profile: string; dials?: unknown; cost_gw?: number; cost_plan?: number; balanced_captain?: string | null; used?: boolean };
+  risk?: { profile: string; dials?: unknown; cost_gw?: number; cost_plan?: number; balanced_captain?: string | null; used?: boolean;
+    forced?: boolean; alt?: StyleAlt }; // forced = "Use my style this week"; alt = the style's own squad when it fell back
   forced?: { lock: number[]; ban: number[]; ignored: boolean };
 };
 
@@ -578,12 +580,16 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
           <span className="text-sm text-muted-foreground">
             projected over the next {horizon} GWs vs simply holding your current squad (net of any hits).
           </span>
-          {transfers?.risk && transfers.risk.profile !== "balanced" && transfers.risk.used === false ? (
-            <div className="mt-2 rounded-lg border border-brand/40 bg-brand-soft px-3 py-2 text-xs text-foreground">
-              <b>Why this is the same squad as Balanced:</b> your {styleLabel(planStyle(transfers.risk.profile))} style would have given up{" "}
-              {Math.max(0, transfers.risk.cost_gw ?? 0).toFixed(1)} expected pts this GW ({Math.max(0, transfers.risk.cost_plan ?? 0).toFixed(1)} over the plan),
-              more than 0.5 a GW, so this plan goes by expected points alone. Your style still decides close calls.
-            </div>
+          {transfers?.risk && transfers.risk.profile !== "balanced" && (transfers.risk.used === false || transfers.risk.forced) ? (
+            <StyleVersion
+              label={styleLabel(planStyle(transfers.risk.profile))}
+              alt={transfers.risk.alt}
+              costGw={transfers.risk.cost_gw ?? 0}
+              costPlan={transfers.risk.cost_plan ?? 0}
+              forced={!!transfers.risk.forced}
+              userId={userId}
+              lastComputedAt={(run.created_at as string | null) ?? null}
+            />
           ) : transfers?.risk && transfers.risk.profile !== "balanced" && transfers.risk.cost_plan != null ? (
             <div className="mt-1 text-xs text-muted-foreground">
               • {styleLabel(planStyle(transfers.risk.profile))} plan: {styleBlurb(planStyle(transfers.risk.profile)).toLowerCase()}; costs{" "}

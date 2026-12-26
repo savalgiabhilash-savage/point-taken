@@ -286,7 +286,7 @@ export default function GuidePage() {
               <B>Goals: pick as many as you like; they set your shortcuts on My Team</B>
               <B>My tabs (Settings): the interview asks what you want to see and shows only that. Answer again with &quot;Choose my tabs again&quot;, or turn any page on or off. What you turn off stays in search and under More</B>
               <B>Recommended style: Transfers, Settings and the interview show which style scored most in season replays, and switching always asks first, because it re-makes your plan</B>
-              <B>Points first: a style only decides close calls. If it would give up more than 0.5 expected points a gameweek, the plan goes by expected points alone and says so</B>
+              <B>Points first: a style only decides close calls. If it would give up more than 0.5 expected points a gameweek, the plan goes by expected points alone and says so. Transfers then shows your style&apos;s own picks next to Balanced&apos;s, with each player&apos;s chance of a haul (10+) and ownership, and &quot;Use my style this week&quot; keeps it for that deadline only</B>
               <B>Any style but Balanced shows what it costs in expected points and which of your answers caused it; tap a transfer&apos;s ⓘ for each player&apos;s likely range (floor to ceiling)</B>
               <B>Dark, Light or Match device; Delete account at the bottom removes everything</B>
             </More>

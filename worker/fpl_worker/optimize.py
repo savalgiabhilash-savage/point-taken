@@ -1448,6 +1448,49 @@ def _skipped_chip(sb, user_id, gw: int) -> str | None:
     return name if name and r.get("gw") == gw else None
 
 
+def _style_forced(sb, user_id, gw: int) -> bool:
+    """"Use my style this week" (Transfers' style panel; web/app/api/style-force): user_metadata.style_force = {"gw"}.
+    Only this deadline: the points-first fallback is skipped for that GW, and the style's cost is shown."""
+    if user_id == "me" or CAPTURE.get("on"):
+        return False
+    try:
+        meta = sb.auth.admin.get_user_by_id(user_id).user.user_metadata or {}
+    except Exception:  # noqa: BLE001 — no auth row (test user)
+        return False
+    return (meta.get("style_force") or {}).get("gw") == gw
+
+
+def _style_alt(sb, style_plan: dict, bal_plan: dict, xp: dict, gw: int) -> dict:
+    """What the style's own squad would change this GW vs the Balanced plan shown: the players only one of them
+    has, with plain xPts, chance of a haul (10+, the model's simulated range) and ownership, plus each XI's
+    expected number of hauls. Shown on Transfers when the points-first rule falls back to Balanced."""
+    s_sq, b_sq = style_plan["gw0_squad"], bal_plan["gw0_squad"]
+    ids = list({p["fpl_id"] for p in s_sq + b_sq})
+    haul, own = {}, {}
+    try:
+        for r in (sb.table("projections").select("player_id, h:components->range->p_haul").eq("model_version", MODEL_VERSION)
+                  .eq("gw", gw).in_("player_id", ids).execute().data):
+            haul[r["player_id"]] = float(r["h"] or 0.0)
+        for r in sb.table("players").select("fpl_id, selected_by_percent").in_("fpl_id", ids).execute().data:
+            own[r["fpl_id"]] = float(r["selected_by_percent"] or 0.0)
+    except Exception:  # noqa: BLE001 — panel extras only
+        pass
+
+    def card(p):
+        return {"fpl_id": p["fpl_id"], "web_name": p["web_name"], "position": p["position"], "team_short": p["team_short"],
+                "xp": round(xp.get(p["fpl_id"], {}).get(gw, 0.0), 2), "haul": round(haul.get(p["fpl_id"], 0.0), 3),
+                "own": round(own.get(p["fpl_id"], 0.0), 1), "start": bool(p.get("is_start"))}
+    s_ids, b_ids = {p["fpl_id"] for p in s_sq}, {p["fpl_id"] for p in b_sq}
+    cap = lambda sq: next((p["web_name"] for p in sq if p.get("is_captain")), None)  # noqa: E731
+    hauls = lambda sq: round(sum(haul.get(p["fpl_id"], 0.0) for p in sq if p.get("is_start")), 2)  # noqa: E731
+    return {"gw": gw,
+            "style_only": [card(p) for p in s_sq if p["fpl_id"] not in b_ids],
+            "balanced_only": [card(p) for p in b_sq if p["fpl_id"] not in s_ids],
+            "captain": cap(s_sq), "balanced_captain": cap(b_sq),
+            "hauls": hauls(s_sq), "balanced_hauls": hauls(b_sq),
+            "moves": style_plan["path"][0]["num"], "hits": style_plan["path"][0]["hits"]}
+
+
 def _profile_values(sb, xp_by_gw: dict, gws: list[int], profile) -> dict:
     """xp_by_gw with every player-GW in `gws` replaced by the profile's value (risk.py): his stored range
     (p10, p90), start chance and ownership."""
@@ -1953,6 +1996,11 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
         print(f"  {profile} profile: costs {risk_info['cost_gw']:+.1f} this GW, {risk_info['cost_plan']:+.1f} over the plan "
               f"(Balanced captain: {risk_info['balanced_captain']})")
         risk_info["used"] = style_within(path_res, bal, xp_true, list(gws))
+        if not risk_info["used"] and _style_forced(sb, user_id, gws[0]):
+            print(f"  {profile} profile chosen for this GW by the user (\"Use my style this week\"): keeping it")
+            risk_info["used"], risk_info["forced"] = True, True
+        if not risk_info["used"] and not CAPTURE.get("on"):
+            risk_info["alt"] = _style_alt(sb, path_res, bal, xp_true, gws[0])
         if not risk_info["used"]:
             # Points first: the style would give up clear points, so the Balanced plan is the plan (its chips, Free
             # Hit team and XI), and everything after this works in plain expected points.

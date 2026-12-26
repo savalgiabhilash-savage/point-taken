@@ -160,6 +160,7 @@ def simulate(season: str, horizon: int = 5, verbose: bool = False, chips: bool =
     bank, ft, total, hits_total, log = 1000, 15, 0.0, 0, []
     held: set[str] = set()
     played_chips: list[tuple[int, str, float]] = []
+    above: list[float] = []  # points above the estimated average manager, per GW (rank measure)
     moves: list[tuple[int, list[int], list[int]]] = []  # (GW, sold, bought) for normal transfers (PT-2)
     for g in rounds:
         if g in (rounds[0], optimize.CHIP_HALF_END + 1):
@@ -296,6 +297,16 @@ def simulate(season: str, horizon: int = 5, verbose: bool = False, chips: bool =
         scored = gw_squad or squad
         gw_pts = (_autosub_score(scored, now["pts"].to_dict(), now["mins"].to_dict(), chip)
                   - 4 * hits)  # FPL's real hit, whatever HIT_COST the plan used
+        # Rank measure (2026-12-26, for play styles): points above the average manager this GW. The field's score is
+        # estimated from ownership (share of managers owning each player): 11/15 of the owned points (an XI out of
+        # 15) plus a captain, taken as the most-owned midfielder or forward (the usual armband). Rank moves with this
+        # gap, not with points alone: a haul nobody else owns gains rank, a template haul doesn't.
+        pts_now = now["pts"].to_dict()
+        field = 11 / 15 * sum(own.get(e, 0.0) * float(v) for e, v in pts_now.items())
+        att = [e for e in pts_now if now["pos"].get(e) in ("MID", "FWD")]
+        if att:
+            field += float(pts_now[max(att, key=lambda e: own.get(e, 0.0))])
+        above.append(gw_pts - field)
         if chip:
             played_chips.append((g, chip, gw_pts))
         total += gw_pts
@@ -305,6 +316,7 @@ def simulate(season: str, horizon: int = 5, verbose: bool = False, chips: bool =
             print(f"    GW{g}: {step['num']} transfers, {hits} hits, {gw_pts:.0f} pts (bank {bank})"
                   + (f" [{chip}]" if chip else ""), flush=True)
     gw_pts = [x[3] for x in log]
+    above_gw = above[1:]  # GW1 (preseason squad, unlimited transfers) left out, as for transfers
     # What each transfer actually gained: points of the players bought minus those sold, over that GW and the next 2.
     pts_at = g_rows.set_index(["element", "round"])["pts"].to_dict()
     gains = [sum(pts_at.get((e, r), 0.0) for r in range(g, g + 3) for e in bought)
@@ -313,7 +325,8 @@ def simulate(season: str, horizon: int = 5, verbose: bool = False, chips: bool =
     return {"gain3_per_transfer": round(sum(gains) / n_moved, 2) if n_moved else 0.0,
             "transfers_kept": n_moved,
             "season": season, "points": total, "hits": hits_total, "transfers": sum(x[1] for x in log[1:]),
-            "chips": played_chips, "by_gw": [(x[0], round(x[3], 1)) for x in log], "big": sum(p >= 80 for p in gw_pts), "poor": sum(p <= 40 for p in gw_pts)}
+            "chips": played_chips, "by_gw": [(x[0], round(x[3], 1)) for x in log], "big": sum(p >= 80 for p in gw_pts), "poor": sum(p <= 40 for p in gw_pts),
+            "above": round(sum(above_gw), 1), "green": sum(a >= 15 for a in above_gw), "red": sum(a <= -15 for a in above_gw)}
 
 
 def main() -> None:
@@ -344,6 +357,7 @@ def main() -> None:
     parser.add_argument("--gap", type=float, help="optimize.MIP_GAP: the path MILP's relative optimality gap")
     parser.add_argument("--pool-exact", action="store_true", help="optimize.POOL_EXACT: lossless pool instead of the top-N shortlist")
     parser.add_argument("--bb-club-max", type=int, help="optimize.BB_CHEAP_DEF_CLUB_MAX: cheap keepers/defenders per club in a Bench Boost week")
+    parser.add_argument("--upside", type=float, help="risk.UPSIDE: weight on the ceiling (p90 - xp) for Bold / the rotation dial")
     parser.add_argument("--rebuy", action="store_true", help="price a bought-back player at today's price (live rule)")
     parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args()
@@ -363,6 +377,8 @@ def main() -> None:
     optimize.POOL_EXACT = args.pool_exact
     optimize.BB_CHEAP_DEF_CLUB_MAX = args.bb_club_max
     REBUY = args.rebuy
+    if args.upside is not None:
+        risk.UPSIDE = args.upside
     if args.gap is not None:
         optimize.MIP_GAP = args.gap
     optimize.JOINT_CHIPS = args.joint
@@ -399,8 +415,9 @@ def main() -> None:
                 label += f" chip bars x{scale}"
             print(f"{label} H={args.horizon}: " + " | ".join(
                 f"{r['season']} {r['points']:.0f} pts ({r['transfers']} transfers, {r['hits']} hits, "
-                f"{r['big']} GWs 80+, {r['poor']} GWs 40-)" for r in res)
-                + f" | total {sum(r['points'] for r in res):.0f} [{time.time() - t:.0f}s]"
+                f"{r['big']} GWs 80+, {r['poor']} GWs 40-, {r['above']:+.0f} vs field, {r['green']} green/{r['red']} red)" for r in res)
+                + f" | total {sum(r['points'] for r in res):.0f} vs-field {sum(r['above'] for r in res):+.0f}"
+                + f" green {sum(r['green'] for r in res)} red {sum(r['red'] for r in res)} [{time.time() - t:.0f}s]"
                 + f" solves={optimize.SOLVE_STATS['solves']} time-limited={optimize.SOLVE_STATS['time_limit']}", flush=True)
             for r in res:
                 if r["chips"]:
