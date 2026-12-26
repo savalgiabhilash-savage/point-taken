@@ -1850,6 +1850,16 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
     owned = [{"fpl_id": c["fpl_id"], "web_name": c["web_name"], "position": c["position"],
               "team_short": c["team_short"]} for c in current]
     universe = _bounded_universe(current, pool, xp_by_gw, list(gws) + list(scan or []), RULES.get("capv"))
+    if not plain:
+        # A style's shortlist alone can miss players a Balanced plan would pick, and the Balanced plan solved below
+        # (the style's cost and its fallback) must be the same plan a Balanced user gets (GW17: Bold's shortlist
+        # left out Rushworth and Mfuni, so its Balanced fallback Wildcard was +11.9 instead of +13.3). Add
+        # Balanced's own shortlist, ranked on plain expected points, then put the style's values back.
+        _set_horizon_xp(current + pool, xp_true, gws)
+        have = {u["fpl_id"] for u in universe}
+        universe = _canonical(universe + [p for p in _bounded_universe(current, pool, xp_true, list(gws) + list(scan or []))
+                                          if p["fpl_id"] not in have])
+        _set_horizon_xp(current + pool, xp_by_gw, gws)
     if FORCE["lock"] or FORCE["ban"]:
         # Locked players must be in the solver's pool; banned ones you don't own are dropped (owned ones stay so
         # the MILP can sell them).

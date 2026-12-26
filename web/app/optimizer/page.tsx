@@ -573,8 +573,8 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
             projected over the next {horizon} GWs vs simply holding your current squad (net of any hits).
           </span>
           {transfers?.risk && transfers.risk.profile !== "balanced" && transfers.risk.used === false ? (
-            <div className="mt-1 text-xs text-muted-foreground">
-              • Points first: your {styleLabel(planStyle(transfers.risk.profile))} style would have given up{" "}
+            <div className="mt-2 rounded-lg border border-brand/40 bg-brand-soft px-3 py-2 text-xs text-foreground">
+              <b>Why this is the same squad as Balanced:</b> your {styleLabel(planStyle(transfers.risk.profile))} style would have given up{" "}
               {Math.max(0, transfers.risk.cost_gw ?? 0).toFixed(1)} expected pts this GW ({Math.max(0, transfers.risk.cost_plan ?? 0).toFixed(1)} over the plan),
               more than 0.5 a GW, so this plan goes by expected points alone. Your style still decides close calls.
             </div>
