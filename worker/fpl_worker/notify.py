@@ -135,10 +135,10 @@ def watch_list(sb, uid: str) -> dict[int, str]:
     st = sb.table("user_team_state").select("picks").eq("user_id", uid).order("gw", desc=True).limit(1).execute().data
     for p in (st[0].get("picks") if st else None) or []:
         out[p["element"]] = "your squad"
-    run = sb.table("optimizer_runs").select("suggested_squad, transfers").eq("user_id", uid).limit(1).execute().data
+    run = sb.table("optimizer_runs").select("suggested_squad, transfers").eq("user_id", uid).order("created_at", desc=True).limit(1).execute().data
     if run:
         t = run[0].get("transfers") or {}
-        if t.get("chip_played") == "Free Hit":
+        if "Free Hit" in (t.get("chip_played"), t.get("chip_now")):
             for p in run[0].get("suggested_squad") or []:
                 out.setdefault(p["fpl_id"], "your Free Hit team")
         for step in t.get("path") or []:
@@ -168,7 +168,7 @@ def _next_deadline(sb) -> tuple[int, datetime] | None:
 def _plan(sb, uid: str) -> str | None:
     """The user's plan for the coming GW as one line ("Mbeumo → Le Fée · Bench Boost · captain Haaland"). None
     without a plan."""
-    run = sb.table("optimizer_runs").select("suggested_squad, transfers").eq("user_id", uid).limit(1).execute().data
+    run = sb.table("optimizer_runs").select("suggested_squad, transfers").eq("user_id", uid).order("created_at", desc=True).limit(1).execute().data
     if not run:
         return None
     t, squad = run[0].get("transfers") or {}, run[0].get("suggested_squad") or []
@@ -248,7 +248,7 @@ def confirm(sb, key: str) -> None:
 def _plan_state(sb, uid: str) -> tuple[dict, dict[int, dict]] | None:
     """What the saved plan tells the user to do this GW, as ids (kept in push_log to compare with the next run), and
     the plan's players for this GW by id. None without a plan."""
-    run = sb.table("optimizer_runs").select("gw, suggested_squad, transfers").eq("user_id", uid).limit(1).execute().data
+    run = sb.table("optimizer_runs").select("gw, suggested_squad, transfers").eq("user_id", uid).order("created_at", desc=True).limit(1).execute().data
     if not run:
         return None
     t, squad = run[0].get("transfers") or {}, run[0].get("suggested_squad") or []
@@ -347,7 +347,7 @@ def trial_ending(sb, key: str) -> None:
             continue
         if _logged(sb, uid, "trial"):
             continue
-        run = sb.table("optimizer_runs").select("expected_gain, horizon").eq("user_id", uid).limit(1).execute().data
+        run = sb.table("optimizer_runs").select("expected_gain, horizon").eq("user_id", uid).order("created_at", desc=True).limit(1).execute().data
         gain = run[0].get("expected_gain") if run else None
         h = run[0].get("horizon") if run else None
         body = (f"Your {h}-week plan is worth {gain:+.1f} projected points. Keep it, chips and the Planner with Pro."

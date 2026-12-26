@@ -28,7 +28,7 @@ export async function POST(req: Request) {
   }
   const who = await entryName(entry);
   if (!who) return Response.json({ error: `FPL has no team ${entry}.` }, { status: 404 });
-  const { error } = await sb.from("follows").upsert({ user_id: auth.user.id, entry_id: entry, manager: who.manager, team_name: who.team }, { onConflict: "user_id,entry_id" });
+  const { error } = await sb.from("follows").upsert({ user_id: auth.user.id, entry_id: entry, manager: who.manager, team_name: who.team }, { onConflict: "user_id,entry_id", ignoreDuplicates: true }); // no UPDATE policy: re-follow is a no-op
   if (error) return Response.json({ error: "Couldn't save (database migration 0045 needed?)." }, { status: 500 });
   return Response.json({ saved: true, entry, ...who });
 }

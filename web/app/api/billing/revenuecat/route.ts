@@ -47,7 +47,8 @@ export async function POST(req: Request) {
 
   const db = adminClient();
   const { error: dup } = await db.from("pay_events").insert({ id: `rc:${e.id}`, event: `revenuecat.${type}` });
-  if (dup) return new Response("duplicate", { status: 200 });
+  // Only a primary-key conflict means "already handled"; any other error must be retried.
+  if (dup) return dup.code === "23505" ? new Response("duplicate", { status: 200 }) : new Response("db error", { status: 500 });
   const fail = async (msg: string) => {
     await db.from("pay_events").delete().eq("id", `rc:${e.id}`); // let RevenueCat's retry try again
     return new Response(msg, { status: 500 });

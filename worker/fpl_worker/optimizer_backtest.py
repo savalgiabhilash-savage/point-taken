@@ -63,6 +63,7 @@ def projection_cube(season: str) -> pd.DataFrame:
 
 
 JITTER: int | None = None
+REBUY = False  # --rebuy: a sold player bought back costs today's price (live optimizer since 2026-12-26)
 # Doubles and blanks are announced only weeks ahead (cup ties), but the past-season data knows every one from the
 # start. Rounds this many GWs or more past the deadline are shown as single fixtures: a double's projection is
 # split per fixture and a blank gets the player's usual one-fixture value. None = off (the old, leaky replay).
@@ -192,6 +193,9 @@ def simulate(season: str, horizon: int = 5, verbose: bool = False, chips: bool =
             cur = int(price.get(e, buy_price[e]))
             sell[e] = buy_price[e] + (cur - buy_price[e]) // 2 if cur > buy_price[e] else cur
         current = [entry(e, sell[e], True) for e in owned]
+        if REBUY:
+            for c in current:
+                c["buy_cost"] = int(price.get(c["fpl_id"], c["cost"]))
         pool = [entry(int(e), int(price[e]), False) for e in now.index if int(e) not in owned]
         optimize._set_horizon_xp(current + pool, xp_by_gw, gws)
         universe = optimize._bounded_universe(current, pool, xp_by_gw, sorted({k for by in xp_by_gw.values() for k in by}),
@@ -340,6 +344,7 @@ def main() -> None:
     parser.add_argument("--gap", type=float, help="optimize.MIP_GAP: the path MILP's relative optimality gap")
     parser.add_argument("--pool-exact", action="store_true", help="optimize.POOL_EXACT: lossless pool instead of the top-N shortlist")
     parser.add_argument("--bb-club-max", type=int, help="optimize.BB_CHEAP_DEF_CLUB_MAX: cheap keepers/defenders per club in a Bench Boost week")
+    parser.add_argument("--rebuy", action="store_true", help="price a bought-back player at today's price (live rule)")
     parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args()
     global TOP_SHRINK, CUBE
@@ -351,12 +356,13 @@ def main() -> None:
     TOP_SHRINK = tuple(args.top_shrink) if args.top_shrink else None
     if args.hit_payback:
         optimize.HIT_PAYBACK_GWS = args.hit_payback
-    global JITTER, KNOWN_AHEAD
+    global JITTER, KNOWN_AHEAD, REBUY
     JITTER = args.jitter
     if args.known_ahead is not None:
         KNOWN_AHEAD = args.known_ahead or None
     optimize.POOL_EXACT = args.pool_exact
     optimize.BB_CHEAP_DEF_CLUB_MAX = args.bb_club_max
+    REBUY = args.rebuy
     if args.gap is not None:
         optimize.MIP_GAP = args.gap
     optimize.JOINT_CHIPS = args.joint

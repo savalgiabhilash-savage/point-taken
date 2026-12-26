@@ -52,10 +52,14 @@ export function OptimizeControls({
   const r = replayFor(horizon);
   const [msg, setMsg] = React.useState<string | null>(null);
 
-  // Poll optimizer_runs until a plan newer than the one on screen lands, then refresh the page.
+  // Poll optimizer_runs until a plan newer than the one on screen lands, then refresh the page. One poll at a
+  // time, stopped when the component unmounts (leaving the page no longer polls or toasts elsewhere).
+  const poll = React.useRef<ReturnType<typeof setInterval> | null>(null);
+  React.useEffect(() => () => { if (poll.current) clearInterval(poll.current); }, []);
   const follow = () => {
     const sb = createBrowserSupabase();
     const startedAt = Date.now();
+    if (poll.current) clearInterval(poll.current);
     const timer = setInterval(async () => {
       const { data: rows } = await sb
         .from("optimizer_runs")
@@ -77,6 +81,7 @@ export function OptimizeControls({
         setBusy(false);
       }
     }, 8_000);
+    poll.current = timer;
   };
 
   const optimize = async () => {

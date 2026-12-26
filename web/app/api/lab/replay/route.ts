@@ -1,6 +1,6 @@
 import { createServerSupabase } from "@/lib/supabase/server";
 import { triggerLabReplay } from "@/lib/reoptimize";
-import { proAccess } from "@/lib/billing";
+import { adminClient, proAccess } from "@/lib/billing";
 import { isOwnerUser } from "@/lib/owner";
 import { cleanDecisions } from "@/lib/model-lab";
 
@@ -35,7 +35,7 @@ export async function POST(req: Request) {
   if (error) return Response.json({ error: "Couldn't start." }, { status: 500 });
   const started = await triggerLabReplay(row.id as string);
   if (!started.ok) {
-    await sb.from("lab_replays").delete().eq("id", row.id);
+    await adminClient().from("lab_replays").delete().eq("id", row.id); // users have no DELETE policy on lab_replays
     return Response.json({ error: "Couldn't start the replay right now. Try again in a minute." }, { status: 502 });
   }
   return Response.json({ ok: true, id: row.id });

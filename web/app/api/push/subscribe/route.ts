@@ -1,4 +1,5 @@
 import { createServerSupabase } from "@/lib/supabase/server";
+import { adminClient } from "@/lib/billing";
 
 // Save (POST) or remove (DELETE) this device's push subscription, with the user's choices.
 // RLS keeps each user to their own rows.
@@ -11,6 +12,9 @@ export async function POST(req: Request) {
   const b = (await req.json().catch(() => ({}))) as Body;
   const s = b.subscription;
   if (!s?.endpoint || !s.keys?.p256dh || !s.keys?.auth) return Response.json({ error: "Invalid subscription." }, { status: 400 });
+  // A device signed in by someone else before: drop their row first (RLS would refuse to hand it over), so this
+  // device stops getting the previous account's alerts.
+  await adminClient().from("push_subscriptions").delete().eq("endpoint", s.endpoint).neq("user_id", auth.user.id);
   const { error } = await sb.from("push_subscriptions").upsert(
     { user_id: auth.user.id, endpoint: s.endpoint, p256dh: s.keys.p256dh, auth: s.keys.auth, deadline: b.deadline ?? true, injuries: b.injuries ?? true },
     { onConflict: "endpoint" },

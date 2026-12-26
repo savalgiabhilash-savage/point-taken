@@ -55,7 +55,8 @@ export async function POST(req: Request) {
 
   const eventId = req.headers.get("webhook-id")!;
   const { error: dup } = await db.from("pay_events").insert({ id: eventId, event: type });
-  if (dup) return new Response("duplicate", { status: 200 }); // already handled (primary-key conflict)
+  // Only a primary-key conflict means "already handled"; any other error (timeout, schema) must be retried.
+  if (dup) return dup.code === "23505" ? new Response("duplicate", { status: 200 }) : new Response("db error", { status: 500 });
   const fail = async (msg: string) => {
     await db.from("pay_events").delete().eq("id", eventId); // let Dodo's retry try again
     return new Response(msg, { status: 500 });
@@ -74,14 +75,17 @@ export async function POST(req: Request) {
     // When the event happened (the body's timestamp; the header's is the delivery attempt, newer on each retry).
     const sent = Number(req.headers.get("webhook-timestamp")) * 1000;
     const at = new Date(body.timestamp && !Number.isNaN(Date.parse(body.timestamp)) ? body.timestamp : sent);
-    const { data: last } = await db.from("billing").select("sub_event_at").eq("user_id", userId).maybeSingle();
+    const { data: last } = await db.from("billing").select("sub_event_at, pro_until, pro_status").eq("user_id", userId).maybeSingle();
     if (last?.sub_event_at && new Date(last.sub_event_at) > at) return new Response("stale", { status: 200 });
     row.sub_event_at = at.toISOString();
     // Active / renewed / past_due (card being retried) keep Pro to the next billing date; on_hold, paused,
     // cancelled, failed and expired end it now. (A cancel "at next billing date" stays active until then.)
     const keep = ["active", "past_due"].includes(d.status ?? "");
-    row.pro_until = keep && d.next_billing_date ? d.next_billing_date : new Date().toISOString();
-    row.pro_status = d.status ?? null;
+    const subUntil = keep && d.next_billing_date ? d.next_billing_date : new Date().toISOString();
+    // A paid Pro season pass (or a redeemed code) runs on its own end date: a monthly plan's event never cuts it short.
+    const pass = (last?.pro_status === "season" || last?.pro_status === "code") && last.pro_until && new Date(last.pro_until) > new Date(subUntil);
+    row.pro_until = pass ? last.pro_until : subUntil;
+    row.pro_status = pass ? last.pro_status : d.status ?? null;
     row.pay_subscription_id = d.subscription_id ?? null;
     row.pay_customer_id = d.customer?.customer_id ?? null;
     row.pay_source = "dodo";

@@ -59,6 +59,7 @@ type PathStep = {
   xi: number;
   added?: number; // projected pts of players in minus players out, over the rest of the plan
   net?: number; // added minus the real hit cost
+  chip?: string | null; // the chip played this GW ("Wildcard", "Bench Boost", ...)
 };
 
 type Chip = {
@@ -72,6 +73,7 @@ type Chip = {
   gw_type?: string; // "DGW" | "BGW" | "" — set once the season's doubles/blanks are announced
   plan_gw?: number | null; // the week the chip schedule plays it (null = hold)
   play_now?: boolean;
+  options?: { gw: number; in?: Move[]; out?: Move[] }[]; // per-week option; a Free Hit's in/out are its team's moves
 };
 
 type Transfers = {
@@ -181,12 +183,16 @@ const CHIP_KEY: Record<string, PlanChip> = { Wildcard: "wildcard", "Free Hit": "
 function pathPlan(path: PathStep[], chips: Chip[], base: number): Plan {
   const weeks: Plan["weeks"] = {};
   for (const step of path) {
-    const moves = pairByPosition(step.out, step.in).flatMap(([o, i]) => (i ? [{ out: o.fpl_id, in: i.fpl_id }] : []));
-    if (moves.length) weeks[String(step.gw)] = { moves };
+    // A Free Hit week has no moves in the path (the squad reverts next GW): use the Free Hit team's moves.
+    const fh = step.chip === "Free Hit" && !step.num ? chips.find((c) => c.chip === "Free Hit" && c.options?.some((o) => o.gw === step.gw))?.options?.find((o) => o.gw === step.gw) : undefined;
+    const moves = (fh ? pairByPosition(fh.out ?? [], fh.in ?? []) : pairByPosition(step.out, step.in)).flatMap(([o, i]) => (i ? [{ out: o.fpl_id, in: i.fpl_id }] : []));
+    // The path's own chip is the plan's (it covers both halves' chips; `chips` lists only the current half).
+    const chip = step.chip ? CHIP_KEY[step.chip] : undefined;
+    if (moves.length || chip) weeks[String(step.gw)] = chip ? { moves, chip } : { moves };
   }
   for (const c of chips) {
     const st = chipStatus(c);
-    if ((st === "now" || st === "planned") && c.plan_gw != null && CHIP_KEY[c.chip]) {
+    if ((st === "now" || st === "planned") && c.plan_gw != null && CHIP_KEY[c.chip] && !weeks[String(c.plan_gw)]?.chip) {
       weeks[String(c.plan_gw)] = { ...(weeks[String(c.plan_gw)] ?? { moves: [] }), chip: CHIP_KEY[c.chip] };
     }
   }
@@ -633,7 +639,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
           {captain ? <DecisionLines label={`Captain: ${captain.web_name}`} lines={captainLines(captain.fpl_id, pitchGw, altCaptain, info)} /> : null}
           {vice ? <DecisionLines label={`Vice: ${vice.web_name}`} lines={captainLines(vice.fpl_id, pitchGw, null, info, true)} /> : null}
           {thisWeek && thisWeek.num === 0 && !stale ? (
-            <DecisionLines label="Roll the transfer" lines={rollLines(starters.map((p) => p.fpl_id), thisWeek.gw, thisWeek.free, info)} />
+            <DecisionLines label="Roll the transfer" lines={rollLines(starters.map((p) => p.fpl_id), thisWeek.gw, Math.min(5, thisWeek.free + 1), info)} />
           ) : null}
         </div>
       </div>
@@ -655,7 +661,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
                     <span className="text-sm font-semibold">GW{step.gw}</span>
                     <span className="text-xs text-muted-foreground">
                       {step.num === 0
-                        ? `roll · ${step.free} FT banked`
+                        ? step.chip ? step.chip : `roll · ${Math.min(5, step.free + 1)} FT next GW`
                         : `${step.num} transfer${step.num === 1 ? "" : "s"}${
                             step.hits > 0 ? ` · −${step.hits * 4}` : ""
                           }${step.net != null ? ` · net ${step.net >= 0 ? "+" : ""}${step.net.toFixed(1)}` : ""}`}

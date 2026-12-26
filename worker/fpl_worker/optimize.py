@@ -441,9 +441,21 @@ def _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, ft_unlimited=
         if ids[i] in FORCE["lock"] or ids[i] in FORCE["ban"]:
             for g in range(H):
                 h.addConstr(own[i][g] == (1 if ids[i] in FORCE["lock"] else 0))
+    # Buy-backs: a player you own counts at his SELLING price only while you keep him. Once sold, buying him back
+    # costs today's price (2026-12-26: plans sold a risen player and bought him back at his old selling price, so
+    # later weeks overspent by £0.1-0.4m). kept[i][g] = still held since the start; own - kept = bought back.
+    rebuy = {i: universe[i]["buy_cost"] - cost[i] for i in range(n)
+             if init[i] and universe[i].get("buy_cost", cost[i]) > cost[i]}
+    kept = {i: [h.addBinary() for _ in range(H)] for i in rebuy}
+    for i, k in kept.items():
+        for g in range(H):
+            h.addConstr(k[g] <= own[i][g])
+            if g:
+                h.addConstr(k[g] <= k[g - 1])
     for g in range(H):
         h.addConstr(sum(own[i][g] for i in range(n)) == 15)
-        h.addConstr(sum(cost[i] * own[i][g] for i in range(n)) <= spend_cap)
+        h.addConstr(sum(cost[i] * own[i][g] for i in range(n))
+                    + sum(rebuy[i] * (own[i][g] - kept[i][g]) for i in rebuy) <= spend_cap)
         for P, q in SQUAD_QUOTA.items():
             h.addConstr(sum(own[i][g] for i in range(n) if pos[i] == P) == q)
         for t in teams:
@@ -563,11 +575,22 @@ def _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, ft_unlimited=
 
     idx = {u["fpl_id"]: i for i, u in enumerate(universe)}
     path, xi_by_gw, cap_by_gw, hits_total = [], [], [], 0
+    # Free transfers by FPL's rule, walked week by week: the solver's `free` only has to stay at or below the real
+    # count, so in weeks where it doesn't matter it can sit lower (2026-12-26: a plan showed 0 free after a 1-FT
+    # week, so "free transfers next week" read 1 instead of 2).
+    ft_now = ft0
     for g in range(H - tail):
         ins = [_slim(universe[i]) for i in range(n) if round(h.val(buy[i][g])) == 1]
         outs = [_slim(universe[i]) for i in range(n) if round(h.val(sell[i][g])) == 1]
         # FPL's rule, not the solver's slack variable: a hit is each transfer beyond the free ones.
-        hits_g = 0 if chip_at.get(g) == "Wildcard" else max(0, len(ins) - round(h.val(free[g])))
+        free_g = ft_now
+        hits_g = 0 if chip_at.get(g) in ("Wildcard", "Free Hit") else max(0, len(ins) - free_g)
+        if chip_at.get(g) in ("Wildcard", "Free Hit"):
+            pass                                   # the chip keeps your banked FTs
+        elif ft_unlimited and g == 0:
+            ft_now = 1                             # preseason: the in-season clock starts at 1
+        else:
+            ft_now = min(FT_CAP, max(0, free_g - len(ins)) + 1)
         # What this GW's moves are worth on their own: projected pts of the players coming in minus those going
         # out, over the rest of the plan, then minus the real hit cost. Shown on the Optimizer page.
         added = (sum(xp[i][gj] for i in range(n) if round(h.val(buy[i][g])) == 1 for gj in range(g, H))
@@ -589,7 +612,7 @@ def _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, ft_unlimited=
             "out": outs,
             "num": len(ins),
             "hits": hits_g,
-            "free": round(h.val(free[g])),
+            "free": free_g,
             "added": round(added, 1),
             "net": round(added - 4 * hits_g, 1),
             "xi": round(fh_val if chip_at.get(g) == "Free Hit" else xi_g + cap_g, 2),  # XI incl. captain double
@@ -1407,7 +1430,8 @@ def _played_chip(sb, user_id, gw: int, available: list[str] | None = None) -> st
     name = next((n for n, c in CHIP_CODES.items() if c == code), None)
     if available is not None and name and CHIP_CODES[name] not in available:
         return None  # already used: a stale or mistaken choice
-    return name if name and g == gw and chip_allowed(name, gw) else None
+    # No Lab chip rule here: a rule limits what the plan may suggest, never a chip the user has actually played.
+    return name if name and g == gw else None
 
 
 def _skipped_chip(sb, user_id, gw: int) -> str | None:
@@ -1846,6 +1870,7 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
             sell = {int(k): v for k, v in ((prev.get("transfers") or {}).get("sell") or {}).items()}
             print(f"  selling prices unavailable ({exc}); using {'the last plan' if sell else 'current'}'s prices")
     for c in current:
+        c["buy_cost"] = c["cost"]  # today's price: what buying him back costs once he's been sold
         c["cost"] = sell.get(c["fpl_id"], c["cost"])
     owned = [{"fpl_id": c["fpl_id"], "web_name": c["web_name"], "position": c["position"],
               "team_short": c["team_short"]} for c in current]
@@ -1956,6 +1981,9 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
     path = path_res["path"]
     captain = next((p for p in squad if p["is_captain"]), None)
 
+    # The plan's total in plain expected points, chips included (Bench Boost bench, Triple Captain's extra, the Free
+    # Hit team on its week), the same way the week view adds it up (2026-12-26: it left chip points out).
+    path_res["planned_pts"] = round(plain_value(path_res, xp_true, gws)[1], 1)
     # Value of the plan vs simply holding your current squad (no transfers) over the horizon.
     hold_pts = 0.0
     for g in gws:
@@ -2129,7 +2157,23 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
                objective="max_xpts_multiweek", horizon=len(gws), chip_reco=chips["reco"], user_id=user_id)
 
 
+_STARTED = datetime.now(timezone.utc)  # this process's start: a plan saved by another run after it is newer
+_WROTE: set = set()                     # users this process has already written
+
+
 def _write_run(sb, gw, squad, captain, transfers, gain, objective, horizon=5, chip_reco=None, user_id="me") -> None:
+    # A slower run (e.g. the 2-hourly all-users plan) must not replace a plan another run saved after this one read
+    # the user's settings (2026-12-26 audit): that newer plan reflects their latest change.
+    if user_id not in _WROTE:
+        try:
+            last = (sb.table("optimizer_runs").select("created_at").eq("user_id", user_id)
+                    .order("created_at", desc=True).limit(1).execute().data)
+            if last and datetime.fromisoformat(last[0]["created_at"].replace("Z", "+00:00")) > _STARTED:
+                print(f"\nA newer plan was saved for this user since this run started: not overwriting it.")
+                return
+        except Exception:  # noqa: BLE001 — never block a write on this check
+            pass
+    _WROTE.add(user_id)
     sb.table("optimizer_runs").delete().eq("user_id", user_id).execute()
     sb.table("optimizer_runs").insert(
         {

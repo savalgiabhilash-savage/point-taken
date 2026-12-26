@@ -9,7 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 type Move = { fpl_id: number; web_name: string; position: string; team_short: string };
 type SquadP = Move & { is_start: boolean; is_captain: boolean; is_vice?: boolean; bench_order?: number };
 type Step = { gw: number; in: Move[]; out: Move[]; num: number; hits: number; free: number; net?: number; chip?: string | null };
-type Chip = { chip: string; gw: number; gain: number; available: boolean; plan_gw?: number | null; play_now?: boolean };
+type Chip = { chip: string; gw: number; gain: number; available: boolean; plan_gw?: number | null; play_now?: boolean; options?: { gw: number; in?: Move[]; out?: Move[] }[] };
 
 /** What the plan asks for this GW, as one string: confirmed in FPL when it equals user_metadata.fpl_done.
  *  Same format as worker notify.py plan_sig. */
@@ -78,6 +78,9 @@ export async function loadThisWeek(sb: SupabaseClient, userId: string, currentId
 
   const captain = squad.find((p) => p.is_captain);
   const vice = squad.find((p) => p.is_vice);
+  // A Free Hit week has no transfers in the path (the squad reverts next GW): its moves are the Free Hit team's.
+  const fh = step?.chip === "Free Hit" ? (t.chips ?? []).find((c) => c.chip === "Free Hit")?.options?.find((o) => o.gw === gw) : undefined;
+  const chipWeek = step?.chip === "Wildcard" || step?.chip === "Free Hit";
   const bench = squad
     .filter((p) => !p.is_start)
     .sort((a, b) => (a.bench_order ?? 9) - (b.bench_order ?? 9))
@@ -87,9 +90,10 @@ export async function loadThisWeek(sb: SupabaseClient, userId: string, currentId
     gw,
     sig: planSig(gw, step, captain?.fpl_id),
     deadline: (dl?.deadline as string | undefined) ?? null,
-    swaps: step && step.num > 0 ? pairUp(step.out, step.in) : [],
+    swaps: fh?.in?.length ? pairUp(fh.out ?? [], fh.in) : step && step.num > 0 ? pairUp(step.out, step.in) : [],
     hits: step?.hits ?? 0,
-    freeAfter: step && step.num === 0 ? Math.min(5, (step.free ?? 0) + 1) : null,
+    // Wildcard / Free Hit keep your banked free transfers exactly (no +1 that week).
+    freeAfter: step && chipWeek ? step.free ?? 0 : step && step.num === 0 ? Math.min(5, (step.free ?? 0) + 1) : null,
     net: step?.net ?? null,
     captain: captain ? captain.web_name : null,
     vice: vice ? vice.web_name : null,

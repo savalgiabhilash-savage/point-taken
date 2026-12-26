@@ -17,7 +17,10 @@ export type CreditsState = {
 
 /** Pro features for the signed-in user (paywall gates). Fails open before migration 0030 (old, all-free app). */
 export async function proAccess(sb: SupabaseClient): Promise<{ access: boolean; state: CreditsState | null }> {
-  const state = await creditsState(sb);
+  const { data, error } = await sb.rpc("credits_state");
+  // Fail closed on a temporary error; only a database without credits_state at all (42883) means the old all-free app.
+  if (error) return { access: error.code === "42883", state: null };
+  const state = data as CreditsState;
   return { access: state?.access ?? true, state };
 }
 
@@ -44,7 +47,8 @@ export async function chargeFirst(sb: SupabaseClient, n: number): Promise<Credit
 /** Give back n credits charged by chargeFirst when the paid work then failed (service role: users can't call it). */
 export async function refundCredits(userId: string, n: number): Promise<void> {
   try {
-    await adminClient().rpc("refund_credits", { uid: userId, n });
+    const { error } = await adminClient().rpc("refund_credits", { uid: userId, n });
+    if (error) console.error("refund_credits failed", error.message);
   } catch (err) {
     console.error("refund_credits failed", err);
   }

@@ -102,7 +102,9 @@ export function simulate(d: PlanData, plan: Plan, byId: Map<number, PPlayer>): W
   const out: WeekState[] = [];
   d.gws.forEach((gw, gi) => {
     const wp = plan.weeks[String(gw)] ?? { moves: [] };
-    const chip = wp.chip ?? null;
+    // A chip saved for a week you no longer hold (e.g. played it in FPL since) is ignored, so it can't inflate the
+    // total. Only checked when FPL's chip list is known (an empty list could just mean not synced yet).
+    const chip = wp.chip && (!d.start.chips?.length || chipsFor(gw, d, plan).includes(wp.chip)) ? wp.chip : null;
     const before = { squad: [...squad], bank, original: new Set(original) };
     const cur = [...squad];
     let b = bank;
