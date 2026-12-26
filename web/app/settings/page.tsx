@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { FindIdGuide, TeamFinder } from "@/components/team-finder";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { TeamUpload } from "@/components/team-upload";
 import { toast } from "@/components/toast";
@@ -81,7 +82,7 @@ export default function SettingsPage() {
   const saveId = async () => {
     const n = parseInt(entryId, 10);
     if (!Number.isInteger(n) || n <= 0) {
-      setMsg("Enter a valid FPL entry ID (a number from your team URL).");
+      setMsg("Pick your team from the list, or enter its team ID or FPL link.");
       return;
     }
     setBusy(true);
@@ -163,16 +164,9 @@ export default function SettingsPage() {
               </div>
               {saved != null ? <span className="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-xs text-emerald-300">Connected · {saved}</span> : null}
             </div>
-            <label htmlFor="entry-id" className="mt-4 block text-xs font-medium uppercase tracking-wide text-muted-foreground">FPL entry ID</label>
-            <div className="mt-1.5 flex flex-wrap gap-2">
-              <input
-                id="entry-id"
-                inputMode="numeric"
-                value={entryId}
-                onChange={(e) => setEntryId(e.target.value)}
-                placeholder="e.g. 3429940"
-                className="h-11 min-w-0 flex-1 basis-40 rounded-xl border border-border bg-background px-4 text-base outline-none sm:text-sm focus:border-brand/60"
-              />
+            <label htmlFor="entry-id" className="mt-4 block text-xs font-medium uppercase tracking-wide text-muted-foreground">Your team: name, ID or link</label>
+            <div className="mt-1.5 flex flex-wrap items-start gap-2">
+              <TeamFinder id="entry-id" initial={saved != null ? String(saved) : ""} onResolve={(v) => setEntryId(v ? String(v) : "")} className="flex-1 basis-40" />
               <button onClick={saveId} disabled={busy} className="press h-11 rounded-md bg-grad glow px-4 text-sm font-bold uppercase tracking-wide hover:brightness-110 disabled:opacity-60">
                 Save
               </button>
@@ -182,9 +176,8 @@ export default function SettingsPage() {
                 </button>
               )}
             </div>
-            <p className="mt-1.5 text-xs text-muted-foreground">
-              From your team&apos;s URL on the FPL site: fantasy.premierleague.com/entry/<b>ID</b>/event/… Your team syncs every 2 hours on its own.
-            </p>
+            <div className="mt-2"><FindIdGuide /></div>
+            <p className="mt-1.5 text-xs text-muted-foreground">Your team syncs every 2 hours on its own.</p>
             {msg && <p className="mt-3 text-sm text-amber-600 dark:text-amber-500">{msg}</p>}
             <p className="mt-4 flex items-start gap-1.5 text-xs text-muted-foreground">
               <Lock className="mt-0.5 size-3.5 shrink-0 text-brand" />

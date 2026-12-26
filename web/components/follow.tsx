@@ -4,13 +4,14 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "@/components/toast";
+import { TeamFinder } from "@/components/team-finder";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { playerHref } from "@/lib/player-slug";
 import type { GapMove, GapPlayer, InfluencerRow } from "@/lib/follow";
 import { bestXi } from "@/lib/xi";
 import type { Plan } from "@/lib/planner";
 
-// Follow the experts (app/experts/page.tsx): follow / unfollow, add by team ID, and the gap check's "Plan these".
+// Follow the experts (app/experts/page.tsx): follow / unfollow, add by team name, ID or link, and the gap check's "Plan these".
 
 async function send(method: "POST" | "DELETE", entry: number) {
   const res = await fetch("/api/follows", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entry }) });
@@ -39,25 +40,25 @@ export function FollowButton({ entry, following, name }: { entry: number; follow
 
 export function AddTeam() {
   const router = useRouter();
-  const [id, setId] = React.useState("");
+  const [entry, setEntry] = React.useState<number | null>(null);
+  const [key, setKey] = React.useState(0); // remount the box to clear it after a follow
   const [busy, setBusy] = React.useState(false);
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
-    const entry = Number(id.trim());
-    if (!Number.isInteger(entry) || entry <= 0) return toast("Enter the team ID: the number in the team's FPL points page address.", "error");
+    if (!entry) return toast("Pick the team from the list, or enter its team ID or FPL link.", "error");
     setBusy(true);
     const r = await send("POST", entry);
     setBusy(false);
     if (!r.ok) return toast(r.error ?? "Couldn't follow.", "error");
     toast(`Following ${r.manager ?? `team ${entry}`}`);
-    setId("");
+    setKey((k) => k + 1);
     router.refresh();
   };
   return (
-    <form onSubmit={add} className="flex gap-2">
-      <input value={id} onChange={(e) => setId(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="FPL team ID"
-        aria-label="FPL team ID" className="min-h-9 w-36 rounded-md border border-border bg-background px-3 text-sm" />
-      <button type="submit" disabled={busy || !id} className="press min-h-9 rounded-md border border-brand bg-brand-soft px-3 text-xs font-semibold disabled:opacity-60">
+    <form onSubmit={add} className="flex w-full max-w-md items-start gap-2">
+      <TeamFinder key={key} placeholder="Team name, manager or ID" onResolve={setEntry} className="flex-1"
+        inputClassName="h-9 w-full min-w-0 rounded-md border border-border bg-background pl-9 pr-3 text-sm outline-none focus:border-brand/60" />
+      <button type="submit" disabled={busy || !entry} className="press h-9 rounded-md border border-brand bg-brand-soft px-3 text-xs font-semibold disabled:opacity-60">
         {busy ? "Checking…" : "Follow"}
       </button>
     </form>

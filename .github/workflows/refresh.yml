@@ -79,3 +79,8 @@ jobs:
       - name: Top 1,000 snapshot
         continue-on-error: true
         run: uv run python -m fpl_worker.experts --top
+
+      # 9) Team-name search index (migration 0049): once a day, the overall top 10,000 and users' mini-leagues.
+      - name: Team-name index
+        continue-on-error: true
+        run: uv run python -m fpl_worker.entries

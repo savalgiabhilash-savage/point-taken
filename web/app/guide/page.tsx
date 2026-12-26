@@ -47,7 +47,7 @@ const WHAT: Record<string, string> = {
   "/optimizer": "Your transfer plan: who to buy and sell, when to take a hit (Pro: several weeks ahead, the Planner, lock / ban)",
   "/chips": "The best week for each chip and the full case for it: fixtures targeted, every week compared, risks, and the moves it needs",
   "/leagues": "Your mini-leagues side by side (tick them in Settings, goal Beat my mini-league) and who helps or hurts you; how to move up past any manager, projected points and rank this week, rivals' captains and chips, your chance to win",
-  "/experts": "20 FPL experts ranked by our priority (sort by rank, record, squad strength, reach), and any FPL manager you follow (the overall top 50 or a team ID): their squad and captain, and a gap check of each difference from your team, what our model thinks it's worth and its hit; plan the ones you like; tap a name for their pitch and what they're saying for the coming weeks. Top 1,000: what the overall top 1,000 (or the experts) own, captain, buy and sell, with our verdict. Scoreboard: actual points for you, the experts, the top 1,000 and our Best XI (goal Follow top managers and FPL experts)",
+  "/experts": "20 FPL experts ranked by our priority (sort by rank, record, squad strength, reach), and any FPL manager you follow (the overall top 50, or search by team name or ID): their squad and captain, and a gap check of each difference from your team, what our model thinks it's worth and its hit; plan the ones you like; tap a name for their pitch and what they're saying for the coming weeks. Top 1,000: what the overall top 1,000 (or the experts) own, captain, buy and sell, with our verdict. Scoreboard: actual points for you, the experts, the top 1,000 and our Best XI (goal Follow top managers and FPL experts)",
   "/rate": "A score out of 100 for any team, its 3 weakest spots, and why each suggested move helps",
   "/review": "After each gameweek: your choices against the app's plan, in real points",
   "/players": "Every player, four ways: Projected points (tap one for why), Ceiling (who can score the most in any gameweek, or the next 3, 5, 7 or 8), In form (club by club) and Differentials (low-owned players we rate highly)",
@@ -105,7 +105,7 @@ const STATUS: { cls: string; label: string }[] = [
 
 export default function GuidePage() {
   const steps = [
-    { icon: ScanLine, t: "Connect your team", d: "Settings → FPL team: paste your team ID. Squad, bank, transfers and chips sync every 2 hours.", href: "/settings" },
+    { icon: ScanLine, t: "Connect your team", d: "Settings → FPL team: type your team name or your name and pick it, or paste your team ID or Points page link (\"How do I find my team ID?\" under the box shows where). Squad, bank, transfers and chips sync every 2 hours.", href: "/settings" },
     { icon: LineChart, t: "Check the projections", d: "Players → All players: points for every player and week. Tap the i on anyone to see why.", href: "/players" },
     { icon: Wand2, t: "Follow your plan", d: "Plan → Transfers: your moves, captain and chips, each with a reason and a risk.", href: "/optimizer" },
   ];

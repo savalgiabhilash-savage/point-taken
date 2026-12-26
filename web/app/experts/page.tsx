@@ -208,7 +208,7 @@ export default async function ExpertsPage({ searchParams }: { searchParams: Prom
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4">
         <div className="min-w-0">
           <h2 className="font-display text-lg">Follow a manager</h2>
-          <p className="text-xs text-muted-foreground">Following {following.size} of {limit}{access ? "" : ` (Pro: ${MAX_FOLLOWS})`}. The team ID is the number in their FPL points page address.</p>
+          <p className="text-xs text-muted-foreground">Following {following.size} of {limit}{access ? "" : ` (Pro: ${MAX_FOLLOWS})`}. Search by team or manager name, or paste their team ID or FPL link.</p>
         </div>
         <AddTeam />
       </section>

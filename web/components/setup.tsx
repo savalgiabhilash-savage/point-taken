@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, ChevronDown, Loader2 } from "lucide-react";
 import { LogoMark } from "@/components/nav";
 import { PlayStyleQuiz } from "@/components/play-style";
+import { TeamFinder, FindIdGuide } from "@/components/team-finder";
 import { TeamUpload } from "@/components/team-upload";
 import { asDials, asGoals, asLeagues, asNeeds, asRisk, styleOf, type Goal, type Need, type Style } from "@/lib/play-style";
 import { createBrowserSupabase } from "@/lib/supabase/client";
@@ -18,11 +19,6 @@ const STEPS = ["Your team", "Your style", "The tour"];
 const primary = "press inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-grad px-5 text-sm font-bold uppercase tracking-wide hover:brightness-110 disabled:opacity-60";
 const quiet = "inline-flex min-h-11 items-center px-2 text-sm text-muted-foreground hover:text-foreground disabled:opacity-60";
 
-/** The team ID from a pasted FPL link, or the number itself. */
-export function teamId(text: string): number | null {
-  const m = text.match(/entry\/(\d+)/) ?? text.trim().match(/^(\d+)$/);
-  return m && Number(m[1]) > 0 ? Number(m[1]) : null;
-}
 
 type State = { userId: string | null; team: number | null; style: Style; goals: Goal[]; needs: Need[]; leagues: number[]; quizDone: boolean };
 
@@ -114,7 +110,8 @@ export function Setup() {
 }
 
 function TeamStep({ s, onTeam, onNext }: { s: State; onTeam: (id: number | null) => void; onNext: () => void }) {
-  const [text, setText] = React.useState("");
+  const [found, setFound] = React.useState<number | null>(null);
+  const [boxKey, setBoxKey] = React.useState(0); // remount the box to clear it when changing team
   const [busy, setBusy] = React.useState(false);
   const [err, setErr] = React.useState<string | null>(null);
   const [msg, setMsg] = React.useState<string | null>(null);
@@ -123,8 +120,8 @@ function TeamStep({ s, onTeam, onNext }: { s: State; onTeam: (id: number | null)
 
   const connect = async (e: React.FormEvent) => {
     e.preventDefault();
-    const id = teamId(text);
-    if (!id) return setErr("That doesn't look like a team ID. Paste the link to your Points page, or just the number in it.");
+    const id = found;
+    if (!id) return setErr("Pick your team from the list, or paste the link to your Points page (or just the number in it).");
     setBusy(true);
     setErr(null);
     try {
@@ -161,7 +158,7 @@ function TeamStep({ s, onTeam, onNext }: { s: State; onTeam: (id: number | null)
           </div>
         </div>
         <div className="mt-4 flex items-center justify-between">
-          <button type="button" onClick={() => { setEditing(true); setText(""); }} className={quiet}>Not your team? Change it</button>
+          <button type="button" onClick={() => { setEditing(true); setBoxKey((k) => k + 1); }} className={quiet}>Not your team? Change it</button>
           <button type="button" onClick={onNext} className={primary}>Next</button>
         </div>
       </section>
@@ -173,29 +170,15 @@ function TeamStep({ s, onTeam, onNext }: { s: State; onTeam: (id: number | null)
       <h1 className="font-display text-3xl">Connect your FPL team</h1>
       <p className="mt-2 text-muted-foreground">So every transfer, captain and chip call is for your squad. No FPL password needed.</p>
       <form onSubmit={connect} className="mt-5 rounded-2xl border border-border bg-card p-4 sm:p-5">
-        <label htmlFor="setup-team" className="text-sm font-semibold">Your team link or ID</label>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <input
-            id="setup-team"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="Link or number"
-            autoComplete="off"
-            className="h-11 min-w-0 flex-1 basis-48 rounded-xl border border-border bg-background px-4 text-base outline-none focus:border-brand/60"
-          />
-          <button type="submit" disabled={busy || !text.trim()} className={`${primary} flex-1 sm:flex-none`}>
+        <label htmlFor="setup-team" className="text-sm font-semibold">Your team: name, ID or link</label>
+        <div className="mt-2 flex flex-wrap items-start gap-2">
+          <TeamFinder key={boxKey} id="setup-team" onResolve={(v) => { setFound(v); setErr(null); }} className="flex-1 basis-48" />
+          <button type="submit" disabled={busy || !found} className={`${primary} flex-1 sm:flex-none`}>
             {busy ? <><Loader2 className="size-4 animate-spin" aria-hidden />Connecting…</> : "Connect"}
           </button>
         </div>
         {err ? <p role="alert" className="mt-2 text-sm text-amber-700 dark:text-amber-300">{err}</p> : null}
-        <div className="mt-4 text-sm">
-          <p className="font-semibold">Where to find it</p>
-          <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-muted-foreground">
-            <li>Log in to the FPL website in a browser (not the FPL app)</li>
-            <li>Tap <b>Points</b></li>
-            <li>Copy the page&apos;s address. The number after <b>/entry/</b> is your ID</li>
-          </ol>
-        </div>
+        <div className="mt-3"><FindIdGuide /></div>
       </form>
       <details className="group mt-3 rounded-2xl border border-border bg-card">
         <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 text-sm [&::-webkit-details-marker]:hidden">
