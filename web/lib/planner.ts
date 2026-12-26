@@ -107,19 +107,28 @@ export function simulate(d: PlanData, plan: Plan, byId: Map<number, PPlayer>): W
     const cur = [...squad];
     let b = bank;
     const applied: Move[] = [];
-    let dropped = 0;
-    for (const m of wp.moves) {
-      const o = byId.get(m.out);
-      const i = byId.get(m.in);
-      const k = cur.indexOf(m.out);
-      if (!o || !i || k < 0 || cur.includes(m.in) || o.pos !== i.pos) { dropped++; continue; }
-      // FPL's 3-per-club limit (an earlier week's change can make a later move break it).
-      if (i.team !== o.team && cur.filter((id) => byId.get(id)?.team === i.team).length >= 3) { dropped++; continue; }
-      cur[k] = m.in;
-      b += sellPrice(m.out, d, byId, original) - i.price;
-      original.delete(m.out);
-      applied.push(m);
+    // A week's moves happen together in FPL, so a move that breaks the 3-per-club limit only because of the
+    // order they're listed in is tried again after the others (a Wildcard can swap a whole club's players).
+    let pending = [...wp.moves];
+    for (let progress = true; progress && pending.length; ) {
+      progress = false;
+      const left: Move[] = [];
+      for (const m of pending) {
+        const o = byId.get(m.out);
+        const i = byId.get(m.in);
+        const k = cur.indexOf(m.out);
+        if (!o || !i || k < 0 || cur.includes(m.in) || o.pos !== i.pos) { left.push(m); continue; }
+        // FPL's 3-per-club limit (an earlier week's change can make a later move break it).
+        if (i.team !== o.team && cur.filter((id) => byId.get(id)?.team === i.team).length >= 3) { left.push(m); continue; }
+        cur[k] = m.in;
+        b += sellPrice(m.out, d, byId, original) - i.price;
+        original.delete(m.out);
+        applied.push(m);
+        progress = true;
+      }
+      pending = left;
     }
+    const dropped = pending.length;
     const free = chip === "wildcard" || chip === "freehit";
     const used = applied.length;
     const hits = free ? 0 : Math.max(0, used - ft);

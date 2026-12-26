@@ -291,8 +291,15 @@ function ChipPlayed({
   if (!options.length) return null;
   return (
     <div id="chip" className="mt-3 scroll-mt-32">
+      {!cur && !skipped ? (
+        <p className="mb-2 text-sm">
+          <span className="text-muted-foreground">The plan&apos;s chip call for GW{gw}: </span>
+          <b>{planNow ? `play ${planNow.chip}` : "no chip"}</b>
+          <span className="text-muted-foreground">. It&apos;s already in the plan, so you don&apos;t need to tap anything below.</span>
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Chip for GW{gw}</span>
+        <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Plan around a different chip (optional)</span>
         <div className="flex flex-wrap gap-1.5">
           {[[null, "None"] as [string | null, string], ...options].map(([k, label]) => (
             <button
@@ -311,7 +318,7 @@ function ChipPlayed({
         </div>
       </div>
       <p className="mt-1 text-xs text-muted-foreground">
-        {cur ? `Your plan is built around ${nameOf(cur)}. Tap it again to take it off.` : "Pick a chip to build the plan around it. Nothing changes in FPL until you play it there."}
+        {cur ? `Your plan is built around ${nameOf(cur)}. Tap it again to take it off.` : "Only for a chip the plan didn't pick, or one you've already played in FPL. This doesn't play anything in FPL."}
       </p>
       {!cur && skipped ? (
         <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -322,7 +329,7 @@ function ChipPlayed({
         </p>
       ) : !cur && planCode ? (
         <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          <span>The plan plays {planNow!.chip} in GW{gw}.</span>
+          <span>Don&apos;t want {planNow!.chip} yet?</span>
           <button type="button" disabled={disabled} onClick={() => saveSkip(planCode)} className="min-h-9 rounded-md border border-border px-3 text-xs hover:bg-muted disabled:opacity-60">
             Not this week
           </button>

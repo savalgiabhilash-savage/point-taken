@@ -7,6 +7,7 @@ import { LogoMark } from "@/components/nav";
 import { PlayStyleQuiz } from "@/components/play-style";
 import { TeamFinder, FindIdGuide } from "@/components/team-finder";
 import { TeamUpload } from "@/components/team-upload";
+import { FirstPlan } from "@/components/first-plan";
 import { asDials, asGoals, asLeagues, asNeeds, asRisk, styleOf, type Goal, type Need, type Style } from "@/lib/play-style";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { startTour } from "@/lib/tour";
@@ -15,7 +16,7 @@ import { LATEST_RELEASE, SETUP_SEEN, openWalkthrough } from "@/lib/walkthrough";
 // First-time setup (PT-26): connect a team, answer the interview, take the guided tour (components/tour.tsx). Every step can be skipped,
 // and leaving halfway is fine: the "Finish setting up" card (walkthrough.tsx) returns to the first step not done.
 
-const STEPS = ["Your team", "Your style", "The tour"];
+const STEPS = ["Your team", "Your style", "Your plan"];
 const primary = "press inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-grad px-5 text-sm font-bold uppercase tracking-wide hover:brightness-110 disabled:opacity-60";
 const quiet = "inline-flex min-h-11 items-center px-2 text-sm text-muted-foreground hover:text-foreground disabled:opacity-60";
 
@@ -44,13 +45,13 @@ export function Setup() {
     })();
   }, [router]);
 
-  const finish = async (tour: boolean) => {
+  const finish = async (tour: boolean, dest = "/team") => {
     if (s?.userId) {
       try { await createBrowserSupabase().auth.updateUser({ data: { onboarded: true, seen_release: LATEST_RELEASE } }); } catch {}
       openWalkthrough("done");
     }
     if (tour) startTour();
-    router.push("/team");
+    router.push(dest);
   };
 
   return (
@@ -95,12 +96,19 @@ export function Setup() {
             </section>
           ) : (
             <section>
-              <h1 className="font-display text-3xl">Take a look around</h1>
-              <p className="mt-2 text-muted-foreground">We&apos;ll open each part of the app with you and say what it&apos;s for, one popup at a time. Stop whenever you like, and take it again from More.</p>
-              <button type="button" onClick={() => finish(true)} className={`${primary} mt-6 w-full`}>Start the tour</button>
+              <h1 className="font-display text-3xl">Your first plan</h1>
+              {s.team != null && s.userId ? <div className="mt-4"><FirstPlan userId={s.userId} /></div> : null}
+              <h2 className="mt-6 font-semibold">What to do each week</h2>
+              <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm text-muted-foreground [&_b]:text-foreground">
+                <li>Open <b>My Team</b>. The <b>This week</b> checklist lists everything to set: transfers, captain, chip and bench order.</li>
+                <li>Make those changes in the <b>FPL app or website</b> before the deadline. We can&apos;t change your FPL team for you.</li>
+                <li>Tap <b>Yes, done in FPL</b> at the bottom of the checklist. We&apos;ll remind you before the deadline if you haven&apos;t.</li>
+                <li>Playing a chip? The checklist says which one, if any. It&apos;s already in the plan; there&apos;s nothing to tap here first.</li>
+              </ol>
+              <button type="button" onClick={() => finish(false, "/team#this-week")} className={`${primary} mt-6 w-full`}>Show my checklist</button>
               <div className="mt-4 flex items-center justify-between">
                 <button type="button" onClick={() => setStep(1)} className={quiet}><ArrowLeft className="mr-1 size-4" />Back</button>
-                <button type="button" onClick={() => finish(false)} className={quiet}>Skip the tour</button>
+                <button type="button" onClick={() => finish(true)} className={quiet}>Take the app tour instead</button>
               </div>
             </section>
           )}

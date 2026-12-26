@@ -18,10 +18,11 @@ on:
         default: ""
 
 concurrency:
-  # Per-user, so one user's optimize doesn't cancel another's; repeated triggers for the same user
-  # supersede the stale one.
+  # Per-user, so one user's optimize doesn't cancel another's. A run in progress finishes (a new user's first
+  # plan isn't thrown away when they save their play style a minute later); the newest trigger waits and runs
+  # next, and GitHub drops any older one still waiting.
   group: fpl-optimize-${{ github.event.inputs.user_id || 'all' }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   optimize:

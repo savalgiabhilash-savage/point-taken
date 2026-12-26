@@ -536,7 +536,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
         {planData && path ? (
           <PlanWeeks
             data={planData}
-            initial={pathPlan(path, [], planData.gws[0])}
+            initial={pathPlan(path, chips ?? [], planData.gws[0])}
             week0={stale ? null : {
               start: starters.map((p) => p.fpl_id),
               bench: bench.map((p) => p.fpl_id),

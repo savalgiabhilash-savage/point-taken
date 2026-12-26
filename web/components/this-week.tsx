@@ -47,7 +47,7 @@ export function ThisWeekCard({ w, fplDone = null }: { w: ThisWeek; fplDone?: str
       detail: w.swaps.length ? (
         <ul className="space-y-0.5">
           {w.swaps.map((s) => <li key={s.out}>• {s.out} → <b>{s.in ?? "—"}</b></li>)}
-          <li className="text-muted-foreground">• {w.hits > 0 ? `Costs a −${w.hits * 4} pt hit` : "Within your free transfers"}{w.net != null ? ` · net ${w.net >= 0 ? "+" : ""}${w.net.toFixed(1)} pts over the plan` : ""}</li>
+          <li className="text-muted-foreground">• {w.chip && /wildcard|free hit/i.test(w.chip.name) ? `Free with the ${w.chip.name}: play it first, then make these` : w.hits > 0 ? `Costs a −${w.hits * 4} pt hit` : "Within your free transfers"}{w.net != null ? ` · net ${w.net >= 0 ? "+" : ""}${w.net.toFixed(1)} pts over the plan` : ""}</li>
         </ul>
       ) : (
         <>• Keep your free transfer{w.freeAfter != null ? `: ${w.freeAfter} available next GW` : ""}</>
@@ -79,17 +79,24 @@ export function ThisWeekCard({ w, fplDone = null }: { w: ThisWeek; fplDone?: str
       detail: <>• {w.bench.map((b, i) => `${i + 1}. ${b}`).join(" · ") || "—"}</>,
     },
   ];
+  // A Wildcard or Free Hit is played before the transfers, so it goes first.
+  if (w.chip && /wildcard|free hit/i.test(w.chip.name)) {
+    const i = items.findIndex((x) => x.id === "chip");
+    items.unshift(...items.splice(i, 1));
+    items[0].detail = <>• In FPL: open <b>Transfers</b>, tap <b>Play {w.chip.name}</b> and confirm. Then make the transfers below; they cost nothing.{items[0].detail}</>;
+  }
   const on = (id: string) => confirmed || !!done[id];
   const ticked = items.filter((i) => on(i.id)).length;
 
   return (
-    <section data-tour="this-week" className="mt-6 overflow-hidden rounded-xl border border-border bg-card">
+    <section id="this-week" data-tour="this-week" className="mt-6 scroll-mt-20 overflow-hidden rounded-xl border border-border bg-card">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
         <div>
           <span className="inline-block -skew-x-12 bg-grad px-2 py-0.5">
             <span className="inline-block skew-x-12 text-[11px] font-bold uppercase tracking-[0.16em]">This week</span>
           </span>
           <h2 className="mt-1 font-display text-xl">GW{w.gw} checklist</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">Set these in the FPL app or website before the deadline, then tap &quot;Yes, done in FPL&quot;.</p>
           <ModelUsed name={w.model} className="mt-1.5" />
         </div>
         <div className="text-right text-sm">
