@@ -1,7 +1,7 @@
 # Season replay of the transfer optimizer (worker/fpl_worker/optimizer_backtest.py) with the live settings
 # (8-GW plan, chips planned with the transfers), one job per season and setting. Started by hand to test an
 # optimizer change before it ships. Projection cubes come from Supabase Storage (bucket "replay", prefix optcube_<base_cube|cand_cube>/,
-# default = the current MODEL_VERSION, e.g. optcube_rules-v9/, rebuilt 25 Dec; optcube_gaptest/ is the stale 2 Nov rules-v8 set).
+# default = the current MODEL_VERSION, e.g. optcube_rules-v9/, rebuilt 27 Dec with MINUTES_LAST_WEIGHT 1.5 (25 Dec set kept as optcube_rules-v9-pre-h5/); optcube_gaptest/ is the stale 2 Nov rules-v8 set).
 # A model test uploads cubes built with the test setting and passes them as cand_cube.
 # Requires repo secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
 name: opt-replay

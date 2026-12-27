@@ -67,6 +67,8 @@ LAST_GW = 38
 MINUTES_WINDOW = 8          # most recent finished gameweeks used
 RESET_MIN_GAMES = 3         # games under a new manager before minutes are judged on those games alone
 MINUTES_HALF_LIFE = 3.0     # a gameweek's weight halves every 3 GWs back
+MINUTES_LAST_WEIGHT = 1.5   # the latest GW counts 1.5x on top of the decay (H5, shipped 2026-12-27: a return or a drop shows
+                            # faster; RMSE 1.969 -> 1.957, top-20 5.092 -> 5.116, replay 7,047 -> 7,065 on 4 paths)
 PRIOR_GAMES = 0.5           # last season's start rate counts as half a game of evidence (tuned on 2023-24)
 SHAPE_K = 3.0               # shrink minutes-shape rates toward the defaults by 3 virtual games
 START_MINS_DEFAULT = 85.0   # minutes when starting
@@ -138,7 +140,7 @@ def minutes_profile(history: list[dict], last_minutes: float | None, fallback_pr
     w_start = start_min = start_60 = 0.0
     w_bench = w_cameo = cameo_min = 0.0
     for h in history:
-        w = 0.5 ** (h["age"] / MINUTES_HALF_LIFE)
+        w = 0.5 ** (h["age"] / MINUTES_HALF_LIFE) * (MINUTES_LAST_WEIGHT if h["age"] == 0 else 1.0)
         games, starts, mins = h["games"], h["starts"], h["minutes"]
         wg += w * games
         ws += w * starts
