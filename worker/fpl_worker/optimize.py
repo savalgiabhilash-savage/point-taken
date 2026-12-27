@@ -19,6 +19,7 @@ approximated by current price (exact preseason). Results are written to optimize
 from __future__ import annotations
 
 import argparse
+import json
 from collections import defaultdict
 from datetime import datetime, timezone
 
@@ -29,6 +30,8 @@ from . import chip_case, db
 from .fpl_client import FplClient
 from .model import LAST_GW, MODEL_VERSION
 from . import risk
+from . import chase
+import math
 from . import model_lab
 from .sync_team import CHIP_HALF_END, selling_prices
 from .active_users import active_profiles
@@ -1491,6 +1494,110 @@ def _style_alt(sb, style_plan: dict, bal_plan: dict, xp: dict, gw: int) -> dict:
             "moves": style_plan["path"][0]["num"], "hits": style_plan["path"][0]["hits"]}
 
 
+TEST = {"rival": None, "dry": False}  # --rival / --dry-run (testing): a rival for any user, and nothing written
+
+
+def _rival_chase(sb, user_id) -> dict | None:
+    """Chase a rival (Rivals -> How to move up; web/app/api/rival-chase): user_metadata.rival = {"entry", "name"}.
+    Stays on until the user stops it."""
+    if TEST["rival"]:
+        return {"entry": TEST["rival"], "name": f"Team {TEST['rival']}"}
+    if user_id == "me" or CAPTURE.get("on"):
+        return None
+    try:
+        meta = sb.auth.admin.get_user_by_id(user_id).user.user_metadata or {}
+    except Exception:  # noqa: BLE001 — no auth row (test user)
+        return None
+    r = meta.get("rival") or {}
+    return r if isinstance(r.get("entry"), int) and not isinstance(r.get("entry"), bool) else None
+
+
+def _sd_by_gw(sb, gws: list[int]) -> dict:
+    """pid -> gw -> sd of his points, from the stored simulated range (p10, p90); a missing range is fitted from
+    expected points per position (risk.fitted_range)."""
+    pos = {p["fpl_id"]: p["position"] for p in sb.table("players").select("fpl_id, position").execute().data}
+    out, frm = {}, 0
+    while True:
+        rows = (sb.table("projections").select("player_id, gw, x_pts, components->range")
+                .eq("model_version", MODEL_VERSION).gte("gw", min(gws)).lte("gw", max(gws))
+                .order("player_id").order("gw").range(frm, frm + 999).execute().data)
+        for r in rows:
+            rg = r.get("range") or {}
+            lo, hi = rg.get("p10"), rg.get("p90")
+            if lo is None or hi is None:
+                if r["player_id"] not in pos:
+                    continue
+                lo, hi = risk.fitted_range(float(r["x_pts"] or 0.0), pos[r["player_id"]])
+            out.setdefault(r["player_id"], {})[r["gw"]] = chase.sd_of(float(lo), float(hi))
+        if len(rows) < 1000:
+            return out
+        frm += 1000
+
+
+def _chase(sb, cfg: dict, my_entry: int, gws: list[int], scan, values: dict, xp_true: dict, base: dict, solve,
+           style_dials: dict):
+    """(info, plan or None, values or None): the chase plan (chase.py) next to the plan it replaces, its cost in plain
+    expected points and the chance to finish above the rival with each."""
+    g0 = gws[0]
+    if g0 <= 1:
+        return None, None, None
+    with FplClient() as c:
+        picks = c._get(f"entry/{cfg['entry']}/event/{g0 - 1}/picks/")
+        if picks.get("active_chip") == "freehit" and g0 > 2:  # the team they go back to
+            picks = c._get(f"entry/{cfg['entry']}/event/{g0 - 2}/picks/")
+        theirs = c._get(f"entry/{cfg['entry']}/").get("summary_overall_points") or 0
+        mine = c._get(f"entry/{my_entry}/").get("summary_overall_points") or 0
+    rival15 = [p["element"] for p in picks["picks"]]
+    behind = theirs - mine
+    meta = {r["fpl_id"]: r for r in sb.table("players").select("fpl_id, web_name, position").in_("fpl_id", rival15).execute().data}
+    allg = list(gws) + list(scan or [])
+    sd = _sd_by_gw(sb, allg)
+    sd0 = {pid: by.get(g0, 0.0) for pid, by in sd.items()}
+    riv = [{"fpl_id": i, "web_name": meta[i]["web_name"], "position": meta[i]["position"]} for i in rival15 if i in meta]
+    _, rxi, _ = _best_xi(_owned_at_gw(riv, xp_true, g0))
+    rxi_ids = [p["fpl_id"] for p in rxi]
+    rcap = max(rxi, key=lambda p: p["xp"]) if rxi else None  # their likely captain: their top projection
+
+    def wv(plan):
+        sq = plan["gw0_squad"]
+        return chase.week_var([p["fpl_id"] for p in sq if p["is_start"]],
+                              next((p["fpl_id"] for p in sq if p["is_captain"]), None),
+                              rxi_ids, rcap["fpl_id"] if rcap else None, sd0)
+
+    def shared(plan):
+        return sum(1 for p in plan["gw0_squad"] if p["is_start"] and p["fpl_id"] in set(rival15))
+
+    weeks = LAST_GW - g0 + 1
+    v0 = wv(base)
+    z, sigma = chase.tilt(behind, weeks, v0)
+    info = {"entry": cfg["entry"], "name": cfg.get("name") or f"Team {cfg['entry']}", "behind": behind,
+            "gws_left": weeks, "z": round(z, 2), "sigma": round(sigma, 1),
+            "chance_before": round(chance_p := chase.chance(behind, 0.0, sigma), 3),
+            "rival_captain": rcap["web_name"] if rcap else None, "shared_before": shared(base)}
+    print(f"  Chasing {info['name']}: {'behind' if behind > 0 else 'ahead'} by {abs(behind)} with {weeks} GWs left "
+          f"(sd {sigma:.0f}, z {z:+.2f}); chance to finish above them {chance_p:.0%}")
+    if abs(z) < chase.MIN_Z:
+        info.update(cost_gw=0.0, cost_plan=0.0, chance_after=info["chance_before"], shared_after=info["shared_before"],
+                    changed=False)
+        return info, None, None
+    cvals = chase.values(values, sd, set(rival15), z, sigma, set(allg))
+    res = solve(cvals, style_dials)
+    _restate(res, xp_true, gws)
+    (b0, bt), (r0, rt) = plain_value(base, xp_true, gws), plain_value(res, xp_true, gws)
+    cost_plan = max(0.0, bt - rt)
+    sigma2 = math.sqrt(max(1e-9, len(gws) * wv(res) + max(0, weeks - len(gws)) * v0))
+    alt = _style_alt(sb, res, base, xp_true, g0)
+    for k in ("style_only", "balanced_only"):
+        for p in alt[k]:
+            p["rival"] = p["fpl_id"] in set(rival15)
+    info.update(cost_gw=round(b0 - r0, 1), cost_plan=round(bt - rt, 1),
+                chance_after=round(chase.chance(behind, cost_plan, sigma2), 3), shared_after=shared(res),
+                changed=bool(alt["style_only"] or alt["captain"] != alt["balanced_captain"]), alt=alt)
+    print(f"  chase plan: costs {info['cost_gw']:+.1f} this GW, {info['cost_plan']:+.1f} over the plan; chance "
+          f"{info['chance_before']:.0%} -> {info['chance_after']:.0%}")
+    return info, res, cvals
+
+
 def _profile_values(sb, xp_by_gw: dict, gws: list[int], profile) -> dict:
     """xp_by_gw with every player-GW in `gws` replaced by the profile's value (risk.py): his stored range
     (p10, p90), start chance and ownership."""
@@ -2008,6 +2115,19 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
             path_res, xp_by_gw, plain = bal, xp_true, True
             if not RULES.get("captain"):
                 RULES.pop("capv", None)
+    # Chase a rival (chase.py): on top of the plan above, when the user has chosen a rival to pass.
+    chase_cfg = _rival_chase(sb, user_id) if ft is not None and state["fpl_entry_id"] else None
+    if chase_cfg and chase_cfg["entry"] != state["fpl_entry_id"]:
+        try:
+            cinfo, cres, cvals = _chase(sb, chase_cfg, state["fpl_entry_id"], list(gws), scan, xp_by_gw, xp_true,
+                                        path_res, solve, risk.dials_of("balanced") if plain else dials)
+        except Exception as exc:  # noqa: BLE001 — the chase must never cost the user their plan
+            print(f"  rival chase skipped ({exc.__class__.__name__}: {exc})")
+            cinfo, cres = None, None
+        if cinfo:
+            risk_info["chase"] = cinfo
+        if cres is not None:
+            path_res, xp_by_gw, plain = cres, cvals, False
     if played == "Free Hit" and path_res.get("fh_squad") and not CAPTURE.get("on"):
         prev = _last_free_hit(sb, user_id, gws[0], dials)
         if prev:
@@ -2210,6 +2330,9 @@ _WROTE: set = set()                     # users this process has already written
 
 
 def _write_run(sb, gw, squad, captain, transfers, gain, objective, horizon=5, chip_reco=None, user_id="me") -> None:
+    if TEST["dry"]:
+        print("\n--dry-run: nothing written. risk:", json.dumps((transfers or {}).get("risk") if isinstance(transfers, dict) else None)[:3000])
+        return
     # Overlapping runs: the one that STARTED later read the user's latest settings, so it wins. A slower run (e.g. the
     # 2-hourly all-users plan) that started earlier must not replace it (2026-12-26 audit). Each plan stores its run's
     # start time; plans without one (older code) never block a write.
@@ -2272,7 +2395,10 @@ def main() -> None:
                         help="number of upcoming GWs to plan over (default: the user's last choice, else 5)")
     parser.add_argument("--user", default=None, help="optimize a single user id (default: every user)")
     parser.add_argument("--risk", choices=risk.PROFILES, default=None, help="override the users' risk profile (testing)")
+    parser.add_argument("--rival", type=int, default=None, help="chase this FPL entry for the user (testing)")
+    parser.add_argument("--dry-run", action="store_true", help="plan but write nothing (testing)")
     args = parser.parse_args()
+    TEST.update(rival=args.rival, dry=args.dry_run)
     load_dotenv()
     sb = db.get_client()
     if args.fresh:

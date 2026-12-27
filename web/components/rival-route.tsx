@@ -6,6 +6,7 @@ import { ArrowRight, Crown, Repeat2, Shield, Swords, TrendingUp } from "lucide-r
 import type { Route, RoutePlayer } from "@/lib/rival-route";
 import type { RivalRow } from "@/lib/rivals";
 import { playerHref } from "@/lib/player-slug";
+import { ChaseButton } from "@/components/rival-chase";
 
 // Rivals → "How to move up" (lib/rival-route.ts): the gap, what to do this week, then the two squads' differences.
 
@@ -42,7 +43,7 @@ function Diff({ title, list, tone }: { title: string; list: RoutePlayer[]; tone:
   );
 }
 
-export function RivalRoute({ r, rows, leagueId, nextGw, gwsLeft }: { r: Route; rows: RivalRow[]; leagueId: number; nextGw: number; gwsLeft: number }) {
+export function RivalRoute({ r, rows, leagueId, nextGw, gwsLeft, chasing }: { r: Route; rows: RivalRow[]; leagueId: number; nextGw: number; gwsLeft: number; chasing: { entry: number; name: string | null } | null }) {
   const name = r.target.team;
   const gap = Math.abs(r.target.gap);
   const next = r.meNext - r.themNext;
@@ -71,6 +72,8 @@ export function RivalRoute({ r, rows, leagueId, nextGw, gwsLeft }: { r: Route; r
           </div>
         ))}
       </div>
+
+      <ChaseButton entry={r.target.entry} name={name} chasing={chasing} />
 
       <ol className="mt-3">
         {c ? (

@@ -15,6 +15,7 @@ import { RECOMMENDED_HORIZON } from "@/lib/horizon";
 import { asDials, asRisk, savedCustom, DIALS, styleBlurb, styleLabel, styleOf, type Dials, type Style } from "@/lib/play-style";
 import { StyleRecommendation } from "@/components/play-style";
 import { StyleVersion, type StyleAlt } from "@/components/style-version";
+import { ChasePanel, type ChaseInfo } from "@/components/rival-chase";
 import { PlanWeeks } from "@/components/planner";
 import { loadPlanData } from "@/lib/planner-data";
 import { current, type Chip as PlanChip, type Plan } from "@/lib/planner";
@@ -95,7 +96,7 @@ type Transfers = {
   sell?: Record<string, number>; // selling price of each owned player (tenths of £m)
   fh_kept?: number | null; // Free Hit team kept from the last update: xPts a reshuffle would add
   risk?: { profile: string; dials?: unknown; cost_gw?: number; cost_plan?: number; balanced_captain?: string | null; used?: boolean;
-    forced?: boolean; alt?: StyleAlt }; // forced = "Use my style this week"; alt = the style's own squad when it fell back
+    forced?: boolean; alt?: StyleAlt; chase?: ChaseInfo }; // chase = Chase a rival (worker chase.py) // forced = "Use my style this week"; alt = the style's own squad when it fell back
   forced?: { lock: number[]; ban: number[]; ignored: boolean };
 };
 
@@ -598,6 +599,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
               <BecauseLine dials={asDials(transfers.risk.dials, "balanced")} />
             </div>
           ) : null}
+          {transfers?.risk?.chase ? <ChasePanel c={transfers.risk.chase} /> : null}
           {transfers?.fh_kept != null ? (
             <div className="mt-1 text-xs text-muted-foreground">
               • Free Hit team kept from the last update: a fresh pick would add {transfers.fh_kept.toFixed(2)} expected pts, under the

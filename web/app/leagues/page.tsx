@@ -43,6 +43,12 @@ function Players({ title, sub, list }: { title: string; sub: string; list: KeyPl
   );
 }
 
+// Chase a rival: the manager the user's plan is chasing (user_metadata.rival, api/rival-chase), if any.
+function chasingOf(meta: Record<string, unknown> | undefined): { entry: number; name: string | null } | null {
+  const r = meta?.rival as { entry?: unknown; name?: unknown } | null | undefined;
+  return r && typeof r.entry === "number" ? { entry: r.entry, name: typeof r.name === "string" ? r.name : null } : null;
+}
+
 export default async function LeaguesPage({ searchParams }: { searchParams: Promise<{ l?: string; t?: string }> }) {
   const sp = await searchParams;
   const sb = await createServerSupabase();
@@ -129,7 +135,7 @@ export default async function LeaguesPage({ searchParams }: { searchParams: Prom
         ))}
       </section>
 
-      {access && view.route ? <RivalRoute r={view.route} rows={view.rows} leagueId={view.league.id} nextGw={view.nextGw} gwsLeft={view.gwsLeft} /> : null}
+      {access && view.route ? <RivalRoute r={view.route} rows={view.rows} leagueId={view.league.id} nextGw={view.nextGw} gwsLeft={view.gwsLeft} chasing={chasingOf(auth.user?.user_metadata)} /> : null}
 
       <section data-tour="league-table" className="mt-6 overflow-x-auto rounded-2xl border border-border">
         <table className="w-full min-w-[760px] text-sm">

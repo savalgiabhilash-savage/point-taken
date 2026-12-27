@@ -16,6 +16,15 @@ on:
         description: "Optimize a single user id (blank = every user)"
         required: false
         default: ""
+      rival:
+        description: "Testing: chase this FPL entry (blank = each user's own choice)"
+        required: false
+        default: ""
+      dry_run:
+        description: "Testing: plan but write nothing"
+        type: boolean
+        required: false
+        default: false
 
 concurrency:
   # Per-user, so one user's optimize doesn't cancel another's. A run in progress finishes (a new user's first
@@ -52,10 +61,14 @@ jobs:
         env:
           IN_HORIZON: ${{ github.event.inputs.horizon }}
           IN_USER: ${{ github.event.inputs.user_id }}
+          IN_RIVAL: ${{ github.event.inputs.rival }}
+          IN_DRY: ${{ github.event.inputs.dry_run }}
         run: |
           ARGS="--plan"
           if [ -n "$IN_HORIZON" ]; then ARGS="$ARGS --horizon $IN_HORIZON"; fi
           if [ -n "$IN_USER" ]; then ARGS="$ARGS --user $IN_USER"; fi
+          if [[ "$IN_RIVAL" =~ ^[0-9]+$ ]]; then ARGS="$ARGS --rival $IN_RIVAL"; fi
+          if [ "$IN_DRY" = "true" ]; then ARGS="$ARGS --dry-run"; fi
           echo "Running: optimize $ARGS"
           uv run python -m fpl_worker.optimize $ARGS
 

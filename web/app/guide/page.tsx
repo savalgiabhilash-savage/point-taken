@@ -46,7 +46,7 @@ const WHAT: Record<string, string> = {
   "/news": "Every injury, return and article about your players, with what each article says",
   "/optimizer": "Your transfer plan: who to buy and sell, when to take a hit (Pro: several weeks ahead, the Planner, lock / ban)",
   "/chips": "The best week for each chip and the full case for it: fixtures targeted, every week compared, risks, and the moves it needs",
-  "/leagues": "Your mini-leagues side by side (tick them in Settings, goal Beat my mini-league) and who helps or hurts you; how to move up past any manager, projected points and rank this week, rivals' captains and chips, your chance to win",
+  "/leagues": "Your mini-leagues side by side (tick them in Settings, goal Beat my mini-league) and who helps or hurts you; how to move up past any manager (and Chase a rival: your plan aims to finish above them), projected points and rank this week, rivals' captains and chips, your chance to win",
   "/experts": "20 FPL experts ranked by our priority (sort by rank, record, squad strength, reach), and any FPL manager you follow (the overall top 50, or search by team name or ID): their squad and captain, and a gap check of each difference from your team, what our model thinks it's worth and its hit; plan the ones you like; tap a name for their pitch and what they're saying for the coming weeks. Top 1,000: what the overall top 1,000 (or the experts) own, captain, buy and sell, with our verdict. Scoreboard: actual points for you, the experts, the top 1,000 and our Best XI (goal Follow top managers and FPL experts)",
   "/rate": "A score out of 100 for any team, its 3 weakest spots, and why each suggested move helps",
   "/review": "After each gameweek: your choices against the app's plan, in real points",
