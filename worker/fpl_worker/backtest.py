@@ -51,6 +51,7 @@ import pandas as pd
 from datetime import datetime
 
 from . import context_model, form_model, fpl_history, model, outcomes, schedules, team_model
+from . import decisions
 
 CACHE = fpl_history.CACHE
 REPORTS = Path(__file__).resolve().parent.parent / "reports"
@@ -154,13 +155,17 @@ def predict_gw(df: pd.DataFrame, g: int, season: str, team_list: list[dict], pro
             draws[e] = draws[e] + d if e in draws else d
         out.append({"element": e, "round": g, "pos": r.pos, "pred": comp["x_pts"], "p_start": comp["p_start"],
                     "actual": r.total_points, "minutes": r.minutes, "starts": r.starts, "xP": r.xP,
-                    "bonus": r.bonus, "x_bonus": comp["x_bonus_pts"], "p_play": comp["p_play"], "p_60": comp["p_60"]})
+                    "bonus": r.bonus, "x_bonus": comp["x_bonus_pts"], "p_play": comp["p_play"], "p_60": comp["p_60"],
+                    # decision benchmark (decisions.py): price and the crowd at this round's deadline
+                    "value": price, "selected": getattr(r, "selected", None),
+                    "transfers_balance": getattr(r, "transfers_balance", None)})
     rows = pd.DataFrame(out)
     # A double gameweek has two rows: sum points and predictions; xP is already the GW total.
     res = rows.groupby(["element", "round", "pos"], as_index=False).agg(
         pred=("pred", "sum"), p_start=("p_start", "first"), actual=("actual", "sum"),
         minutes=("minutes", "sum"), starts=("starts", "max"), xP=("xP", "first"),
-        bonus=("bonus", "sum"), x_bonus=("x_bonus", "sum"))
+        bonus=("bonus", "sum"), x_bonus=("x_bonus", "sum"), value=("value", "first"), selected=("selected", "first"),
+        transfers_balance=("transfers_balance", "first"))
     if sim is not None:
         # The same numbers the app stores (outcomes.summarise): P10 / P90, and P(k+) on the whole-point draws.
         ss = [draws[int(e)] for e in res["element"]]
@@ -379,18 +384,23 @@ def main() -> None:
         results["vs_xP"] = score(valid)  # model and xP on exactly the same player-gameweeks
     results["all"] = score(everything.assign(xP=everything["xP"] if len(valid) == len(everything) else float("nan")))
 
+    REPORTS.mkdir(exist_ok=True)
+    stem = REPORTS / f"backtest_{model.MODEL_VERSION}{'_ranges' if args.ranges else ''}{'_' + args.tag if args.tag else ''}_{date.today().isoformat()}"
+    everything.to_pickle(stem.with_suffix(".pkl"))  # per-player rows, for paired comparisons (compare.py)
     report = _report(results)
+    # Decision benchmark (decisions.py): our picks against the crowd's and the best possible, on actual points.
+    dec = {s: decisions.score(r) for s, r in zip(args.seasons, per_season)}
+    dec["all"] = decisions.score(everything)
+    results["decisions"] = dec
+    report += "\n" + decisions.report(dec)
     if args.ranges:
         rr = {s: score_ranges(r) for s, r in zip(args.seasons, per_season)}
         rr["all"] = score_ranges(everything)
         results["ranges"] = rr
         report += "\n" + _ranges_report(rr)
     print("\n" + report)
-    REPORTS.mkdir(exist_ok=True)
-    stem = REPORTS / f"backtest_{model.MODEL_VERSION}{'_ranges' if args.ranges else ''}{'_' + args.tag if args.tag else ''}_{date.today().isoformat()}"
     stem.with_suffix(".md").write_text(report, encoding="utf-8")
     stem.with_suffix(".json").write_text(json.dumps(results, indent=2), encoding="utf-8")
-    everything.to_pickle(stem.with_suffix(".pkl"))  # per-player rows, for paired comparisons (compare.py)
     print(f"\nSaved {stem}.md / .json / .pkl  (compare two runs: python -m fpl_worker.compare OLD.pkl NEW.pkl)")
 
 

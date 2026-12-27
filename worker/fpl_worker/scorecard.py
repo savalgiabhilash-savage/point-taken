@@ -12,7 +12,17 @@ Every finished gameweek, the pre-deadline snapshot in prediction_log is compared
   5. The live learners, out of sample: each learned weight is re-fitted walk-forward (only GWs before g) and its
      error on GW g compared with not applying it (weight 0). A learner that is worse than 0 for 4 GWs in a row
      is flagged "consider switching off" (advisory: nothing is switched automatically).
-  6. Log health: finished GWs with no snapshot ("missing"), and snapshots whose player ids don't match this
+  6. Surprise audit (2026-12-27): the 10 players furthest off (actual - predicted) and the teams whose goals or
+     clean sheet we missed most, each player labelled with a cause, so the next hypothesis comes from the misses:
+       minutes      played 0 when expected 45+, or 60+ when expected under 30
+       chances      his match xG/xA (FPL) was 2+ points of returns away from what we predicted: we misjudged his
+                    involvement (a missing factor: form, role, team phase)
+       finishing    returns 3+ points away from his own match xG/xA: luck, not the model
+       clean sheet / bonus / defcon / saves / deductions   the part that differed most (from GW16, when the log
+                    kept predicted parts; before that, the actual part that scored most)
+     Teams: predicted goals (sum of the players' predicted goals) against goals scored, and the keeper's clean
+     sheet chance against the result. The season adds up causes (cause_share).
+  7. Log health: finished GWs with no snapshot ("missing"), and snapshots whose player ids don't match this
      season's or whose total is far off ("invalid": GW1 2026/27 came from a pre-season run on 9 Aug that predicted
      17% of the points scored). Invalid and missing GWs are left out of every number.
 Results are judged on actual points only, never on FPL's expected points.
@@ -49,6 +59,75 @@ FACTOR_EVIDENCE_GWS = 1
 GRID = [i / 10 for i in range(0, 16)]
 NEWS_PRIOR, NEWS_PRIOR_N = 1.0, 30
 FACTOR_STARTED = {"return", "lineup"}   # factors that predict a start (clamped to 0..1), the rest goal counts
+GOAL_PTS = {"GK": 10, "DEF": 6, "MID": 5, "FWD": 4}  # FPL 2025/26+ scoring (model.GOAL_PTS)
+ASSIST_PTS, CS_PTS = 3, {"GK": 4, "DEF": 4}
+SURPRISE_N = 10
+
+
+def _live_stats(live: dict) -> dict[int, dict]:
+    return {e["id"]: e.get("stats") or {} for e in live.get("elements", [])}
+
+
+def surprises(rows: list[dict], live: dict, meta: dict[int, dict]) -> dict:
+    """The week's biggest misses, players and teams, each player with a cause (see the module notes)."""
+    stats, parts = _live_stats(live), _actual_parts(live)
+    out = []
+    for r in sorted(rows, key=lambda r: (-abs(float(r["actual_pts"] or 0) - float(r["predicted_xp"] or 0)), r["player_id"]))[:SURPRISE_N]:
+        pid, pos = r["player_id"], r["position"]
+        p, a = float(r["predicted_xp"] or 0), float(r["actual_pts"] or 0)
+        st, ap, lab = stats.get(pid, {}), parts.get(pid, {}), r.get("lab") or {}
+        mins, exp = float(r["minutes"] or 0), r.get("exp_minutes")
+        ret = float(ap.get("goals", 0)) + float(ap.get("assists", 0))
+        chances = float(st.get("expected_goals") or 0) * GOAL_PTS[pos] + float(st.get("expected_assists") or 0) * ASSIST_PTS
+        pred_ret = float(lab.get("x_goals_pts") or 0) + float(lab.get("x_assist_pts") or 0) if "x_goals_pts" in lab else None
+        detail = ""
+        if exp is not None and ((mins == 0 and float(exp) >= 45) or (mins >= 60 and float(exp) < 30)):
+            cause, detail = "minutes", f"{mins:.0f} min, expected {float(exp):.0f}"
+        else:
+            if "x_appearance_pts" in lab:
+                delta = {part: float(ap.get(part, 0)) - float(lab.get(key) or 0) for part, key in PRED_PART.items()}
+            else:  # no predicted parts logged: the part that scored (or, for a blank, returns)
+                delta = {part: float(ap.get(part, 0)) for part in PRED_PART}
+                if a < p:
+                    delta = {"goals": -1.0}
+            att = delta.get("goals", 0) + delta.get("assists", 0)
+            other = max((k for k in delta if k not in ("goals", "assists", "appearance")), key=lambda k: abs(delta[k]), default=None)
+            if other and abs(delta[other]) > abs(att):
+                cause = other.replace("_", " ")
+            elif pred_ret is not None and abs(chances - pred_ret) >= 2:
+                cause, detail = "chances", f"match xG/xA worth {chances:.1f} pts of returns, we expected {pred_ret:.1f}"
+            elif abs(ret - chances) >= 3:
+                cause, detail = "finishing", f"returns {ret:.0f} pts from chances worth {chances:.1f}"
+            else:
+                cause = "chances" if pred_ret is None else "returns"
+        m = meta.get(pid, {})
+        out.append({"player_id": pid, "name": m.get("name"), "team": m.get("team"), "position": pos, "pred": round(p, 2),
+                    "actual": a, "minutes": mins, "cause": cause, "detail": detail})
+    # Teams: predicted goals (players' predicted goals; x_goals_pts / goal points) against goals scored, and the
+    # clean sheet chance of the keeper expected to play most.
+    team_pred, team_goals, team_cs, team_csp = defaultdict(float), defaultdict(float), {}, {}
+    keeper_min: dict[str, float] = {}
+    for r in rows:
+        t, lab = meta.get(r["player_id"], {}).get("team"), r.get("lab") or {}
+        if not t:
+            continue
+        st = stats.get(r["player_id"], {})
+        team_goals[t] += float(st.get("goals_scored") or 0)
+        if "x_goals_pts" in lab:
+            team_pred[t] += float(lab.get("x_goals_pts") or 0) / GOAL_PTS[r["position"]]
+        if r["position"] == "GK" and "x_cs_pts" in lab and float(r.get("exp_minutes") or 0) > keeper_min.get(t, -1):
+            keeper_min[t] = float(r.get("exp_minutes") or 0)
+            team_csp[t] = float(lab.get("x_cs_pts") or 0) / CS_PTS["GK"]
+        if r["position"] == "GK" and float(r["minutes"] or 0) >= 60:
+            team_cs[t] = bool(st.get("clean_sheets"))
+    teams = [{"team": t, "pred_goals": round(team_pred[t], 2), "goals": int(team_goals[t]),
+              "cs_chance": round(team_csp[t], 2) if t in team_csp else None, "clean_sheet": team_cs.get(t)}
+             for t in team_pred]
+    teams.sort(key=lambda x: -abs(x["goals"] - x["pred_goals"]))
+    causes: dict[str, int] = defaultdict(int)
+    for x in out:
+        causes[x["cause"]] += 1
+    return {"players": out, "teams": teams[:6], "causes": dict(causes)}
 
 
 def _rmse(errs: list[float]) -> float | None:
@@ -66,7 +145,7 @@ def _actual_parts(live: dict) -> dict[int, dict[str, float]]:
     return out
 
 
-def gw_card(gw: int, rows: list[dict], positions: dict[int, str], live: dict) -> dict:
+def gw_card(gw: int, rows: list[dict], positions: dict[int, str], live: dict, meta: dict[int, dict] | None = None) -> dict:
     """One finished GW's scorecard from its scored snapshot rows."""
     if not rows:
         return {"gw": gw, "status": "missing"}
@@ -125,6 +204,7 @@ def gw_card(gw: int, rows: list[dict], positions: dict[int, str], live: dict) ->
         card["parts"] = {k: {"rmse": _rmse(sq[k]), "share": round(mse[k] / tot, 3),
                              "pred": round(sums[k][0] / len(sq[k]), 3), "actual": round(sums[k][1] / len(sq[k]), 3)}
                          for k in PRED_PART if k in sq}
+    card["surprises"] = surprises(rows, live, meta or {})
     return card
 
 
@@ -195,9 +275,20 @@ def learners(sb, cards: list[dict]) -> dict:
     return out
 
 
+def _cause_share(ok: list[dict]) -> dict[str, float]:
+    tot: dict[str, int] = defaultdict(int)
+    for c in ok:
+        for k, v in (c.get("surprises") or {}).get("causes", {}).items():
+            tot[k] += v
+    n = sum(tot.values()) or 1
+    return {k: round(v / n, 3) for k, v in sorted(tot.items(), key=lambda kv: -kv[1])}
+
+
 def build(sb, client: FplClient) -> tuple[list[dict], dict]:
     boot = client.bootstrap_static()
     positions = {e["id"]: POS[e["element_type"]] for e in boot.get("elements", []) if e.get("element_type") in POS}
+    short = {t["id"]: t["short_name"] for t in boot.get("teams", [])}
+    meta = {e["id"]: {"name": e["web_name"], "team": short.get(e["team"])} for e in boot.get("elements", [])}
     finished = sorted(e["id"] for e in boot.get("events", []) if e.get("finished"))
     rows = db.fetch_all(lambda: sb.table("prediction_log").select(
         "gw, player_id, position, predicted_xp, actual_pts, minutes, exp_minutes, pos_mult, level_mult, lab")
@@ -205,7 +296,7 @@ def build(sb, client: FplClient) -> tuple[list[dict], dict]:
     by_gw: dict[int, list[dict]] = defaultdict(list)
     for r in rows:
         by_gw[r["gw"]].append(r)
-    cards = [gw_card(g, by_gw.get(g, []), positions, client.event_live(g) if by_gw.get(g) else {}) for g in finished]
+    cards = [gw_card(g, by_gw.get(g, []), positions, client.event_live(g) if by_gw.get(g) else {}, meta) for g in finished]
     ok = [c for c in cards if c["status"] == "ok"]
     with_parts = [c for c in ok if c.get("parts")]
     share: dict[str, float] = defaultdict(float)
@@ -223,6 +314,7 @@ def build(sb, client: FplClient) -> tuple[list[dict], dict]:
         "parts_share": {k: round(v, 3) for k, v in sorted(share.items(), key=lambda kv: -kv[1])},
         "biggest_part": max(share, key=share.get) if share else None,
         "learners": learners(sb, cards),
+        "cause_share": _cause_share(ok),
         "next_hypothesis": next((h["id"] for h in ledger if h["status"] in ("testing", "open")), None),
     }
     return cards, season
@@ -236,10 +328,13 @@ def run(sb, client: FplClient, write: bool = True) -> None:
             bits.append(f"n={c['n']} rmse {c['rmse']} raw {c['rmse_raw']} bias {c['bias']} top20 {c['top20']['avg']}")
             if c.get("parts"):
                 bits.append("parts " + ", ".join(f"{k} {v['share']:.0%}" for k, v in c["parts"].items()))
+            sp = c.get("surprises") or {}
+            if sp.get("players"):
+                bits.append("surprises " + ", ".join(f"{x['name']} {x['pred']:.1f}->{x['actual']:.0f} {x['cause']}" for x in sp["players"][:5]))
         print("  scorecard " + " · ".join(bits))
     lv = season["learners"]
     print(f"  scorecard season: rmse {season['rmse']}, missing {season['missing']}, invalid {season['invalid']}, "
-          f"biggest part {season['biggest_part']}; learners " + ", ".join(f"{k} {v['verdict']}" for k, v in lv.items()))
+          f"biggest part {season['biggest_part']}; misses by cause {season['cause_share']}; learners " + ", ".join(f"{k} {v['verdict']}" for k, v in lv.items()))
     if write:
         now = datetime.now(timezone.utc).isoformat()
         db.upsert(sb, "scorecard", [{"gw": c["gw"], "data": c, "updated_at": now} for c in cards]

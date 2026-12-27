@@ -138,10 +138,26 @@ type Card = {
   gw: number; status: "ok" | "missing" | "invalid"; reason?: string; n?: number; rmse?: number; rmse_raw?: number | null;
   bias?: number | null; minutes?: { rmse: number; bias: number }; top20?: { avg: number; best_possible: number };
   top_pick?: { pred: number; actual: number }; parts?: Record<string, { rmse: number; share: number; pred: number; actual: number }>;
+  surprises?: Surprises;
+};
+// Surprise audit (worker scorecard.py surprises): the week's biggest misses, each player with a cause.
+type Surprises = {
+  players: { player_id: number; name: string | null; team: string | null; position: string; pred: number; actual: number; minutes: number; cause: string; detail: string }[];
+  teams: { team: string; pred_goals: number; goals: number; cs_chance: number | null; clean_sheet: boolean | null }[];
+  causes: Record<string, number>;
+};
+const CAUSE_NOTE: Record<string, string> = {
+  finishing: "luck: returns far from his own match xG/xA",
+  chances: "we misjudged his involvement (form, role, team phase): a model gap",
+  minutes: "played much more or less than expected",
+  "clean sheet": "a clean sheet we didn't expect, or one we did that didn't come",
+  bonus: "bonus points", defcon: "defensive contributions", saves: "saves", deductions: "cards, own goals, goals conceded",
+  returns: "returns, roughly in line with his chances",
 };
 type Season = {
   missing: number[]; invalid: number[]; gws_ok: number[]; rmse: number | null; biggest_part: string | null;
   parts_share: Record<string, number>; learners: Record<string, Learner>; next_hypothesis: string | null;
+  cause_share?: Record<string, number>;
 };
 type Hypo = { id: string; claim: string; test: string; bar: string; status: string; result: string | null };
 
@@ -509,6 +525,7 @@ function Scorecard({ cards, season, hypos }: { cards: Card[]; season: Season | n
           <p className="mt-1 text-xs text-muted-foreground">A big share can be pure chance (goals are). A gap between predicted and actual over several weeks is the fixable part.</p>
         </div>
       ) : null}
+      <SurpriseAudit cards={ok} share={season.cause_share} />
       <div>
         <p className="mb-1 text-sm font-semibold">Live learners, checked out of sample</p>
         <Table head={["Learner", "Gameweeks", "Helped", "Worse", "Verdict"]}
@@ -522,6 +539,35 @@ function Scorecard({ cards, season, hypos }: { cards: Card[]; season: Season | n
             <span key="s" className={h.status === "proved" ? "text-emerald-400" : h.status === "rejected" ? "text-red-400" : h.status === "testing" ? "text-sky-300" : "text-muted-foreground"}>
               {h.status}{h.result ? <span className="block text-xs text-muted-foreground">{h.result}</span> : null}</span>])} />
       </div>
+    </div>
+  );
+}
+
+function SurpriseAudit({ cards, share }: { cards: Card[]; share?: Record<string, number> }) {
+  const withS = cards.filter((c) => c.surprises?.players.length);
+  const [last] = withS.slice(-1);
+  if (!last?.surprises) return null;
+  const s = last.surprises;
+  return (
+    <div>
+      <p className="mb-1 text-sm font-semibold">Surprise audit (GW{last.gw}): the 10 biggest misses and why</p>
+      {share && Object.keys(share).length ? (
+        <p className="mb-2 text-xs text-muted-foreground">
+          Season so far ({withS.length} GWs): {Object.entries(share).map(([k, v]) => `${k} ${Math.round(v * 100)}%`).join(" · ")}.
+          Finishing is luck; chances and minutes are where the model can improve.
+        </p>
+      ) : null}
+      <Table head={["Player", "Predicted", "Actual", "Min", "Cause", "Detail"]}
+        rows={s.players.map((p) => [`${p.name ?? p.player_id} (${p.team ?? "?"} ${p.position})`, f2(p.pred, 1), String(p.actual), String(p.minutes),
+          <span key="c" title={CAUSE_NOTE[p.cause] ?? ""} className={p.cause === "chances" || p.cause === "minutes" ? "text-amber-300" : "text-muted-foreground"}>{p.cause}</span>,
+          p.detail || CAUSE_NOTE[p.cause] || ""])} />
+      {s.teams.length ? (
+        <div className="mt-2">
+          <Table head={["Team", "Predicted goals", "Goals", "Clean sheet chance", "Clean sheet"]}
+            rows={s.teams.map((t) => [t.team, f2(t.pred_goals), String(t.goals), t.cs_chance == null ? "—" : `${Math.round(t.cs_chance * 100)}%`,
+              t.clean_sheet == null ? "—" : t.clean_sheet ? "yes" : "no"])} />
+        </div>
+      ) : null}
     </div>
   );
 }
