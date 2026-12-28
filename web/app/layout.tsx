@@ -7,6 +7,7 @@ import { AskBubble } from "@/components/ask-bubble";
 import { Walkthrough } from "@/components/walkthrough";
 import { Tour } from "@/components/tour";
 import { NativeBridge } from "@/components/native-bridge";
+import { PageBeacon } from "@/components/page-beacon";
 import "./globals.css";
 import { OG_IMAGE } from "@/lib/seo";
 
@@ -68,6 +69,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <Tour />
         <Toaster />
         <NativeBridge />
+        <PageBeacon />
       </body>
     </html>
   );

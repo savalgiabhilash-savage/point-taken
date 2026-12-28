@@ -45,6 +45,37 @@ async function loadSiteFunnel(): Promise<SiteFunnel | null> {
   }
 }
 
+type PageUse = { path: string; users: number; days: number; hits: number };
+
+/** Which pages signed-in people open, last 28 days, your own accounts left out (migration 0050, page_views).
+ * Service role, owner-only page. Null before the migration runs. */
+async function loadPageViews(): Promise<{ rows: PageUse[]; people: number } | null> {
+  try {
+    const since = new Date(Date.now() - 28 * 864e5).toISOString().slice(0, 10);
+    const all: { user_id: string; path: string; hits: number }[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await adminClient().from("page_views").select("user_id, path, hits").gte("day", since).range(from, from + 999);
+      if (error) return null;
+      all.push(...(data as typeof all));
+      if (data.length < 1000) break;
+    }
+    const by = new Map<string, { users: Set<string>; days: number; hits: number }>();
+    const people = new Set<string>();
+    for (const r of all) {
+      if (OWN_ACCOUNT_IDS.includes(r.user_id)) continue;
+      people.add(r.user_id);
+      const e = by.get(r.path) ?? { users: new Set(), days: 0, hits: 0 };
+      e.users.add(r.user_id); e.days += 1; e.hits += r.hits;
+      by.set(r.path, e);
+    }
+    const rows = [...by].map(([path, e]) => ({ path, users: e.users.size, days: e.days, hits: e.hits }))
+      .sort((a, b) => b.users - a.users || b.days - a.days || b.hits - a.hits);
+    return { rows, people: people.size };
+  } catch {
+    return null;
+  }
+}
+
 type Kind = "real" | "code" | "own";
 type Account = { id: string; email: string; joined: string; team: boolean; paid: boolean; kind: Kind };
 
@@ -186,8 +217,8 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
   const want = (await searchParams).tab;
   const tab: TabId = TABS.some((t) => t.id === want) ? (want as TabId) : "today";
   const sb = await createServerSupabase();
-  const [sr, fun, ur, codes, score, siteRaw, accounts] = await Promise.all([
-    sb.rpc("admin_stats"), sb.rpc("admin_funnel"), sb.rpc("admin_users"), loadCodes(), loadScorecard(), loadSiteFunnel(), loadAccounts(),
+  const [sr, fun, ur, codes, score, siteRaw, accounts, pages] = await Promise.all([
+    sb.rpc("admin_stats"), sb.rpc("admin_funnel"), sb.rpc("admin_users"), loadCodes(), loadScorecard(), loadSiteFunnel(), loadAccounts(), loadPageViews(),
   ]);
   // Account steps of the funnel (accounts, Team ID, paid) count real users only: not the owner's own accounts and
   // not access-code users (their season is free). Recomputed here from the accounts list.
@@ -307,6 +338,10 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
       {tab === "growth" && <>
       <Section title="Funnel: visit to paid">
         <SiteFunnelView site={site} />
+      </Section>
+
+      <Section title="Pages opened">
+        <PageViewsView pages={pages} />
       </Section>
 
       {/* users (migration 0027), split into real users, access-code users and your own accounts */}
@@ -581,6 +616,34 @@ const STEPS: { key: keyof Omit<SiteWeek, "week">; label: string; what: string }[
 ];
 
 /** Visit → click → sign-up → Team ID → paid, the last 4 weeks, with the biggest drop called out; then by week and by source. */
+function PageViewsView({ pages }: { pages: { rows: PageUse[]; people: number } | null }) {
+  if (!pages) return <p className="text-sm text-amber-300">Needs database migration 0050 (page_views, track_page). Run it in the Supabase SQL editor; pages are counted from then on.</p>;
+  if (!pages.rows.length) return <p className="text-sm text-muted-foreground">No pages recorded yet (signed-in users, last 28 days, your own accounts left out).</p>;
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-muted-foreground">
+        Last 28 days, signed-in users only, your own accounts left out: {pages.people} {pages.people === 1 ? "person" : "people"}.
+        People = how many opened it; days = person-days it was opened; views = every open.
+      </p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="text-xs text-muted-foreground"><tr><th className="py-1 text-left">Page</th><th className="text-right">People</th><th className="text-right">Days</th><th className="text-right">Views</th></tr></thead>
+          <tbody>
+            {pages.rows.map((r) => (
+              <tr key={r.path} className="border-t border-border">
+                <td className="py-1 font-mono text-xs">{r.path}</td>
+                <td className="text-right tabular-nums">{r.users}</td>
+                <td className="text-right tabular-nums">{r.days}</td>
+                <td className="text-right tabular-nums">{r.hits}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 function SiteFunnelView({ site }: { site: SiteFunnel | null }) {
   if (!site) return <p className="text-sm text-amber-300">Needs database migration 0048 (site_events, site_funnel). Run it in the Supabase SQL editor; visits are counted from then on.</p>;
   const last4 = site.weeks.slice(0, 4);

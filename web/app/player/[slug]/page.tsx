@@ -5,6 +5,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { Scale } from "lucide-react";
 import { FutCard } from "@/components/fut-card";
 import { PlayerNews } from "@/components/player-news";
+import { ShouldBuy } from "@/components/should-buy";
 import { fdrClass } from "@/lib/fdr";
 import { idFromSlug, loadPlayerPage, playerHref, slugify } from "@/lib/player-page";
 import { SITE } from "@/lib/seo";
@@ -141,14 +142,7 @@ export default async function PlayerPage({ params }: Props) {
         </section>
       ) : null}
 
-      <div className="lp-glass mt-10 flex flex-col items-center gap-3 p-6 text-center">
-        <p className="font-display text-2xl">Should he be in your team?</p>
-        <p className="max-w-md text-sm text-muted-foreground">Connect your FPL team and Point Taken plans your transfers, captain and chips around players like {d.name}. Free.</p>
-        <div className="flex gap-2">
-          <Link href="/login" className="press bg-grad glow rounded-md px-5 py-2.5 text-sm font-semibold">Start free</Link>
-          <Link href="/rate" className="rounded-md border border-border px-5 py-2.5 text-sm">Rate my team</Link>
-        </div>
-      </div>
+      <ShouldBuy id={d.id} name={d.name} />
     </main>
   );
 }

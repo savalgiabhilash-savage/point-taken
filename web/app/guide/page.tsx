@@ -261,6 +261,7 @@ export default function GuidePage() {
             </More>
             <More title="Finding your way around a player">
               <B>Tap any player&apos;s card or name to open his full page; tap the i for why he&apos;s picked</B>
+              <B>At the bottom of a player&apos;s page, <b>Should he be in your team?</b> checks him against your own squad: the best swap, your budget and the 3-per-club rule, or what your plan already does with him</B>
               <B>On the pitch: amber name = doubtful, red = out, D = owned by under 10%, dark box = points scored, green = projected</B>
               <B>All times are in your own time zone</B>
             </More>
