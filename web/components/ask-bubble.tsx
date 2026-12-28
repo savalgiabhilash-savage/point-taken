@@ -35,8 +35,6 @@ export function AskBubble() {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading, open]);
 
-  if (!signedIn || path === "/welcome" || path === "/setup") return null; // these have their own calls to action
-
   const send = async (text?: string) => {
     const q = (text ?? input).trim();
     if (!q || loading) return;
@@ -56,6 +54,24 @@ export function AskBubble() {
       setLoading(false);
     }
   };
+
+  // The Ask box on My Team (components/ask-box.tsx) sends its question here: open the panel and ask it.
+  const sendRef = React.useRef(send);
+  React.useEffect(() => {
+    sendRef.current = send;
+  });
+  React.useEffect(() => {
+    const on = (e: Event) => {
+      const q = (e as CustomEvent<string>).detail;
+      if (!q) return;
+      setOpen(true);
+      void sendRef.current(q);
+    };
+    window.addEventListener("pt-ask", on);
+    return () => window.removeEventListener("pt-ask", on);
+  }, []);
+
+  if (!signedIn || path === "/welcome" || path === "/setup") return null; // these have their own calls to action
 
   return (
     <>

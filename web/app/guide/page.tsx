@@ -260,6 +260,7 @@ export default function GuidePage() {
               <B><b>Computer</b>: the install icon in the address bar (Chrome or Edge); Safari on a Mac: File → Add to Dock</B>
             </More>
             <More title="Finding your way around a player">
+              <B><b>Ask AI</b>: type a question in the box at the top of My Team (or tap the chat button on any page); it answers from your squad, plan and our numbers, 1 credit a question</B>
               <B>Tap any player&apos;s card or name to open his full page; tap the i for why he&apos;s picked</B>
               <B>At the bottom of a player&apos;s page, <b>Should he be in your team?</b> checks him against your own squad: the best swap, your budget and the 3-per-club rule, or what your plan already does with him</B>
               <B>On the pitch: amber name = doubtful, red = out, D = owned by under 10%, dark box = points scored, green = projected</B>

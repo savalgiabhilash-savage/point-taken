@@ -7,6 +7,7 @@ export type Feature = { href: string; label: string; where: string; desc: string
 export const FEATURES: Feature[] = [
   // My Team
   { href: "/team", label: "Squad", where: "My Team › Squad", desc: "Your squad on a pitch, live points, rank and this week's to-do", words: "live & squad total projected points last week points my team squad live points rank score gameweek bench lineup line-up league mini-league" },
+  { href: "/team", label: "Ask AI", where: "My Team (top) or the chat button", desc: "Ask anything about your team: answers use your squad, plan and the model's numbers", words: "ask ai assistant chat question help advice claude should i" },
   { href: "/team", label: "This week checklist", where: "My Team", desc: "Transfers, captain, chip and bench order to set before the deadline", words: "this week checklist todo to-do deadline captain vice bench order" },
   { href: "/team", label: "Upload a team screenshot", where: "My Team", desc: "Load your squad from a screenshot to plan with unsynced transfers", words: "upload screenshot image photo import team" },
   { href: "/news", label: "News", where: "My Team › News", desc: "Every injury, return and article about your players, kept by gameweek; or all players", words: "news injury injuries injured flag flagged suspended doubt alerts notifications feed article returns available team news latest" },

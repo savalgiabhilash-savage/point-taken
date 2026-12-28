@@ -14,6 +14,7 @@ import Link from "next/link";
 import { loadThisWeek } from "@/lib/this-week";
 import { FirstPlan } from "@/components/first-plan";
 import { ThisWeekCard } from "@/components/this-week";
+import { AskBox } from "@/components/ask-box";
 import { PageHeader } from "@/components/shell";
 import { GoalStrip } from "@/components/play-style";
 import { asGoals } from "@/lib/play-style";
@@ -211,6 +212,7 @@ export default async function TeamPage() {
         </ul>
       </PageHeader>
       <DataFreshness />
+      <AskBox />
       {/* The week's to-do first, above the pitch (usage audit 2026-12-28: it used to sit a screen down). */}
       {!thisWeek && state.fpl_entry_id != null ? <div className="mt-6"><FirstPlan userId={userId} refreshOnReady /></div> : null}
       {thisWeek && <ThisWeekCard key={thisWeek.sig} w={thisWeek} fplDone={(authData.user.user_metadata?.fpl_done as string | null | undefined) ?? null} />}
