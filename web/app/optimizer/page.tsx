@@ -464,6 +464,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-8">
       <PageHeader title={free ? "Best for this week" : "Transfer optimizer"} right={<ModelUsed name={transfers?.model} />}>
+        <Notes label="How the optimizer works">
         {free ? (
           <ul>
             <li>• Your best moves this week using only your free transfers (never a hit), and your captain</li>
@@ -482,8 +483,31 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
           <li>• Every move, captain and chip shows why it&apos;s recommended and its risks; tap the i for the full numbers</li>
         </ul>
         )}
+        </Notes>
       </PageHeader>
       <ViewToggle view="plan" />
+      {thisWeek ? (
+        // The answer first (usage audit 2026-12-28): this GW's moves, captain and chip, before the style and
+        // horizon controls. The full plan, reasons and risks follow below.
+        <div className="mt-4 rounded-xl border border-brand/40 bg-card px-4 py-3">
+          <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">GW{pitchGw}: what to do</div>
+          <ul className="mt-1.5 space-y-1 text-sm">
+            <li>
+              <span className="text-muted-foreground">Transfers: </span>
+              {thisWeek.chip === "Wildcard" || thisWeek.chip === "Free Hit"
+                ? `Play your ${thisWeek.chip} (the full squad is below)`
+                : thisWeek.num > 0
+                  ? pairByPosition(thisWeek.out, thisWeek.in).map(([o, i]) => `${o.web_name} → ${i?.web_name ?? "?"}`).join(", ") +
+                    (thisWeek.hits > 0 ? ` (−${thisWeek.hits * 4} hit)` : "") +
+                    (thisWeek.net != null ? `, net ${thisWeek.net >= 0 ? "+" : ""}${thisWeek.net.toFixed(1)} pts` : "")
+                  : `None: roll it (${Math.min(5, (thisWeek.free ?? 0) + 1)} free next GW)`}
+            </li>
+            <li><span className="text-muted-foreground">Captain: </span>{captain?.web_name ?? "—"}{vice ? <span className="text-muted-foreground"> · vice {vice.web_name}</span> : null}</li>
+            <li><span className="text-muted-foreground">Chip: </span>{thisWeek.chip ? `Play ${thisWeek.chip}` : "None this week"}</li>
+          </ul>
+          {stale ? <p className="mt-1.5 text-xs text-amber-300">Your squad changed since this plan: a fresh one is on its way.</p> : null}
+        </div>
+      ) : null}
       {billing?.trial && billing.trial_until ? (
         <p className="mt-3 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs">
           Pro trial: every feature is unlocked until{" "}

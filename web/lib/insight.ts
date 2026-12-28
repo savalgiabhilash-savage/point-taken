@@ -307,9 +307,9 @@ export async function buildInsight(playerId: number): Promise<Insight | null> {
     ];
     // Crowd signal (model.CROWD): the part of x_pts beyond the components above.
     const crowd = next.x_pts - parts.reduce((s, [, v]) => s + (v ?? 0), 0);
-    const crowdWhy =
-      why?.net != null ? ` (net transfers ${why.net >= 0 ? "+" : ""}${(why.net * 100).toFixed(1)}% of the top player's owners)` : "";
-    parts.push([`Crowd signal${crowdWhy}`, crowd]);
+    // It comes mostly from ownership (plus a small per-position base), and less from this week's net transfers, so
+    // the label names both: naming only net transfers read wrongly as "−0.0% net transfers: +0.10" (usage audit 2026-12-28).
+    parts.push(["Crowd signal (ownership and this week's net transfers)", crowd]);
     sections.push({
       title: `Where the GW${next.gw} points come from`,
       bullets: parts.filter(([, v]) => Math.abs(v ?? 0) >= 0.05).map(([k, v]) => `${k}: ${v > 0 ? "+" : ""}${f2(v)}`),
