@@ -63,7 +63,7 @@ export function ShouldBuy({ id, name }: { id: number; name: string }) {
             (v.verdict === "yes"
               ? "Your plan prefers other moves, so check it before using a transfer."
               : "That's about what a free transfer is worth, so holding is fine.")
-          : `Your weakest player in his position, ${v.out.name}, projects ${pts(v.out.xp)} over the next 5 GWs, ${Math.abs(v.gain).toFixed(1)} more than ${name} (${pts(v.xp)}).`
+          : `Your best swap would be ${v.out.name} → ${name}, but ${v.out.name} projects ${pts(v.out.xp)} over the next 5 GWs, ${Math.abs(v.gain).toFixed(1)} more than ${name} (${pts(v.xp)}).`
         : "";
   return (
     <Box title={title}>
