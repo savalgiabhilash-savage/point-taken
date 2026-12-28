@@ -205,12 +205,15 @@ export default async function TeamPage() {
         <ul>
           <li>• Your squad with each player&apos;s projected points for the next gameweek</li>
           <li>• Captain counts double; tap the i on any player for the reasoning</li>
-          <li>• This week: a checklist of what to set in FPL before the deadline (transfers, captain, chip, bench)</li>
+          <li>• This week (at the top): a checklist of what to set in FPL before the deadline (transfers, captain, chip, bench)</li>
           <li>• Live GW: points so far, projected finish and your projected rank in each league</li>
           <li>• Pull down to refresh on a phone</li>
         </ul>
       </PageHeader>
       <DataFreshness />
+      {/* The week's to-do first, above the pitch (usage audit 2026-12-28: it used to sit a screen down). */}
+      {!thisWeek && state.fpl_entry_id != null ? <div className="mt-6"><FirstPlan userId={userId} refreshOnReady /></div> : null}
+      {thisWeek && <ThisWeekCard key={thisWeek.sig} w={thisWeek} fplDone={(authData.user.user_metadata?.fpl_done as string | null | undefined) ?? null} />}
 
       <div className="mt-4" data-tour="squad">
         <SquadPitch gk={byPos("GK")} def={byPos("DEF")} mid={byPos("MID")} fwd={byPos("FWD")} bench={bench} opponents={opponents} liveGw={state.fpl_entry_id != null && !fhBack ? state.gw : undefined} gw={nextGw} chip={chip} />
@@ -228,8 +231,6 @@ export default async function TeamPage() {
       </div>
 
       <GoalStrip goals={asGoals(prof?.goal, prof?.style_dials)} quizDone={!!prof?.quiz_done_at} />
-      {!thisWeek && state.fpl_entry_id != null ? <div className="mt-6"><FirstPlan userId={userId} refreshOnReady /></div> : null}
-      {thisWeek && <ThisWeekCard key={thisWeek.sig} w={thisWeek} fplDone={(authData.user.user_metadata?.fpl_done as string | null | undefined) ?? null} />}
       {state.fpl_entry_id != null && <div id="live" className="scroll-mt-20"><LiveGw /></div>}
 
       <div data-tour="team-facts" className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
