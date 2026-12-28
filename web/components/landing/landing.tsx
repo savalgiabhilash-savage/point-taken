@@ -7,7 +7,7 @@ import {
   ShieldCheck, Sparkles, Trophy, Wand2, Award, Users, Target, Shuffle, Timer,
   Database, Coins, Newspaper, Sigma, Cpu, History, Activity, Scale, Lock, KeyRound, EyeOff, FlaskConical, Check,
   SlidersHorizontal, GitCompare, ArrowUp, ArrowDown, Menu, X, ListChecks, Bell, Gift, Smartphone, Swords, Shirt, BarChart3, Ban,
-  Video, UserPlus, CircleCheck, TriangleAlert,
+  Video, UserPlus, CircleCheck, TriangleAlert, Crosshair, Flame, TrendingUp, ListOrdered, LayoutGrid,
 } from "lucide-react";
 import { LogoMark } from "@/components/nav";
 import { SiteBeacon } from "@/components/landing/site-beacon";
@@ -674,6 +674,7 @@ const FEATURE_GROUPS: { k: string; h: string; items: Feat[] }[] = [
     { icon: Layers, t: "Chip timing", d: "The best week for Wildcard, Free Hit, Bench Boost and Triple Captain in each half, planned with your transfers.", pro: true },
     { icon: Wand2, t: "Planner", d: "Try your own moves week by week: bank, free transfers, hits and chips add up for you.", pro: true },
     { icon: Ban, t: "Lock, ban & play style", d: "Keep or avoid players, and plan Safe, Balanced or Bold.", pro: true },
+    { icon: Flame, t: "Your style's version", d: "When your style costs too many points, see its own picks with haul chance and ownership, and use it this week anyway.", pro: true },
     { icon: Bell, t: "Plan-change alerts", d: "A push when team news changes your plan before the deadline.", pro: true },
     { icon: TriangleAlert, t: "Chip warnings", d: "Pick a chip and the plan tells you first if it isn't the week for it. Not ready? Not this week keeps it for later.", pro: true },
     { icon: CircleCheck, t: "Plan here, confirm in FPL", d: "Plan in the app, make the moves in FPL, and we ask before the deadline whether you've done it." },
@@ -703,6 +704,8 @@ const FEATURE_GROUPS: { k: string; h: string; items: Feat[] }[] = [
     { icon: Shuffle, t: "Compare players", d: "Any 2–3 players side by side over 1, 3, 5 or 8 gameweeks." },
     { icon: Users, t: "Predicted line-ups", d: "Every club's likely XI, and who's in or out since last week." },
     { icon: Target, t: "Set-piece takers", d: "Penalties, corners and free kicks at every club." },
+    { icon: TrendingUp, t: "Prices", d: "Who's about to rise or fall in price, and the most bought and sold." },
+    { icon: ListOrdered, t: "Gameweek stats", d: "Each gameweek's average and top score, most captained, chips played, Dream Team and season leaders." },
     { icon: History, t: "Accuracy record", d: "How our predictions scored, week by week, in the open." },
   ] },
   { k: "Your season", h: "Your season", items: [
@@ -710,9 +713,11 @@ const FEATURE_GROUPS: { k: string; h: string; items: Feat[] }[] = [
     { icon: Newspaper, t: "News on your players", d: "Every injury, return and article about your players, and how each changed their projected points." },
     { icon: History, t: "Gameweek review", d: "After each gameweek, your choices against the app's plan, scored on real points." },
     { icon: Swords, t: "Rivals deep-dive", d: "Your chance to win your league, their threats and your edges.", pro: true },
+    { icon: Crosshair, t: "Chase a rival", d: "Pick one manager and your plan aims to finish above them, with your chance to pass them.", pro: true },
     { icon: Award, t: "Rate my team", d: "A score out of 100 for any FPL team, its 3 weakest spots and an image to share." },
     { icon: Brain, t: "Ask AI", d: "Ask about captains, hits or chips. It only quotes real numbers from the app." },
     { icon: ShieldCheck, t: "Injury & deadline alerts", d: "A nudge when one of your players is flagged, and before every deadline." },
+    { icon: LayoutGrid, t: "Only the pages you use", d: "Answer a few questions or switch pages on and off; the rest stay in search." },
     { icon: Smartphone, t: "On your phone", d: "Add it to your home screen and it opens full screen, like an app." },
     { icon: Gift, t: "Invite friends", d: "Free AI credits for you and a friend when they connect a team." },
   ] },
