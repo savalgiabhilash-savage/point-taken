@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAll } from "@/lib/fetch-all";
 import { MODEL_VERSION } from "@/lib/supabase";
+import { benchRisk } from "@/lib/bench-risk";
 
 // "Why" and "Risk" lines for every optimizer decision (transfers, hits, captain, vice, chips, rolling).
 // Built only from numbers the model stored (projections + components, player status/news), no LLM, so every
@@ -11,7 +12,7 @@ export type Risk = { level: Level; text: string };
 export type Lines = { why: string; risks: Risk[] };
 
 type Gw = {
-  x: number; pStart: number | null; pBlank: number | null; pHaul: number | null; opp: string[];
+  x: number; pStart: number | null; benchRisk: string | null; pBlank: number | null; pHaul: number | null; opp: string[];
   cs: number | null; dc: number | null; // expected clean-sheet and defensive-action points
   range: { p10: number; p50: number; p90: number } | null; // the simulated floor / typical / ceiling
 };
@@ -33,7 +34,7 @@ export async function loadMoveInfo(sb: SupabaseClient, ids: number[], gws: numbe
   if (!ids.length || !gws.length) return out;
   const [proj, players] = await Promise.all([
     fetchAll((from, to) => sb.from("projections")
-      .select("player_id, gw, x_pts, x_cs_pts, x_defcon_pts, p_start:components->p_start, range:components->range, opponents:components->opponents")
+      .select("player_id, gw, x_pts, x_cs_pts, x_defcon_pts, p_start:components->p_start, lineup:components->lineup, why:components->why, range:components->range, opponents:components->opponents")
       .eq("model_version", MODEL_VERSION).in("player_id", ids).in("gw", gws)
       .order("player_id").order("gw").range(from, to)),
     sb.from("players").select("fpl_id, web_name, position, now_cost, status, chance_of_playing_next_round, news").in("fpl_id", ids),
@@ -46,9 +47,11 @@ export async function loadMoveInfo(sb: SupabaseClient, ids: number[], gws: numbe
     });
   }
   for (const r of (proj.data ?? []) as { player_id: number; gw: number; x_pts: number; x_cs_pts: number | null; x_defcon_pts: number | null; p_start: number | null;
+    lineup: [boolean, number] | null; why: { last_game?: string | null; last_mins?: number | null } | null;
     range: { p_blank?: number; p_haul?: number; p10?: number; p50?: number; p90?: number } | null; opponents: string[] | null }[]) {
     out.get(r.player_id)?.byGw.set(r.gw, {
-      x: Number(r.x_pts ?? 0), pStart: r.p_start ?? null, pBlank: r.range?.p_blank ?? null,
+      x: Number(r.x_pts ?? 0), pStart: r.p_start ?? null,
+      benchRisk: benchRisk({ p_start: r.p_start, lineup: r.lineup, why: r.why }, null)?.reason ?? null, pBlank: r.range?.p_blank ?? null,
       pHaul: r.range?.p_haul ?? null, opp: r.opponents ?? [],
       cs: r.x_cs_pts == null ? null : Number(r.x_cs_pts), dc: r.x_defcon_pts == null ? null : Number(r.x_defcon_pts),
       range: r.range?.p10 != null && r.range.p50 != null && r.range.p90 != null
@@ -82,8 +85,8 @@ function playerRisks(i: Info | undefined, g: number, blankToo: boolean): Risk[] 
     out.push({ level: "High", text: `${i.name} has no game in GW${g}` });
     return out;
   }
-  if (d.pStart != null && d.pStart < 0.75) {
-    out.push({ level: d.pStart < 0.5 ? "High" : "Med", text: `Rotation: ${i.name} starts ${pct(d.pStart)} of games` });
+  if (d.benchRisk && (!i.status || i.status === "a")) {
+    out.push({ level: (d.pStart ?? 1) < 0.5 ? "High" : "Med", text: `${i.name}: ${d.benchRisk.replace(/^Benching risk: /, "benching risk, ")}` });
   }
   if (blankToo && d.pBlank != null && d.pBlank >= 0.35) {
     out.push({ level: d.pBlank >= 0.5 ? "High" : "Med", text: `${i.name} scores 2 pts or fewer ${pct(d.pBlank)} of the time` });

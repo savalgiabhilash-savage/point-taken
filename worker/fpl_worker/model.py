@@ -27,7 +27,7 @@ from .fpl_client import FplClient
 
 # rules-v9: crowd signal on the next GW only (CROWD_GWS). rules-v8: price-based priors for players with no FPL history (form_model.NEWCOMER_PRIOR). rules-v7: crowd signal (CROWD: ownership + net transfers). rules-v6: congestion, live-learned set pieces/return/line-ups/manager change, price signal. rules-v5: role share, bonus rate, game state, FPL-dataset priors (form_model.py). rules-v4: news lowers availability (news_adjustment). rules-v3: team goals model + odds (team_model.py). rules-v2: recency-weighted minutes (minutes_profile). Bump on any change to how xPts is computed,
 # together with MODEL_VERSION in web/lib/supabase.ts and mobile/src/lib/supabase.ts.
-MODEL_VERSION = "rules-v9"
+MODEL_VERSION = "rules-v10"
 
 GOAL_PTS = {"GK": 10, "DEF": 6, "MID": 5, "FWD": 4}  # FPL game_config scoring (GK goal = 10 since 2025/26)
 CS_PTS = {"GK": 4, "DEF": 4, "MID": 1, "FWD": 0}
@@ -69,6 +69,16 @@ RESET_MIN_GAMES = 3         # games under a new manager before minutes are judge
 MINUTES_HALF_LIFE = 3.0     # a gameweek's weight halves every 3 GWs back
 MINUTES_LAST_WEIGHT = 1.5   # the latest GW counts 1.5x on top of the decay (H5, shipped 2026-12-27: a return or a drop shows
                             # faster; RMSE 1.969 -> 1.957, top-20 5.092 -> 5.116, replay 7,047 -> 7,065 on 4 paths)
+# Last-game signal (rules-v10): how his latest game went says more about the next team sheet than the decayed
+# average does. A starter taken off before the hour is often carrying a knock or losing his place (he starts the
+# next game 38% of the time; the old model said 70%). The shift is added to the start chance on the log-odds
+# scale; fitted on 2023-24 + 2024-25, checked on 2025-26. Keys: full = started, 89+ min; s75 = started, 75-88;
+# s60 = started, 60-74; early = started, under 60; sub = came off the bench; none = in the squad but didn't play.
+# Only the downward shifts are used: the fitted upward ones (full +0.85, s75 +0.65, sub +0.6) sharpened the start
+# chance further (Brier 0.0939 -> 0.0872) but cost top-20 points (5.111 -> 5.073) and captain points (7.72 ->
+# 7.64) on the 4-season replay. Down-only: RMSE 1.965 -> 1.961 (better every season), Brier 0.0939 -> 0.0902,
+# rank rho 0.692 -> 0.701, top-20 5.111 -> 5.107, captain 7.72 unchanged.
+LAST_GAME_SHIFT = {"full": 0.0, "s75": 0.0, "s60": -0.1, "early": -1.75, "sub": 0.0, "none": -0.9}
 PRIOR_GAMES = 0.5           # last season's start rate counts as half a game of evidence (tuned on 2023-24)
 SHAPE_K = 3.0               # shrink minutes-shape rates toward the defaults by 3 virtual games
 START_MINS_DEFAULT = 85.0   # minutes when starting
@@ -140,7 +150,14 @@ def minutes_profile(history: list[dict], last_minutes: float | None, fallback_pr
     wg = ws = 0.0
     w_start = start_min = start_60 = 0.0
     w_bench = w_cameo = cameo_min = 0.0
+    last_game = None  # LAST_GAME_SHIFT key for his club's latest game
     for h in history:
+        if h["age"] == 0 and h["games"]:
+            per = h["minutes"] / h["games"]
+            if h["starts"]:
+                last_game = "full" if per >= 89 else "s75" if per >= 75 else "s60" if per >= 60 else "early"
+            else:
+                last_game = "sub" if h["minutes"] > 0 else "none"
         w = 0.5 ** (h["age"] / MINUTES_HALF_LIFE) * (MINUTES_LAST_WEIGHT if h["age"] == 0 else 1.0)
         games, starts, mins = h["games"], h["starts"], h["minutes"]
         wg += w * games
@@ -172,6 +189,7 @@ def minutes_profile(history: list[dict], last_minutes: float | None, fallback_pr
         "start_mins": shrink(start_min, w_start, START_MINS_DEFAULT),
         "cameo_rate": shrink(w_cameo, w_bench, CAMEO_RATE_DEFAULT),
         "cameo_mins": shrink(cameo_min, w_cameo, CAMEO_MINS_DEFAULT),
+        "last_game": last_game,
     }
 
 
@@ -243,7 +261,11 @@ def _minutes(player: dict, rotation: float = 1.0,
     Returns (p_start, p_play, exp_minutes, p_60, p_start before the line-up adjustment)."""
     m = player["mprof"]
     avail = availability(player)[0] if avail is None else avail
-    p_start0 = avail * m["start_rate"] * rotation
+    base = m["start_rate"] * rotation
+    shift = LAST_GAME_SHIFT.get(m.get("last_game"), 0.0)
+    if shift and 0.0 < base < 1.0:  # log-odds shift of his "starts if fit" chance; FPL's availability applies after
+        base = 1.0 / (1.0 + (1.0 - base) / base * math.exp(-shift))
+    p_start0 = avail * base
     p_start = p_start0
     if lineup is not None and avail > 0:
         p_start += FACTOR_WEIGHTS["lineup"] * lineup[1] * (LINEUP_TARGET[lineup[0]] - p_start0)
@@ -448,6 +470,9 @@ _CALIB_FIELDS = (
     "x_pts", "x_appearance_pts", "x_goals_pts", "x_assist_pts", "x_cs_pts",
     "x_saves_pts", "x_defcon_pts", "x_bonus_pts", "x_deductions_pts",
 )
+
+
+POSITION_CALIBRATION = False  # apply model_calibration's per-position multiplier (off since rules-v10: see run())
 
 
 def _load_calibration(sb) -> dict[str, float]:
@@ -823,6 +848,9 @@ def run(sb, horizon: int = 5, dry_run: bool = False) -> None:
             "bonus90": round(prof["bonus90"], 3), "dc90": round(prof["dc90"], 2),
             "own": round(own, 3), "net": round(net, 4),
             "return": ret, "manager_reset": ra is not None,
+            # Last-game signal (LAST_GAME_SHIFT) and his minutes in it: the web's benching-risk chip names the reason.
+            "last_game": p["mprof"]["last_game"],
+            "last_mins": next((h["minutes"] for h in recent_hist if h["age"] == 0), None),
             "setpieces": {"pen": extras["pen"], "corner": extras["corner"], "fk": extras["fk"]},
             "price": price_model.price_signal(elem.get(p["fpl_id"], {}).get("transfers_in_event") or 0,
                                               elem.get(p["fpl_id"], {}).get("transfers_out_event") or 0,
@@ -905,9 +933,11 @@ def run(sb, horizon: int = 5, dry_run: bool = False) -> None:
                 "_samples": samples,
             })
 
-    # Transparent calibration: scale each projection by its position's learned multiplier so
-    # systematic over/under-prediction is corrected going forward. Identity (×1.0) until scored.
-    calib = _load_calibration(sb)
+    # Per-position multiplier: off since rules-v10 (POSITION_CALIBRATION). Replayed walk-forward on 4 seasons it
+    # lost points in every one (top-20 5.184 -> 5.130, captain 7.76 -> 7.44, RMSE slightly worse): a few weeks of
+    # one position over-scoring boosts that whole position and re-orders players across positions (GW18: forwards
+    # x1.078 put Haaland, 2 pts, above B.Fernandes, 8 pts, as captain). predict.py still fits it, for the record.
+    calib = _load_calibration(sb) if POSITION_CALIBRATION else {}
     if calib:
         for r in rows:
             m = calib.get(r["_pos"], 1.0)

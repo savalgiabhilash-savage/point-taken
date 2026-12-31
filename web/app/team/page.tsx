@@ -19,6 +19,7 @@ import { PageHeader } from "@/components/shell";
 import { GoalStrip } from "@/components/play-style";
 import { asGoals } from "@/lib/play-style";
 import { DataFreshness } from "@/components/data-freshness";
+import { benchRisk } from "@/lib/bench-risk";
 
 export const dynamic = "force-dynamic";
 
@@ -129,9 +130,11 @@ export default async function TeamPage() {
   const opponents = nextGw != null ? ((await opponentLabels(supabase, [nextGw]))[nextGw] ?? {}) : undefined;
   const xpByPlayer = new Map<number, number>();
   const rangeByPlayer = new Map<number, OutcomeRange>();
+  const compsByPlayer = new Map<number, Parameters<typeof benchRisk>[0]>();
   for (const r of projs) {
     if (r.gw !== nextGw) continue;
     xpByPlayer.set(r.player_id, r.x_pts ?? 0);
+    compsByPlayer.set(r.player_id, r.components as Parameters<typeof benchRisk>[0]);
     const range = (r.components as { range?: OutcomeRange } | null)?.range;
     if (range) rangeByPlayer.set(r.player_id, range);
   }
@@ -150,6 +153,7 @@ export default async function TeamPage() {
       is_captain: pk.is_captain,
       is_vice_captain: pk.is_vice_captain,
       xp_next: xpByPlayer.get(pk.element) ?? null,
+      risk: benchRisk(compsByPlayer.get(pk.element), (pl?.status as string) ?? null)?.reason ?? null,
       pick_position: pk.position,
     } satisfies SquadPlayer & { pick_position: number };
   });
@@ -179,6 +183,8 @@ export default async function TeamPage() {
     checks.push(
       `Captain ${bestCap.web_name} (${(bestCap.xp_next ?? 0).toFixed(1)}) instead of ${curCap.web_name} (${(curCap.xp_next ?? 0).toFixed(1)}): +${((bestCap.xp_next ?? 0) - (curCap.xp_next ?? 0)).toFixed(1)} pts`,
     );
+  // Starters at risk of being benched, with the reason (lib/bench-risk.ts): have a playing sub ready.
+  for (const s of starting) if (s.risk) checks.push(`${s.web_name}: ${s.risk.replace(/^Benching risk: /, "benching risk, ")}`);
 
   // Captain options: the five starters with the highest average, each with his simulated range.
   const capOptions = [...starting]
