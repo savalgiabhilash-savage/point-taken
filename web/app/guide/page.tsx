@@ -260,7 +260,7 @@ export default function GuidePage() {
               <B><b>Computer</b>: the install icon in the address bar (Chrome or Edge); Safari on a Mac: File → Add to Dock</B>
             </More>
             <More title="Finding your way around a player">
-              <B><b>The i on each shirt</b>: tap it for the short answer first: his expected points, his chance of starting, and how his week could go (2 pts or less, 3&ndash;9, or 10+); then up to 3 reasons, his latest news, and the full method folded away. Captain options also say how far each pick is behind the best, and call it a close call when the top two are under 0.5 pts apart</B>
+              <B><b>The i on each shirt</b>: tap it for the short answer first: his expected points, his chance of starting, and how his week could go (2 pts or less, 3&ndash;9, or 10+); then up to 3 reasons, 5&ndash;8 key facts about him (green helps, amber is a watch-out), his latest news, and the full method folded away. Captain options also say how far each pick is behind the best, and call it a close call when the top two are under 0.5 pts apart</B>
               <B><b>Benching risk</b>: an amber RISK tag on a shirt means he may not start this week; tap the i on the shirt for the reason (e.g. taken off after 58 min last game) and keep a playing sub ready. At-risk starters also appear in My Team&apos;s Deadline check</B>
               <B><b>Ask AI</b>: type a question in the box at the top of My Team (or tap the chat button on any page); it answers from your squad, plan and our numbers, 1 credit a question</B>
               <B>Tap any player&apos;s card or name to open his full page; tap the i for why he&apos;s picked</B>

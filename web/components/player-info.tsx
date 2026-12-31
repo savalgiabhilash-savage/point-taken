@@ -116,9 +116,23 @@ function InsightDialog({
           </button>
         </div>
 
-        {/* 1. The answer: this week's points and how sure we are. 2. Why (at most 3). 3. News. 4. The method, folded. */}
+        {/* 1. The answer: this week's points and how sure we are. 2. Why (at most 3). 3. Key facts (5-8, open). 4. News. 5. The method, folded. */}
         {data?.summary ? <Summary s={data.summary} /> : null}
         {why && why.length > 0 ? <Section title="Why this pick" bullets={why.slice(0, 3)} accent /> : null}
+        {data && data.facts.length > 0 ? (
+          <div className="mt-4">
+            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Key facts</div>
+            <ul className="mt-1.5 space-y-1.5 text-sm">
+              {data.facts.map((f) => (
+                <li key={f.text} className="flex gap-2">
+                  <span aria-hidden className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${f.tone === "good" ? "bg-emerald-400" : f.tone === "watch" ? "bg-amber-400" : "bg-sky-400"}`} />
+                  <span>{f.text}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-1.5 text-[11px] text-muted-foreground">Green helps him, amber is a watch-out, blue is context.</p>
+          </div>
+        ) : null}
         <PlayerNews playerId={playerId} compact />
 
         {error ? <p className="mt-4 text-sm text-rose-400">{error}</p> : null}

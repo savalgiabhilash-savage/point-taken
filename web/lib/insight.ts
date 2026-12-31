@@ -5,10 +5,13 @@ import { createSupabaseServerClient, MODEL_VERSION } from "@/lib/supabase";
 // matches what the model actually used.
 
 export type InsightSection = { title: string; bullets: string[] };
+// One open "Key fact" in the pop-up: plain meaning first, the number second; tone colours its dot.
+export type KeyFact = { text: string; tone: "good" | "watch" | "info" };
 export type Insight = {
   player: { id: number; name: string; team: string; position: string; price: number; ownership: number };
   // The answer first (top of the "i" pop-up): next GW's projection, its likely range, start chance and blank / 10+ odds.
   summary: { gw: number; xp: number; opp: string; pStart?: number; pBlank?: number; pHaul?: number } | null;
+  facts: KeyFact[];
   sections: InsightSection[];
 };
 
@@ -333,6 +336,7 @@ export async function buildInsight(playerId: number): Promise<Insight | null> {
   sections.push({ title: "Price & ownership", bullets: own });
 
   return {
+    facts: keyFacts(p.position ?? "", rows, next, c, rank, ownership),
     player: {
       id: p.fpl_id,
       name: p.web_name,
@@ -349,4 +353,82 @@ export async function buildInsight(playerId: number): Promise<Insight | null> {
     // The range now leads the pop-up (summary), so its section isn't repeated in the detail.
     sections: sections.filter((x) => !x.title.startsWith("Range of outcomes")),
   };
+}
+
+// Key facts (LLM council, 2026-12-31): the method lines that are specific to THIS player, shown openly. Each candidate
+// scores how unusual it is for his position (0-1); the pop-up shows the top 8 scoring 0.4+, topped up to 5 with the best
+// of the rest, so a quiet player gets fewer facts rather than filler. Start chance, expected minutes and the 2-or-less /
+// 10+ odds are in the summary box above, so they're never repeated here.
+function keyFacts(pos: string, rows: ProjRow[], next: ProjRow | null, c: Comp, rank: { n: number; of: number } | null, ownership: number): KeyFact[] {
+  const why = c.why;
+  const out: (KeyFact & { score: number })[] = [];
+  const add = (score: number, tone: KeyFact["tone"], text: string) => out.push({ score, tone, text });
+
+  if (rank) {
+    const t = `#${rank.n} of ${rank.of} ${pos}s for points over the next ${HORIZON} GWs`;
+    add(rank.n <= 3 ? 0.9 : rank.n <= 10 ? 0.7 : rank.n <= 25 ? 0.4 : 0.2, rank.n <= 10 ? "good" : "info", t);
+  }
+  if (rows.length >= 3) {
+    const hi = rows.reduce((a, b) => (b.x_pts > a.x_pts ? b : a));
+    const lo = rows.reduce((a, b) => (b.x_pts < a.x_pts ? b : a));
+    if (hi.x_pts - lo.x_pts >= 1)
+      add(0.45 + Math.min(0.3, (hi.x_pts - lo.x_pts) / 10), "info", `Best week ahead: GW${hi.gw} (${f1(hi.x_pts)} pts); weakest GW${lo.gw} (${f1(lo.x_pts)})`);
+  }
+  if (why) {
+    const g = why.recent_games, st = why.recent_starts;
+    if (g >= 3) {
+      if (st === g) add(0.55, "good", `Started all of his club's last ${g} games`);
+      else if (st <= g / 2) add(0.8, "watch", `Started only ${st} of his club's last ${g} games`);
+      else add(0.45, "watch", `Started ${st} of his club's last ${g} games`);
+    }
+    if (why.return) add(0.7, "watch", `Back from a ${why.return.absent}-game absence: may be eased in`);
+    if (why.manager_reset) add(0.5, "watch", "New manager: his place in the team may change");
+    if (why.xg_share != null) {
+      if (why.xg_share >= 0.2) add(Math.min(1, why.xg_share * 3), "good", `His team's main goal threat: takes ${pct(why.xg_share)} of their chances`);
+      else if (why.xg_share >= 0.12) add(0.5, "good", `A key goal threat: takes ${pct(why.xg_share)} of his team's chances`);
+    }
+    if ((why.xa_share ?? 0) >= 0.12) add(Math.min(0.9, (why.xa_share ?? 0) * 4), "good", `Sets up ${pct(why.xa_share ?? 0)} of his team's chances for others`);
+    if (why.setpieces?.pen) add(0.85, "good", "On penalties for his team");
+    if (why.setpieces?.corner || why.setpieces?.fk)
+      add(0.45, "good", `Takes ${[why.setpieces.corner ? "corners" : "", why.setpieces.fk ? "direct free kicks" : ""].filter(Boolean).join(" and ")}`);
+    if ((why.bonus90 ?? 0) >= 0.6) add(0.5, "good", `Picks up bonus often: ${f2(why.bonus90 ?? 0)} bonus pts per 90`);
+    const s90 = why.season.min >= 600 ? (why.season.xg + why.season.xa) / why.season.min * 90 : null;
+    const l90 = why.last && why.last.min >= 900 ? (why.last.xg + why.last.xa) / why.last.min * 90 : null;
+    if (s90 != null && l90 != null && l90 > 0.1) {
+      const r = s90 / l90;
+      if (r >= 1.3) add(Math.min(0.8, 0.4 + (r - 1) / 2), "good", `More involved than last season: ${f2(s90)} xG+xA per 90 vs ${f2(l90)}`);
+      else if (r <= 0.7) add(Math.min(0.8, 0.4 + (1 - r) / 2), "watch", `Less involved than last season: ${f2(s90)} xG+xA per 90 vs ${f2(l90)}`);
+    }
+    if (why.price) {
+      if (why.price.p_rise >= 0.2) add(why.price.p_rise, "good", `About ${pct(why.price.p_rise)} chance his price rises before the deadline`);
+      else if (why.price.p_fall >= 0.2) add(why.price.p_fall, "watch", `About ${pct(why.price.p_fall)} chance his price falls before the deadline`);
+    }
+  }
+  const rest = c.rest_days?.[0];
+  if (rest != null && rest <= 3) add(0.75, "watch", `His club plays again within ${rest} days: a rotation risk`);
+  if ((pos === "DEF" || pos === "MID") && (c.p_dc ?? 0) >= 0.35) add(c.p_dc ?? 0, "good", `${pct(c.p_dc ?? 0)} chance of the defensive-contribution bonus when he starts`);
+  const cs = c.p_cs?.[0];
+  if (cs != null && (pos === "GK" || pos === "DEF")) {
+    if (cs >= 0.4) add(0.4 + (cs - 0.4) * 2, "good", `${pct(cs)} chance of a clean sheet`);
+    else if (cs <= 0.2) add(0.4 + (0.2 - cs) * 2, "watch", `Only ${pct(cs)} chance of a clean sheet`);
+  }
+  const m = c.atk_mult?.[0];
+  if (m != null && pos !== "GK") {
+    if (m >= 1.12) add(Math.min(0.9, (m - 1) * 3), "good", `Kind fixture: his attacking chances are ${Math.round((m - 1) * 100)}% above his team's average`);
+    else if (m <= 0.88) add(Math.min(0.9, (1 - m) * 3), "watch", `Tough fixture: his attacking chances are ${Math.round((1 - m) * 100)}% below his team's average`);
+  }
+  if (next && next.x_pts > 0.5) {
+    const parts: [string, number][] = [["goals", next.x_goals_pts], ["assists", next.x_assist_pts], ["clean sheets", next.x_cs_pts],
+      ["defensive contributions", next.x_defcon_pts], ["saves", next.x_saves_pts], ["bonus", next.x_bonus_pts]];
+    const [k, v] = parts.reduce((a, b) => (b[1] > a[1] ? b : a));
+    const share = v / next.x_pts;
+    if (share >= 0.3) add(0.4, "info", `${k[0].toUpperCase() + k.slice(1)} bring ${pct(share)} of his expected points`);
+  }
+  if (ownership < 5) add(0.45, "info", `Owned by only ${f1(ownership)}%: a haul gains you rank on most rivals`);
+  else if (ownership > 40) add(0.45, "info", `Owned by ${f1(ownership)}%: not owning him is the risk`);
+
+  out.sort((a, b) => b.score - a.score);
+  const strong = out.filter((x) => x.score >= 0.4).slice(0, 8);
+  const picked = strong.length >= 5 ? strong : out.slice(0, 5);
+  return picked.map(({ text, tone }) => ({ text, tone }));
 }
