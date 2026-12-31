@@ -95,7 +95,7 @@ export default async function AccuracyPage() {
     if (data.length < 1000) break;
   }
   const nowIso = new Date().toISOString();
-  const [bestRes, lastLog, lastPlan, lastParams, lineups, news, nextDl, lastDl] = await Promise.all([
+  const [bestRes, lastLog, lastPlan, lastParams, lineups, news, nextDl, lastDl, crowdRes] = await Promise.all([
     sb.from("gw_predictions").select("gw, variant, predicted_pts, actual_pts, scored, squad").order("gw"),
     sb.from("prediction_log").select("updated_at").order("updated_at", { ascending: false }).limit(1),
     owner && auth.user ? authed.from("optimizer_runs").select("created_at").order("created_at", { ascending: false }).limit(1) : Promise.resolve({ data: [] as { created_at: string }[] }),
@@ -105,12 +105,16 @@ export default async function AccuracyPage() {
     // Pre-deadline run: Supabase requests it ~100 min before each deadline (migration 0011).
     sb.from("gw_deadlines").select("gw, deadline").gt("deadline", nowIso).order("deadline").limit(1),
     sb.from("gw_deadlines").select("gw, dispatched_at").not("dispatched_at", "is", null).order("gw", { ascending: false }).limit(1),
+    // R7: the top 1,000 managers' picks per GW (worker experts.py --top, from GW16), most owned first.
+    sb.from("top_crowd").select("gw, picks").order("gw"),
   ]);
   const best = (bestRes.data ?? []) as GwPred[];
   const avgManager = new Map((boot?.events ?? []).filter((e) => e.finished).map((e) => [e.id, e.average_entry_score]));
 
   const crowdCap = new Map((boot?.events ?? []).filter((e) => e.finished).map((e) => [e.id, e.most_captained]));
   const nameOf = new Map((boot?.elements ?? []).map((e) => [e.id, e.web_name]));
+  const topOwned = new Map(((crowdRes.data ?? []) as { gw: number; picks: { id: number }[] | null }[])
+    .map((c) => [c.gw, (c.picks ?? []).slice(0, TOP).map((p) => p.id)]));
 
   const gws = [...new Set(rows.map((r) => r.gw))].sort((a, b) => b - a);
   const perGw = gws.map((gw) => {
@@ -123,13 +127,17 @@ export default async function AccuracyPage() {
     const avgPlayer = played.reduce((x, r) => x + (r.actual_pts as number), 0) / (played.length || 1);
     const order = rightOrder(played.map((r) => r.predicted_xp), played.map((r) => r.actual_pts as number));
     const capped = best.find((b) => b.gw === gw && b.variant === "capped" && b.scored);
+    // The top 1,000's 20 most-owned players that week, scored the same way as our top 20 (blank = 0).
+    const owned = topOwned.get(gw);
+    const pts = new Map(g.map((r) => [r.player_id, r.actual_pts as number]));
+    const top1k = owned?.length === TOP ? owned.reduce((x, id) => x + (pts.get(id) ?? 0), 0) / TOP : null;
     // Captain: the Best XI's (fixed before the deadline) against the player most managers captained. Points before doubling.
     const ptsOf = (id: number | null | undefined) => (id == null ? null : g.find((r) => r.player_id === id)?.actual_pts ?? null);
     const capId = capped?.squad?.find((p) => p.is_captain)?.fpl_id, crowdId = crowdCap.get(gw);
     const capPts = ptsOf(capId), crowdPts = ptsOf(crowdId);
     const cap = capPts != null && crowdPts != null
       ? { pts: capPts, crowd: crowdPts, same: capId === crowdId, name: nameOf.get(capId!) ?? "Ours", crowdName: nameOf.get(crowdId!) ?? "the crowd's" } : null;
-    return { gw, cap, n: g.length, ours, ceiling, avgPlayer, order, capped, avgMgr: avgManager.get(gw) ?? null };
+    return { gw, cap, n: g.length, ours, ceiling, avgPlayer, order, capped, top1k, avgMgr: avgManager.get(gw) ?? null };
   });
 
   // Headline numbers: gameweeks from CALIB_FROM_GW (earlier logs predate the minutes fix).
@@ -146,6 +154,7 @@ export default async function AccuracyPage() {
   const xiPts = mean(xiWeeks.map((g) => g.capped!.actual_pts as number));
   const mgrPts = mean(xiWeeks.map((g) => g.avgMgr as number));
 
+  const k1 = valid.filter((g) => g.top1k != null);
   const caps = valid.flatMap((g) => (g.cap ? [g.cap] : []));
   const capSame = caps.filter((c) => c.same).length;
   const capBetter = caps.filter((c) => !c.same && c.pts > c.crowd).length, capWorse = caps.filter((c) => !c.same && c.pts < c.crowd).length;
@@ -171,7 +180,7 @@ export default async function AccuracyPage() {
 
   const picks = [
     { icon: Trophy, big: xiWeeks.length ? `${xiBeat} of ${xiWeeks.length}` : "—", h: "weeks our Best XI beat the average manager", sub: xiWeeks.length ? `${f1(xiPts)} pts a week vs ${f1(mgrPts)} for FPL's average manager. Our XI is picked fresh each week (£100m), so it shows how well we pick, not a real team's season.` : "Shows once FPL's averages load." },
-    { icon: Target, big: `${f1(top20)} pts`, h: "from our top 20 picks, per player", sub: `The average player who played scored ${f1(avgPl)}: our picks scored ${f1(top20 / (avgPl || 1))}× as much. The best possible 20 scored ${f1(ceil)}.` },
+    { icon: Target, big: `${f1(top20)} pts`, h: "from our top 20 picks, per player", sub: `The average player who played scored ${f1(avgPl)}: our picks scored ${f1(top20 / (avgPl || 1))}× as much. The best possible 20 scored ${f1(ceil)}.${k1.length ? ` Since GW${Math.min(...k1.map((g) => g.gw))}, the 20 players the top 1,000 managers own most scored ${f1(mean(k1.map((g) => g.top1k as number)))} vs our ${f1(mean(k1.map((g) => g.ours.top)))}.` : ""}` },
     { icon: Crown, big: caps.length ? `${f1(mean(caps.map((c) => c.pts)))} pts` : "—", h: "a week from our captain, before doubling", sub: caps.length ? `The player most managers captained scored ${f1(mean(caps.map((c) => c.crowd)))}. Over ${caps.length} weeks we picked the same player in ${capSame}, a better one in ${capBetter} and a worse one in ${capWorse}.` : "Shows once FPL's captain data loads." },
   ];
   const projections = [
@@ -229,7 +238,7 @@ export default async function AccuracyPage() {
                         <span className="absolute inset-y-0 left-0 rounded-full bg-muted-foreground/50" style={{ width: `${(100 * g.avgPlayer) / maxBar}%` }} />
                       </span>
                       <span className="block text-xs text-muted-foreground">
-                        Top 20 <b className="text-foreground">{f1(g.ours.top)}</b> vs {f1(g.avgPlayer)} average
+                        Top 20 <b className="text-foreground">{f1(g.ours.top)}</b> vs {f1(g.avgPlayer)} average{g.top1k != null ? <>, {f1(g.top1k)} top 1,000&apos;s</> : null}, {f1(g.ceiling)} best
                         {g.capped?.actual_pts != null ? <> · Best XI <b className="text-foreground">{g.capped.actual_pts}</b>{g.avgMgr != null ? <> vs {g.avgMgr} average manager</> : null}</> : null}
                         {g.cap ? <> · Captain {g.cap.name} <b className="text-foreground">{g.cap.pts}</b>{g.cap.same ? ", same as most managers" : <> vs {g.cap.crowdName} {g.cap.crowd}</>}</> : null}
                       </span>
