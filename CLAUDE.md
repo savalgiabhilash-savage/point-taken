@@ -81,3 +81,10 @@ https://claude.ai/artifact/MrVLaHc9qV1Ck19fXY58EA.
   must be backtested before shipping and beat the current version on RMSE (not MAE — MAE rewards simply
   predicting lower), without hurting top-20 points or ranking; update the blueprint table (section 17).
   Live-only factors (news, penalties, set pieces, return, line-ups) learn their weights in predict.py.
+
+## Knowledge base: subject input for building this app
+Abhilash keeps a knowledge base of ~3,500 saved posts (Instagram, LinkedIn, YouTube, articles). Use it as product and subject input:
+- Before designing or changing a feature, read `docs/KNOWLEDGE_BRIEF.md`: what the saved posts say about this app's subject, its users, feature ideas and pitfalls, each linked to its source.
+- For the specific topic you're working on, search: `py -3.12 "C:/Users/Abhilash/Desktop/Claude Workspace/Claude Code/Knowledgebase app/knowledge-app/scripts/kb.py" search "<topic>"` (add `--limit 15` for more, `post <id> --full` for a post's full text).
+- Use what genuinely applies and say which posts shaped a decision. Skip loosely related results; the posts are general advice, not facts about this codebase.
+- To show subject knowledge to users at runtime, use `web/lib/knowledge.ts` (server-side only; key in `KB_API_KEY`).
