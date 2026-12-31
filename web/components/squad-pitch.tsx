@@ -24,7 +24,6 @@ export type SquadPlayer = {
   ownership?: number | null; // % owned — under 10% gets a differential badge
   isNew?: boolean; // Planner / plan weeks: bought this week (green IN badge)
   risk?: string | null; // benching-risk line (lib/bench-risk.ts): amber R tag + first pop-up line
-  range?: string | null; // R6: simulated range + blank / haul chance (lib/insight.ts rangeCardLine), second pop-up line
 };
 
 const DIFFERENTIAL_OWNERSHIP = 10;
@@ -49,13 +48,11 @@ function xpChip(v: number | null): string {
 
 // "Why this pick" bullets for the pop-up: the page's own reasons plus what this card shows.
 function cardWhy(p: SquadPlayer): string[] {
-  const out = [...(p.risk ? [p.risk] : []), ...(p.range ? [p.range] : []), ...(p.why ?? [])];
-  if (p.is_captain) out.push("Captain: highest projection in the XI, so his points count double");
-  if (p.is_vice_captain && !p.is_captain) out.push("Vice-captain: takes the armband if the captain doesn't play");
+  // At most 3, most important first. The summary above them already gives points, range and start chance, and the
+  // card itself shows the armband and FPL status, so those aren't repeated here.
+  const out = [...(p.risk ? [p.risk] : []), ...(p.note ? [p.note] : []), ...(p.why ?? [])];
   if (p.xp_horizon != null) out.push(`${p.xp_horizon.toFixed(1)} pts projected over the plan`);
-  if (p.note) out.push(p.note);
-  if (p.status && p.status !== "a") out.push(`Status: ${STATUS_LABEL[p.status] ?? p.status}`);
-  return out;
+  return out.slice(0, 3);
 }
 
 // Club shirts need FPL's club code; cards only carry the short name, so read the list once per page load.
@@ -109,9 +106,9 @@ function PlayerCard({ p, opponents, liveGw, nextGw, onPick, codes }: Shared & { 
           ) : null}
           <span className="absolute bottom-0.5 left-0.5 text-[8px] font-bold leading-none text-white sm:text-[10px]">{p.team_short}</span>
           <span className="absolute bottom-0.5 right-0.5 flex flex-col items-end gap-px">
-            {p.risk ? <span className={`${tag} bg-amber-500 text-zinc-950`} title={p.risk} aria-label={p.risk}>R</span> : null}
-            {p.isNew ? <span className={`${tag} bg-emerald-600`} title="Bought this week">IN</span> : null}
-            {p.ownership != null && p.ownership < DIFFERENTIAL_OWNERSHIP ? <span className={`${tag} bg-violet-600`} title={`Differential: ${p.ownership.toFixed(1)}% owned`}>D</span> : null}
+            {p.risk ? <span className={`${tag} bg-amber-500 text-zinc-950`} title={p.risk} aria-label={p.risk}>RISK</span> : null}
+            {p.isNew ? <span className={`${tag} bg-emerald-600`} title="Bought this week">NEW</span> : null}
+            {p.ownership != null && p.ownership < DIFFERENTIAL_OWNERSHIP ? <span className={`${tag} bg-violet-600`} title={`Differential: ${p.ownership.toFixed(1)}% owned`}>LOW-OWNED</span> : null}
           </span>
         </div>
         <div className={`truncate px-0.5 text-[11px] font-semibold leading-[15px] sm:text-xs sm:leading-5 ${NAME_BAR[p.status ?? "a"] ?? "bg-white text-zinc-900"}`} title={`${p.web_name}: ${status}`}>
@@ -238,3 +235,4 @@ export function SquadPitch({
     </div>
   );
 }
+

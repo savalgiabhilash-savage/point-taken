@@ -116,12 +116,21 @@ function InsightDialog({
           </button>
         </div>
 
-        <PlayerNews playerId={playerId} />
-        {why && why.length > 0 ? <Section title="Why this pick" bullets={why} accent /> : null}
+        {/* 1. The answer: this week's points and how sure we are. 2. Why (at most 3). 3. News. 4. The method, folded. */}
+        {data?.summary ? <Summary s={data.summary} /> : null}
+        {why && why.length > 0 ? <Section title="Why this pick" bullets={why.slice(0, 3)} accent /> : null}
+        <PlayerNews playerId={playerId} compact />
 
         {error ? <p className="mt-4 text-sm text-rose-400">{error}</p> : null}
-        {!data && !error ? <p className="mt-4 text-sm text-muted-foreground">Loading the model&apos;s reasoning…</p> : null}
-        {data?.sections.map((s) => <Section key={s.title} title={s.title} bullets={s.bullets} />)}
+        {!data && !error ? <p className="mt-4 text-sm text-muted-foreground">Loading…</p> : null}
+        {data && data.sections.length > 0 ? (
+          <details className="group mt-4 rounded-lg border border-border/60 px-3 py-2">
+            <summary className="cursor-pointer list-none text-sm font-medium text-muted-foreground group-open:text-foreground">
+              How we got this number <span className="text-xs">(tap to open)</span>
+            </summary>
+            {data.sections.map((s) => <Section key={s.title} title={s.title} bullets={s.bullets} />)}
+          </details>
+        ) : null}
         {data ? (
           <div className="mt-4 flex flex-wrap gap-2">
             <CompareLink playerId={playerId} />
@@ -131,6 +140,44 @@ function InsightDialog({
       </div>
     </div>,
     document.body,
+  );
+}
+
+/** The pop-up's headline: expected points, start chance, and his three likely outcomes as shares of 100%
+ *  (2 or less / 3-9 / 10+), which explains the average better than a wide P10-P90 range ("0-13") ever could. */
+function Summary({ s }: { s: NonNullable<Insight["summary"]> }) {
+  const pct = (x: number) => `${Math.round(x * 100)}%`;
+  const parts = s.pBlank != null && s.pHaul != null
+    ? [
+        { label: "2 pts or less", p: s.pBlank, cls: "bg-zinc-500" },
+        { label: "3–9 pts", p: Math.max(0, 1 - s.pBlank - s.pHaul), cls: "bg-emerald-600" },
+        { label: "10+ pts", p: s.pHaul, cls: "bg-emerald-400" },
+      ]
+    : null;
+  return (
+    <div className="mt-4 rounded-xl border border-border/60 bg-muted/30 p-3">
+      <div className="flex items-baseline justify-between gap-2">
+        <div className="text-xs text-muted-foreground">GW{s.gw}{s.opp ? ` v ${s.opp}` : ""}</div>
+        <div><span className="font-display text-3xl tabular-nums">{s.xp.toFixed(1)}</span> <span className="text-xs text-muted-foreground">pts expected</span></div>
+      </div>
+      {s.pStart != null ? <div className="mt-1 text-sm">Chance he starts: <b className="tabular-nums">{pct(s.pStart)}</b></div> : null}
+      {parts ? (
+        <div className="mt-3">
+          <div className="text-xs text-muted-foreground">How his week could go</div>
+          <div className="mt-1 flex h-2.5 overflow-hidden rounded-full" aria-hidden>
+            {parts.map((x) => <div key={x.label} className={x.cls} style={{ width: `${100 * x.p}%` }} />)}
+          </div>
+          <div className="mt-1.5 grid grid-cols-3 gap-1 text-center">
+            {parts.map((x) => (
+              <div key={x.label}>
+                <div className="font-display text-lg tabular-nums leading-5">{pct(x.p)}</div>
+                <div className="text-[11px] leading-4 text-muted-foreground">{x.label}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </div>
   );
 }
 

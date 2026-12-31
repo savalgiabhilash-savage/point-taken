@@ -13,7 +13,7 @@ const KIND: Record<NewsEvent["kind"], { label: string; cls: string }> = {
 };
 
 /** One news event: what happened (for an article, what that article reports, then its headline), FPL's note, his projection before and after, and who says so and when. */
-export function NewsLine({ n }: { n: NewsEvent }) {
+export function NewsLine({ n, compact }: { n: NewsEvent; compact?: boolean }) {
   const k = KIND[n.kind];
   // Before 2026-12-19 an article item summed up several headlines at once; its link was just the newest of them.
   const blended = n.kind === "article" && !n.detail;
@@ -25,7 +25,11 @@ export function NewsLine({ n }: { n: NewsEvent }) {
         {n.title}
       </p>
       {n.detail && n.kind !== "article" ? <p className="mt-0.5 break-words text-muted-foreground">{n.detail}</p> : null}
-      {moved != null ? (
+      {/* compact: the old before -> after numbers read as a clash with today's projection, so only a real move shows, in words */}
+      {compact && moved != null && Math.abs(moved) >= 0.05 ? (
+        <p className="mt-0.5 text-xs text-muted-foreground">Changed his projection by {moved > 0 ? "+" : "−"}{Math.abs(moved).toFixed(1)} pts when it came out</p>
+      ) : null}
+      {!compact && moved != null ? (
         <p className="mt-0.5 text-xs">
           GW{n.xp_gw} xPts {Number(n.xp_before).toFixed(1)} → {Number(n.xp_after).toFixed(1)}{" "}
           <span className={moved <= -0.05 ? "text-rose-600 dark:text-rose-300" : moved >= 0.05 ? "text-emerald-600 dark:text-emerald-300" : "text-muted-foreground"}>
@@ -48,7 +52,8 @@ export function NewsLine({ n }: { n: NewsEvent }) {
 
 /** A player's news, this gameweek's first: top of the "i" panel and the player page. Always fetched fresh;
  *  `initial` is what a cached page was built with. */
-export function PlayerNews({ playerId, initial }: { playerId: number; initial?: PlayerNewsData }) {
+// compact (the "i" pop-up): only the latest story shows; the rest of this week's and older news fold under "More news".
+export function PlayerNews({ playerId, initial, compact }: { playerId: number; initial?: PlayerNewsData; compact?: boolean }) {
   const [data, setData] = React.useState<PlayerNewsData | null>(initial ?? null);
   const [failed, setFailed] = React.useState(false);
   React.useEffect(() => {
@@ -59,19 +64,20 @@ export function PlayerNews({ playerId, initial }: { playerId: number; initial?: 
       .catch(() => on && setFailed(true));
     return () => { on = false; };
   }, [playerId]);
-  const s = data ? splitNews(data) : null;
+  const split = data ? splitNews(data) : null;
+  const s = split && compact ? { now: split.now.slice(0, 1), older: [...split.now.slice(1), ...split.older] } : split;
   return (
     <section className="mt-4 rounded-lg border border-border bg-background/40 p-3">
       <h3 className="text-xs font-medium uppercase tracking-wide text-brand">News this gameweek{data?.gw ? ` (GW${data.gw})` : ""}</h3>
       {s?.now.length ? (
-        <ul className="mt-2 space-y-3">{s.now.map((n) => <li key={n.id}><NewsLine n={n} /></li>)}</ul>
+        <ul className="mt-2 space-y-3">{s.now.map((n) => <li key={n.id}><NewsLine n={n} compact={compact} /></li>)}</ul>
       ) : (
         <p className="mt-1.5 text-sm text-muted-foreground">{s ? "No news this gameweek." : failed ? "Couldn't load his news." : "Loading news…"}</p>
       )}
       {s?.older.length ? (
         <details className="mt-3 text-sm">
-          <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">Older news ({s.older.length})</summary>
-          <ul className="mt-2 space-y-3">{s.older.map((n) => <li key={n.id}><NewsLine n={n} /></li>)}</ul>
+          <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">{compact ? "More news" : "Older news"} ({s.older.length})</summary>
+          <ul className="mt-2 space-y-3">{s.older.map((n) => <li key={n.id}><NewsLine n={n} compact={compact} /></li>)}</ul>
         </details>
       ) : null}
     </section>

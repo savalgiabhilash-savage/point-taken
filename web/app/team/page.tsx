@@ -9,7 +9,7 @@ import { LiveGw, LiveProvider } from "@/components/live-gw";
 import { PullToRefresh } from "@/components/pull-refresh";
 import { opponentLabels } from "@/lib/fixtures";
 import { fplGet } from "@/lib/fpl-public";
-import { rangeCardLine, type OutcomeRange } from "@/lib/insight";
+import type { OutcomeRange } from "@/lib/insight";
 import Link from "next/link";
 import { loadThisWeek } from "@/lib/this-week";
 import { FirstPlan } from "@/components/first-plan";
@@ -154,7 +154,6 @@ export default async function TeamPage() {
       is_vice_captain: pk.is_vice_captain,
       xp_next: xpByPlayer.get(pk.element) ?? null,
       risk: benchRisk(compsByPlayer.get(pk.element), (pl?.status as string) ?? null)?.reason ?? null,
-      range: rangeCardLine(rangeByPlayer.get(pk.element)),
       pick_position: pk.position,
     } satisfies SquadPlayer & { pick_position: number };
   });

@@ -1,5 +1,4 @@
 import { Notes } from "@/components/notes";
-import { rangeCardLine } from "@/lib/insight";
 import { PlayerLink } from "@/components/player-link";
 import Link from "next/link";
 import { LocalTime } from "@/components/local-time";
@@ -381,10 +380,6 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
     ownership: ownership.get(p.fpl_id) ?? null,
     // Benching risk with its reason (lib/bench-risk.ts); FPL-flagged players are shown by the name bar instead.
     risk: (statusOf.get(p.fpl_id) ?? "a") === "a" ? (info.get(p.fpl_id)?.byGw.get(pitchGw)?.benchRisk ?? null) : null,
-    range: (() => {
-      const g = info.get(p.fpl_id)?.byGw.get(pitchGw);
-      return g?.range ? rangeCardLine({ ...g.range, p_blank: g.pBlank, p_haul: g.pHaul }) : null;
-    })(),
     why: p.is_start
       ? ["Starts: among the highest projections for his slot within the squad rules"]
       : [`Bench${p.bench_order ? ` #${p.bench_order}` : ""}: covers a starter; the order is who comes on first`],
