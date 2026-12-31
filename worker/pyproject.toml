@@ -18,3 +18,9 @@ dependencies = [
 # just manage the venv + dependencies. Run modules with: uv run python -m fpl_worker.refresh
 [tool.uv]
 package = false
+
+[dependency-groups]
+ml = [
+    "lightgbm>=4.7.0",
+    "scikit-learn>=1.10.0",
+]

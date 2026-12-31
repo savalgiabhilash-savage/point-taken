@@ -151,7 +151,7 @@ ul.lede{font-size:16px;color:var(--muted);max-width:66ch;padding-left:20px}
     <li>It describes what the code does today, including where that differs from what it was meant to do</li>
   </ul>
   <div class="meta">
-    <span>doc rev 190</span>
+    <span>doc rev 191</span>
     <span>updated 2026-12-31</span>
     <span>code @ all known issues fixed</span>
     <span>model rules-v10</span>
@@ -1212,6 +1212,30 @@ blend:   xG = 0.75·odds + 0.25·fitted where odds are published, else fitted</c
     <li>The plan therefore starts by measuring</li>
   </ul>
 
+  <h3>Machine-learning layer (ml-v1, built and tested, not live)</h3>
+  <ul>
+    <li><b>Design</b> (LLM council, 2026-12-31): the rules model stays the base; ML learns only its <i>leftover</i> error. Every tree starts from the rules number (LightGBM <code>init_score</code>), so with nothing to learn it returns the rules number. Code: <code>ml_features.py</code> (training table + leak check), <code>ml_train.py</code> (P1–P3 and ml-v1). Libraries live in the uv dependency group <code>ml</code> (<code>uv run --group ml</code>), so the 2-hourly refresh doesn't install them.</li>
+    <li><b>Data</b>: 121,978 player-GWs (2022/23 to now) &times; 153 point-in-time features (rolling form over 1/3/5/10 GWs and the season, minutes pattern, xG/xA share, price and crowd, last season per 90, team and opponent xG and goals, rest days before and after) + the rules prediction and its 8 parts. The leak check rebuilds 12 sampled GWs per season with everything after the deadline blanked and requires identical features.</li>
+    <li><b>Testing</b>: forward in time; to score season S the models train only on earlier seasons (early-stopped on the last fifth of those GWs). Scored on the same 97,021 player-GWs as the backtest, actual points only.</li>
+    <li><b>P1 start chance</b>: binary trees for P(start) and P(60+) from logit(rules p). Brier 0.0902 &rarr; 0.0801, better in all 4 test seasons. Used <b>cut-only</b>, damped: points &times; min(1, ML/rules start-and-60 chance)<sup>0.5</sup>. Letting it raise fringe players put more non-starters in the top 20 (under 60 minutes 11% &rarr; 16%, top 20 5.107 &rarr; 4.927).</li>
+    <li><b>P2 components</b>: Poisson trees for goals, assists, clean sheets (not FWD) and bonus from log(rules expected count), recombined with FPL scoring. <b>Leftover tree</b>: squared-error tree on actual points from the rules number. <b>P3</b>: neural net (64 and 32 units, L2 1e-2, early stopping) on the same leftover.</li>
+  </ul>
+  <div class="tbl"><table>
+    <thead><tr><th>Variant (4 test seasons)</th><th class="num">RMSE</th><th class="num">Seasons better</th><th class="num">Top-20</th><th class="num">Captain</th></tr></thead>
+    <tbody>
+      <tr><td>Rules model (rules-v10)</td><td class="num">1.961</td><td class="num">&ndash;</td><td class="num">5.107</td><td class="num">7.72</td></tr>
+      <tr><td>P1 start chance, cut-only</td><td class="num">1.956</td><td class="num">4/4</td><td class="num">5.127</td><td class="num">7.82</td></tr>
+      <tr><td>P2 component trees</td><td class="num">1.949</td><td class="num">4/4</td><td class="num">5.070</td><td class="num">7.50</td></tr>
+      <tr><td>Leftover tree</td><td class="num">1.939</td><td class="num">4/4</td><td class="num">5.070</td><td class="num">7.66</td></tr>
+      <tr><td>P3 neural net</td><td class="num">1.955</td><td class="num">4/4</td><td class="num">5.068</td><td class="num">7.42</td></tr>
+      <tr><td><b>ml-v1</b>: P1 cut + average correction of leftover tree, P2 and P3</td><td class="num">1.938</td><td class="num">4/4</td><td class="num">5.129</td><td class="num">7.89</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><b>Read with care</b>: top-20 is better in 2 of 4 seasons (worse in 2023/24 and 2025/26), captain in 3 of 4; both gains are inside the noise (90% bootstrap ranges by GW include zero), and ml-v1 was picked from ~12 variants on these seasons. What the trees lean on: minutes last GW, the rules appearance part, net transfers, starts in the last 5 GWs.</li>
+    <li><b>Not live</b>: the season replay can't test it yet (the planner needs 8-GW projections; ML corrects only the next GW), and the live model adds late signals (news, line-ups) the backtest never saw, which ML could double-count. Next: P5, a 4-GW shadow test (ML number logged beside the live one, scored on actual points); P4 retrains on the live log after 8+ live GWs.</li>
+  </ul>
+
   <h3>Factors the model uses today</h3>
   <div class="tbl"><table>
     <thead><tr><th>Factor</th><th>Source</th><th>How it enters</th><th>Weakness</th></tr></thead>
@@ -1570,6 +1594,7 @@ blend:   xG = 0.75·odds + 0.25·fitted where odds are published, else fitted</c
     <li><span class="d">2026-12-28</span><br><b>Transfers answers first; clearer crowd-signal label</b> (rev 180, usage audit follow-ups): a &quot;GW<i>n</i>: what to do&quot; card (transfers, captain, chip) now opens the Transfers page, with the how-it-works bullets folded; the points breakdown labels the crowd signal &quot;ownership and this week&apos;s net transfers&quot; instead of naming net transfers only.</li>
     <li><span class="d">2026-12-28</span><br><b>My Team leads with the week&apos;s checklist</b> (rev 181, Phase 3 item 10, chosen over a separate This week page): the GW checklist (transfers, captain, chip, bench, &quot;Done in FPL?&quot;) moved above the pitch, so the week&apos;s to-do is the first thing a signed-in user sees.</li>
     <li><span class="d">2026-12-28</span><br><b>Ask box on My Team</b> (rev 182, Phase 3 item 11): a question field with example questions at the top of My Team, handing the question to the Ask AI panel; search index and Guide updated.</li>
+    <li><span class="d">2026-12-31</span><br><b>Machine-learning P1–P3 and ml-v1</b> (rev 191): start-chance trees (Brier 0.0902 &rarr; 0.0801, used cut-only), per-component Poisson trees, a leftover-points tree and a small neural net, all learning the rules model's leftover error and tested forward on 4 seasons. ml-v1 (P1 cut + average of the three leftover learners): RMSE 1.961 &rarr; 1.938 (4/4 seasons), top-20 5.107 &rarr; 5.129, captain 7.72 &rarr; 7.89 (pick gains within noise). Training table extended to 2022/23. Not live: shadow test next. New "Machine learning" chapter in the visual explainer.</li>
     <li><span class="d">2026-12-31</span><br><b>Machine-learning plan, P0: training table</b> (rev 190): an LLM council chose ML that learns the rules model's <i>leftover</i> error (gradient-boosted trees first, a neural net only if it beats them), tested forward in time, shadow-run before shipping. <code>ml_features.py</code> builds one row per player-GW (97,021 rows, 2023/24 to now): the rules prediction and its 8 parts, 153 point-in-time features (rolling form 1/3/5/10 GWs, minutes pattern, role shares, price and crowd, last season per 90, team and opponent form, rest days) and the actual outcomes. A leak check rebuilds 48 sampled gameweeks with everything after the deadline removed and requires identical features; it caught and fixed one leak (team form ordered by kick-off let a rearranged match count before its deadline; now ordered by round). The backtest .pkl now also saves each prediction's parts; scoring unchanged (RMSE 1.961). No live change.</li>
     <li><span class="d">2026-12-31</span><br><b>Key facts in the i pop-up</b> (rev 189): 5–8 player-specific facts from the method shown openly under the reasons, ranked by how unusual each is for his position, with a green / amber / blue dot; the full method stays folded. Display only, no model change. Node 24 Actions confirmed on the first refresh (run 52981353821, no Node 20 warnings).</li>
     <li><span class="d">2026-12-31</span><br><b>Self-explaining cards + Node 24 Actions</b> (rev 188): card tags in words (RISK, NEW, LOW-OWNED) and the i pop-up rebuilt answer-first (expected points, start chance, and his week split into 2 or less / 3–9 / 10+; up to 3 reasons; latest news; the model&apos;s method folded), replacing R6&apos;s range line in the reasons. A key under each pitch was tried and dropped as too much to read (LLM council). Guide and search say "tap the i" (tapping the shirt opens the player page). All workflows moved to <code>actions/checkout@v5</code> and <code>astral-sh/setup-uv@v7</code> ahead of GitHub retiring Node 20.</li>

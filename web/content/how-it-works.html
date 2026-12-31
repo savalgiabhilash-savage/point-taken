@@ -561,6 +561,51 @@ Safe:  points − 0.25 × (points − floor) + 0.15 × points × ownership, × 0
 </div>
 </div></section>
 
+<section class="band alt" id="mlhow"><div class="in">
+<h2>Machine learning on top of the rules model</h2>
+<div class="g2">
+<div><h3>Rules first, ML corrects what is left</h3>
+<figure><svg viewBox="0 0 420 210" role="img" aria-label="Flow: 153 features and the rules prediction go into gradient-boosted trees that learn only the leftover error; the result is the rules value plus an adjustment with reasons.">
+<defs><marker id="mla" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--soft)"/></marker></defs>
+<g font-size="12" fill="var(--ink)">
+<rect x="4" y="14" width="128" height="52" rx="6" fill="var(--card)" stroke="var(--line)"/><text x="68" y="36" text-anchor="middle" font-weight="700">Rules model</text><text x="68" y="54" text-anchor="middle" fill="var(--soft)" font-size="11">xPts + 8 parts</text>
+<rect x="4" y="96" width="128" height="52" rx="6" fill="var(--card)" stroke="var(--line)"/><text x="68" y="118" text-anchor="middle" font-weight="700">153 features</text><text x="68" y="136" text-anchor="middle" fill="var(--soft)" font-size="11">known at the deadline</text>
+<rect x="170" y="52" width="110" height="62" rx="6" fill="var(--acc)"/><text x="225" y="78" text-anchor="middle" font-weight="700" fill="#0a1024">Trees</text><text x="225" y="96" text-anchor="middle" font-size="11" fill="#0a1024">learn the leftover</text>
+<rect x="304" y="52" width="114" height="62" rx="6" fill="var(--card)" stroke="var(--acc)"/><text x="361" y="78" text-anchor="middle" font-weight="700">rules + ML</text><text x="361" y="96" text-anchor="middle" font-size="10.5" fill="var(--soft)">with its reasons</text>
+<path d="M132 40 L168 70" stroke="var(--soft)" fill="none" marker-end="url(#mla)"/><path d="M132 122 L168 96" stroke="var(--soft)" fill="none" marker-end="url(#mla)"/><path d="M280 83 L304 83" stroke="var(--soft)" fill="none" marker-end="url(#mla)"/>
+<text x="4" y="180" font-size="11" fill="var(--soft)">Each tree starts from the rules number:</text><text x="4" y="196" font-size="11" fill="var(--soft)">with nothing to learn, it returns the rules number.</text>
+</g></svg></figure>
+<p class="lg">An LLM council (31 Dec) chose this over a deep net predicting points directly: ~120k player-GWs and a noise floor near 1.7 points can&rsquo;t support thousands of free parameters, and the rules model keeps every number explainable.</p></div>
+<div><h3>The training table (P0)</h3>
+<div class="tiles" id="mlfeats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:8px"></div>
+<p class="lg" id="mltable"></p></div>
+</div>
+<h3 style="margin-top:22px">Tested forward in time, never on what it trained on</h3>
+<div class="gwstrip" id="mlsplit"></div>
+<p class="lg">To score a season the models train only on earlier seasons (early-stopped on the last fifth of those gameweeks). A leak check rebuilds sampled gameweeks with everything after the deadline removed; the features must come out identical.</p>
+</div></section>
+
+<section class="band" id="mlres"><div class="in">
+<h2>What machine learning gained (and didn&rsquo;t)</h2>
+<div class="g2">
+<div><h3>P1 &middot; Will he start? (Brier, lower is better)</h3><div class="bars" id="mlbrier"></div><p class="lg" id="mlbriernote"></p></div>
+<div><h3>Typical miss (RMSE, lower is better)</h3><div class="bars" id="mlrmse"></div><p class="lg" id="mlrmsenote"></p></div>
+</div>
+<div class="g2" style="margin-top:14px">
+<div><h3>Top-20 picks (actual points a slot)</h3><div class="bars" id="mltop"></div></div>
+<div><h3>Captain (actual points)</h3><div class="bars" id="mlcap"></div></div>
+</div>
+<h3 style="margin-top:22px">What the trees lean on</h3>
+<div class="bars" id="mlimp"></div>
+<p class="lg" id="mlverdict"></p>
+</div></section>
+
+<section class="band alt" id="mlnext"><div class="in">
+<h2>Machine-learning roadmap</h2>
+<div class="steps" id="mlphases"></div>
+<p class="lg">Nothing machine-learned changes a live number until it wins a 4-week shadow test: the ML figure is logged beside the live one and scored on actual points, the same way live vs core is checked.</p>
+</div></section>
+
 <section class="band" id="off"><div class="in">
 <h2>Tested and left out</h2>
 <p class="sub">Each idea was built and measured. Red = failed a gate. Amber = waiting on data. Tap one for the result.</p>
@@ -608,7 +653,7 @@ Safe:  points − 0.25 × (points − floor) + 0.15 × points × ownership, × 0
 <script>
 {
 const $=id=>document.getElementById(id);
-const TAG={releases:['Releases','#a5b4fc'],summary:['Summary','#22d3ee'],sched:['Pipeline','#22d3ee'],arch:['Pipeline','#22d3ee'],data:['Pipeline','#22d3ee'],min:['Model','#3b82f6'],share:['Model','#3b82f6'],pts:['Model','#3b82f6'],live:['Model','#3b82f6'],team:['Model','#3b82f6'],calib:['Model','#3b82f6'],opt:['Planner','#818cf8'],chips:['Planner','#818cf8'],style:['Planner','#818cf8'],pro:['App','#38bdf8'],sync:['App','#38bdf8'],ai:['App','#38bdf8'],pages:['App','#38bdf8'],cost:['App','#38bdf8'],gates:['Proof','#22d3ee'],off:['Proof','#22d3ee'],issues:['Open','#818cf8'],missing:['Open','#818cf8'],roadmap:['Roadmap','#22d3ee'],params:['Reference','#38bdf8']};
+const TAG={releases:['Releases','#a5b4fc'],summary:['Summary','#22d3ee'],sched:['Pipeline','#22d3ee'],arch:['Pipeline','#22d3ee'],data:['Pipeline','#22d3ee'],min:['Model','#3b82f6'],share:['Model','#3b82f6'],pts:['Model','#3b82f6'],live:['Model','#3b82f6'],team:['Model','#3b82f6'],calib:['Model','#3b82f6'],opt:['Planner','#818cf8'],chips:['Planner','#818cf8'],style:['Planner','#818cf8'],pro:['App','#38bdf8'],sync:['App','#38bdf8'],ai:['App','#38bdf8'],pages:['App','#38bdf8'],cost:['App','#38bdf8'],gates:['Proof','#22d3ee'],off:['Proof','#22d3ee'],issues:['Open','#818cf8'],missing:['Open','#818cf8'],roadmap:['Roadmap','#22d3ee'],params:['Reference','#38bdf8'],mlhow:['ML','#22d3ee'],mlres:['ML','#22d3ee'],mlnext:['ML','#22d3ee']};
 for(const [id,[t,c]] of Object.entries(TAG)){const h=document.querySelector('#'+id+' h2');if(h){h.dataset.tag=t;h.style.setProperty('--tc',c)}}
 
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -679,6 +724,22 @@ tiles('outside',[['Shot-level data','Understat is down and FBref sits behind bot
 tiles('bydesign',[['Correlated players','Stacking one club\u2019s defence raises the swing, not the expected points. The goal is points, so the planner stays risk-neutral.',''],['Risk across the squad','Same reason; play styles already let you choose safer or bolder.',''],['Rank awareness','Covering rivals was tested and lost 117–284 points over four seasons.','']]);
 
 $('ptab').innerHTML=[['Minutes window · half-life · latest GW · prior','8 GWs · 3 GWs · ×1.5 · 0.5 games','start-rate history'],['Share · bonus shrinkage · last-season weight','2 team xG · 6 games · 1.0','role share'],['Congestion','×0.92 within 3 days','busy weeks, re-tuned weekly'],['Team half-life · prior · odds','90 days · 3 matches · 75%','team goals'],['Blowout guard','xG over 3.0 counts half','team goals'],['Saves · defence thresholds','2.1 per xGA · DEF 10, MID/FWD 12','keeper and defensive points'],['Last-game cut (log-odds)','off before 60′ −1.75 · unused −0.9 · 60–74′ −0.1','start chance (rules-v10)'],['Calibration','from GW6 · ×0.9–1.3 level (position off since rules-v10)','self-correction'],['Horizon · discount · bench','8 GWs · 0.9 · 0.1','planner'],['Hit charge · FT cap','5 (Safe 6, Bold 4) · 5','planner'],['Chip bars · Free Hit correction','TC 6, BB 9, WC 4, FH 4 · −5','chips'],['Bench Boost spread','1 GK/DEF ≤ £4.5m per club','Bench Boost week'],['Solver gap · pool','1% · 8/25/25/15 + 4/8/8/5','speed vs exactness'],['Style · Free Hit · alert margins','0.5 · 0.3 · 0.3 pts','when to switch']].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+// Machine learning chapter (rev 191): forward-tested results, 4 test seasons, 97,021 player-GWs, actual points only.
+{tiles('mlfeats',[['Recent form','minutes, starts, points, xG, xA, bonus, threat over the last 1/3/5/10 GWs and the season'],['Minutes pattern','subbed off early, unused sub, GWs since he played'],['Role','his share of his team\u2019s xG and xA'],['Price & crowd','price, price change, ownership, net transfers'],['Last season','minutes and xG, xA, bonus, cards per 90'],['Team & opponent','xG and goals for/against, rest days before and after'],['Rules model','its prediction and 8 parts'],['Targets','points, minutes, start, goals, assists, clean sheet, bonus']]);
+const tb=$('mltable');if(tb)tb.innerHTML='<b>121,978 player-GWs</b> (2022/23 to now) &times; <b>153 features</b>. The leak check rebuilt 48 gameweeks with everything after the deadline removed: identical. It caught one real leak first (a rearranged match counted before its deadline), now fixed.';
+const sp=$('mlsplit');if(sp){const S=['2022/23','2023/24','2024/25','2025/26','2026/27'];sp.innerHTML='<div style="display:grid;gap:6px">'+S.slice(1).map((t,i)=>`<div style="display:grid;grid-template-columns:5.5em repeat(5,1fr);gap:4px;align-items:center"><span class="lg">score ${t}</span>${S.map((x,j)=>`<span style="height:18px;border-radius:3px;font-size:10px;line-height:18px;text-align:center;${j<=i?'background:var(--card);border:1px solid var(--line)':j===i+1?'background:var(--acc);color:#0a1024':'opacity:.15;border:1px dashed var(--line)'}">${j<=i?'train':j===i+1?'test':''}</span>`).join('')}</div>`).join('')+'</div>';}
+const pair=(id,rows,mx,fmt)=>{const el=$(id);if(!el)return;el.innerHTML=rows.map((x,i)=>`<div class="bar" style="grid-template-columns:minmax(0,7em) minmax(0,1fr) 7.5em"><u>${x[0]}</u><span style="display:grid;gap:3px"><i class="s" style="width:${x[1]/mx*100}%;animation-delay:${i*80}ms"></i><i class="g" style="width:${x[2]/mx*100}%;animation-delay:${i*80+40}ms"></i></span><em>${fmt(x[1])} \u2192 ${fmt(x[2])}</em></div>`).join('')+'<p class="lg">grey = rules model, green = with machine learning</p>'};
+pair('mlbrier',[['2023/24',.0862,.0804],['2024/25',.094,.0854],['2025/26',.0876,.0736],['2026/27',.0977,.0838],['All',.0902,.0801]],.1,v=>v.toFixed(4));
+const bn=$('mlbriernote');if(bn)bn.innerHTML='Better in every test season (&minus;11% overall). Used to <b>cut</b> doubtful starters only: letting it also <i>raise</i> fringe players filled the top 20 with non-starters (under-60-minute picks 11% &rarr; 16%).';
+const V=[['Rules model',1.9611,5.107,7.72,'s'],['P1 start chance (cut only)',1.956,5.127,7.818,''],['P2 per-component trees',1.9493,5.07,7.5,''],['Leftover tree',1.9385,5.07,7.659,''],['P3 neural net',1.9545,5.068,7.417,'w'],['ml-v1 (P1 + average of three)',1.9378,5.129,7.889,'g']];
+bars('mlrmse',V.map(v=>[v[0],v[1],v[1].toFixed(3),v[4]]),{min:1.92,max:1.97});
+bars('mltop',V.map(v=>[v[0],v[2],v[2].toFixed(3),v[4]]),{min:5.0,max:5.15});
+bars('mlcap',V.map(v=>[v[0],v[3],v[3].toFixed(2),v[4]]),{min:7.3,max:7.95});
+const rn=$('mlrmsenote');if(rn)rn.innerHTML='Every learner beats the rules model on RMSE in all four test seasons. Alone, each costs about 0.04 top-20 points; averaged and combined with the P1 cut they don\u2019t.';
+bars('mlimp',[['Minutes last GW',10],['Appearance part (rules)',8],['Net transfers this GW',4],['Starts, last 5 GWs',4],['Transfers balance',4],['Influence last GW',2],['Expected minutes (rules)',2],['GWs since he played',2],['Team xG against, 5 GWs',2],['Ownership',2]].map(r=>[r[0],r[1],r[1]+'%']),{max:10});
+const vd=$('mlverdict');if(vd)vd.innerHTML='Share of the leftover tree\u2019s gain. Mostly <b>minutes</b> (what last week says about this week) and <b>the crowd\u2019s transfers</b>: the rules model already handles chances and fixtures well. <b>Verdict:</b> ml-v1 passes the backtest gates (RMSE 1.961 &rarr; 1.938; top 20 5.107 &rarr; 5.129; captain 7.72 &rarr; 7.89). Top 20 is better in 2 of 4 seasons and captain in 3 of 4; both gains are inside the noise (90% ranges include zero), and ml-v1 was chosen from ~12 variants on these seasons, so a 4-week shadow test decides.';
+const ph=$('mlphases');if(ph)ph.innerHTML=[['P0 \u2713','Training table + leak check'],['P1 \u2713','Start chance: Brier \u221211%, cut-only'],['P2 \u2713','Goals, assists, clean sheets, bonus trees'],['P3 \u2713','Neural net: loses alone, helps in the average'],['P4','Late signals (news, line-ups) once 8+ live GWs exist'],['P5','4-week shadow test, then ship with reasons in the i']].map(x=>`<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');}
+
 }
 </script>
 <script>
@@ -701,11 +762,15 @@ const CH=[
  ['overview','Overview','What Point Taken does, in five minutes','#22d3ee',['summary','example','sched','arch']],
  ['predict','Predicting points','How one player\u2019s score for one match is built','#3b82f6',['data','min','share','team','pts','live','calib']],
  ['plan','Planning your team','How transfers, captain, bench and chips are chosen','#818cf8',['opt','chips','style']],
+ ['ml','Machine learning','What ML adds on top of the rules model, and the proof','#22d3ee',['mlhow','mlres','mlnext']],
  ['proof','Proof','How we know a change helps before it ships','#38bdf8',['gates','off','params']],
  ['app','The app & what\u2019s next','What runs, what it costs, what is still open','#a5b4fc',['pages','pro','sync','ai','cost','issues','missing','roadmap','releases']]];
-const PILL={releases:'Release Notes',summary:'Summary',example:'Worked example',sched:'Refresh cycle',arch:'Architecture',data:'Data sources',min:'Will he play?',share:'What does he do?',team:'How good is the match?',pts:'Points per fixture',live:'Late signals',calib:'Are we learning?',opt:'8-week planner',chips:'Chips',style:'Play style',gates:'How a change gets in',off:'Tested and left out',params:'Key settings',pages:'App pages',pro:'Pro & Lab',sync:'Alerts',ai:'News & AI',cost:'Costs',issues:'Known issues',missing:'What we\u2019re missing',roadmap:'Roadmap'};
+const PILL={releases:'Release Notes',summary:'Summary',example:'Worked example',sched:'Refresh cycle',arch:'Architecture',data:'Data sources',min:'Will he play?',share:'What does he do?',team:'How good is the match?',pts:'Points per fixture',live:'Late signals',calib:'Are we learning?',opt:'8-week planner',chips:'Chips',style:'Play style',gates:'How a change gets in',off:'Tested and left out',params:'Key settings',pages:'App pages',pro:'Pro & Lab',sync:'Alerts',ai:'News & AI',cost:'Costs',issues:'Known issues',missing:'What we\u2019re missing',roadmap:'Roadmap',mlhow:'How ML is used',mlres:'What it gained',mlnext:'ML roadmap'};
 // one line per section: the point, then what to look at in its diagram
 const KP={
+mlhow:['Trees start from the rules number and learn only what it gets wrong, from 153 facts known at each deadline.','The flow: rules model and features in, rules value plus an adjustment out.'],
+mlres:['Each model is scored on seasons it never trained on, against actual points, with the same gates as any other change.','Grey = rules model, colour = ML; the verdict line under the chart.'],
+mlnext:['P0 to P3 are built and tested; nothing ML-driven touches a live number until it wins a 4-week shadow test.','The ticks: what is done, and what still has to prove itself.'],
 summary:['Three questions per player per match (will he play, what does he do, how good is the match) become expected points; a planner turns them into your moves.','The tiles on the right: everything the model takes into account.'],
 example:['One made-up striker followed through every step, from start chance to captaincy.','The big number in each step: what that step adds.'],
 sched:['Data refreshes every 2 hours, injuries every 20 minutes, and a final run about 100 minutes before each deadline.','The day strip: when each job runs.'],
@@ -734,6 +799,7 @@ missing:['What the app does not yet account for, ranked by how much it might cos
 roadmap:['The order of work to close those gaps: trusted tests first, then measurable gains, then the planner, then pre-season.','Ticks: done. Crosses: tested and rejected.']};
 
 const REL=[
+['31 Dec 2026','rev 191','Machine learning, built and tested (P0–P3)','Behind the scenes we built a machine-learning layer that corrects the rules model: a better start-chance model, trees for goals, assists, clean sheets and bonus, and a small neural net, all learning only what the rules model gets wrong. A new Machine learning chapter here shows how it works and what it gained. It does not change any number in the app yet.','Tested on 4 seasons it never trained on: typical miss (RMSE) 1.961 → 1.938, start-chance error −11%, top-20 picks 5.107 → 5.129 pts, captain 7.72 → 7.89. The pick gains are within noise, so it runs a 4-week shadow test before it can go live.','None: trained on this computer, free libraries (LightGBM, scikit-learn), nothing new in the cloud.'],
 ['31 Dec 2026','rev 189','Key facts on every player','The i pop-up now shows 5\u20138 key facts about the player right under the reasons: things like his team\u2019s main goal threat, on penalties, a kind or tough fixture, a rotation risk, a likely price rise. They\u2019re picked by how unusual each is for his position, with a green (helps), amber (watch-out) or blue (context) dot. The full method stays folded below.','No change: display only.','No change.'],
 ['31 Dec 2026','rev 188','Cards that explain themselves','Card tags are words now (RISK, NEW, LOW-OWNED) instead of R, IN and D. The i on a shirt opens with the answer: expected points, his chance of starting, and how his week could go (2 pts or less, 3\u20139, or 10+, adding to 100%); then up to 3 reasons and his latest news, with the full method folded away. The app\u2019s background jobs also moved to the newer runtime GitHub requires.','No change: display only.','No change.'],
 ['31 Dec 2026','rev 187','Top 1,000 on the Accuracy page','The Accuracy page now also compares our top 20 picks with the 20 players the top 1,000 managers own most, every gameweek, next to the average player and the best possible 20. It is shown whichever way it goes: so far the top 1,000\u2019s 20 scored 5.6 a player to our 5.3 (GW16\u201318).','No change: display only.','No change: reads data the app already collects.'],
