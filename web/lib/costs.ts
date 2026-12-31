@@ -104,7 +104,7 @@ export const LINKS: { group: string; items: { label: string; href: string; note?
 export const STACK: { layer: string; tools: string }[] = [
   { layer: "Web app", tools: "Next.js 16 (App Router), React 19, TypeScript, Tailwind v4, shadcn/ui; hosted on Vercel (Pro)" },
   { layer: "Database & sign-in", tools: "Supabase (Postgres, Auth with Google or email + password, row-level security, pg_cron + pg_net for the deadline trigger)" },
-  { layer: "Model & optimizer", tools: "Python worker (uv, httpx, soccerdata, rapidfuzz, HiGHS MILP) run by GitHub Actions: refresh every 2 h, news twice a day, deadline run, weekly retune" },
+  { layer: "Model & optimizer", tools: "Python worker (uv, httpx, soccerdata, rapidfuzz, HiGHS MILP; LightGBM + scikit-learn for the ML shadow test) run by GitHub Actions: refresh every 2 h, news twice a day, deadline run, weekly retune" },
   { layer: "AI", tools: "Claude Sonnet 5.5 (Ask AI); Claude Haiku 4.5 (news sentiment, screenshot import, expert tips); Claude Haiku 5.5 (news articles); Claude Opus 5 with web search (line-up check)" },
   { layer: "Data sources", tools: "FPL API, Understat xG (soccerdata), football-data.co.uk bookmaker odds, The Odds API goalscorer and assist odds, Google News RSS" },
   { layer: "Notifications", tools: "Web Push (VAPID) from the worker; opt-in deadline emails through Resend" },

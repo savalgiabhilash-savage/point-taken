@@ -48,9 +48,13 @@ def _logit(p):
     return np.log(p / (1 - p))
 
 
-def fit_predict(train: pd.DataFrame, test: pd.DataFrame, feats: list[str], y: str, base: str, objective: str):
-    """Train on `train` starting from the rules number in `base`; return (test prediction, model)."""
-    link = {"binary": _logit, "regression": lambda m: m}.get(objective, lambda m: np.log(np.clip(m, EPS, None)))
+def _link(objective: str):
+    return {"binary": _logit, "regression": lambda m: m}.get(objective, lambda m: np.log(np.clip(m, EPS, None)))
+
+
+def fit(train: pd.DataFrame, feats: list[str], y: str, base: str, objective: str) -> lgb.Booster:
+    """Train on `train` starting from the rules number in `base` (early-stopped on the last fifth of its gameweeks)."""
+    link = _link(objective)
     rounds = train["season"] + "-" + train["round"].astype(str).str.zfill(2)
     cut = np.quantile(rounds.rank(method="dense"), 0.8)
     tr, va = train[rounds.rank(method="dense") <= cut], train[rounds.rank(method="dense") > cut]
@@ -58,22 +62,75 @@ def fit_predict(train: pd.DataFrame, test: pd.DataFrame, feats: list[str], y: st
     dva = lgb.Dataset(va[feats], va[y], init_score=link(va[base].values), reference=dtr)
     m = lgb.train({**PARAMS, "objective": objective}, dtr, num_boost_round=1500, valid_sets=[dva],
                   callbacks=[lgb.early_stopping(100, verbose=False)])
-    raw = m.predict(test[feats], raw_score=True, num_iteration=m.best_iteration) + link(test[base].values)
-    out = 1 / (1 + np.exp(-raw)) if objective == "binary" else raw if objective == "regression" else np.exp(raw)
-    return out, m
+    return m
 
 
-def mlp_predict(train: pd.DataFrame, test: pd.DataFrame, feats: list[str]):
+def apply(m: lgb.Booster, df: pd.DataFrame, feats: list[str], base: str, objective: str) -> np.ndarray:
+    """The model's number for `df`: the rules number in `base` plus the trees' correction."""
+    raw = m.predict(df[feats], raw_score=True, num_iteration=m.best_iteration or None) + _link(objective)(df[base].values)
+    return 1 / (1 + np.exp(-raw)) if objective == "binary" else raw if objective == "regression" else np.exp(raw)
+
+
+def fit_predict(train: pd.DataFrame, test: pd.DataFrame, feats: list[str], y: str, base: str, objective: str):
+    """Train on `train`; return (test prediction, model)."""
+    m = fit(train, feats, y, base, objective)
+    return apply(m, test, feats, base, objective), m
+
+
+def fit_mlp(train: pd.DataFrame, feats: list[str]) -> dict:
     """P3: a small neural net (2 hidden layers, 64 and 32 units) on the same leftover: actual minus the rules number.
     Features are median-filled and standardised on the training seasons only; early stopping on a held-out tenth."""
     from sklearn.neural_network import MLPRegressor
     med = train[feats].median()
-    xtr, xte = train[feats].fillna(med), test[feats].fillna(med)
+    xtr = train[feats].fillna(med)
     mu, sd = xtr.mean(), xtr.std().replace(0, 1.0)
     net = MLPRegressor(hidden_layer_sizes=(64, 32), alpha=1e-2, learning_rate_init=1e-3, batch_size=512,
                        early_stopping=True, validation_fraction=0.1, n_iter_no_change=8, max_iter=200, random_state=7)
     net.fit(((xtr - mu) / sd).clip(-6, 6).values, (train["actual"] - train["pred"]).values)
-    return test["pred"].values + net.predict(((xte - mu) / sd).clip(-6, 6).values)
+    return {"net": net, "med": med, "mu": mu, "sd": sd}
+
+
+def apply_mlp(b: dict, df: pd.DataFrame, feats: list[str]) -> np.ndarray:
+    x = df[feats].fillna(b["med"])
+    return df["pred"].values + b["net"].predict(((x - b["mu"]) / b["sd"]).clip(-6, 6).values)
+
+
+def mlp_predict(train: pd.DataFrame, test: pd.DataFrame, feats: list[str]):
+    return apply_mlp(fit_mlp(train, feats), test, feats)
+
+
+# P2 components: (name, actual count, rules expected count). Clean sheets only for positions that score them.
+COMPONENTS = (("goals", "y_goals_scored", "b_goals"), ("assists", "y_assists", "b_assists"),
+              ("cs", "y_clean_sheets", "b_cs"), ("bonus", "y_bonus", "b_bonus"))
+
+
+def add_bases(t: pd.DataFrame) -> None:
+    """Rules expected counts per component (the parts are points; divide by the points each event is worth)."""
+    gp = t["pos"].map(model.GOAL_PTS)
+    cp = t["pos"].map(model.CS_PTS).replace(0, np.nan)
+    t["b_goals"], t["b_assists"] = t["x_goals_pts"] / gp, t["x_assist_pts"] / 3.0
+    t["b_cs"], t["b_bonus"] = (t["x_cs_pts"] / cp).fillna(0.0), t["x_bonus_pts"]
+
+
+def p2_points(te: pd.DataFrame, comp: dict) -> pd.Series:
+    """Rules points plus each component tree's change in expected count, times what that event scores."""
+    gp = te["pos"].map(model.GOAL_PTS)
+    cp = te["pos"].map(model.CS_PTS).replace(0, np.nan)
+    base_n = {k: te[b].clip(lower=EPS) for k, _, b in COMPONENTS}
+    base_n["cs"] = base_n["cs"].where(te["pos"] != "FWD", 0.0)
+    delta = ((comp["goals"] - base_n["goals"]) * gp + (comp["assists"] - base_n["assists"]) * 3.0
+             + (comp["cs"] - base_n["cs"]) * cp.fillna(0.0) + (comp["bonus"] - base_n["bonus"]))
+    return (te["pred"] + delta).clip(lower=0.0)
+
+
+def v1_points(te: pd.DataFrame) -> pd.Series:
+    """ml-v1, the candidate (chosen from ~12 variants on the test seasons, so expect slight optimism):
+     1. P1 start chance used only to CUT: points x (ML / rules start-and-60 chance)^0.5 where ML is lower
+        (boosting fringe players' minutes flooded the top 20 with non-starters);
+     2. plus the average correction of the three leftover learners (leftover tree, components, neural net)."""
+    down = np.minimum(1.0, (te["ml_p_start"] + te["ml_p_60"]) / (te["p_start"] + te["p_60"]).clip(lower=EPS)) ** 0.5
+    ens = (te["pred_res"] + te["pred_p2"] + te["pred_nn"]) / 3.0
+    return (te["pred"] * down + (ens - te["pred"])).clip(lower=0.0)
 
 
 def brier(p, y) -> float:
@@ -97,11 +154,7 @@ def run(t: pd.DataFrame) -> tuple[pd.DataFrame, dict, dict]:
     t = t.copy()
     t["y_start"] = (t["y_starts"] > 0).astype(int)
     t["y_60"] = (t["y_minutes"] >= 60).astype(int)
-    # Rules expected counts per component (the parts are points; divide by the points each event is worth).
-    gp = t["pos"].map(model.GOAL_PTS)
-    cp = t["pos"].map(model.CS_PTS).replace(0, np.nan)
-    t["b_goals"], t["b_assists"] = t["x_goals_pts"] / gp, t["x_assist_pts"] / 3.0
-    t["b_cs"], t["b_bonus"] = (t["x_cs_pts"] / cp).fillna(0.0), t["x_bonus_pts"]
+    add_bases(t)
     feats = features(t)
     seasons = sorted(t["season"].unique())
     out, importance = [], {}
@@ -115,8 +168,7 @@ def run(t: pd.DataFrame) -> tuple[pd.DataFrame, dict, dict]:
         te["pred_p1"] = te["pred"] * ratio
         # P2: per component, each starting from the rules count scaled by the P1 minutes ratio.
         comp = {}
-        for name, y, base in (("goals", "y_goals_scored", "b_goals"), ("assists", "y_assists", "b_assists"),
-                              ("cs", "y_clean_sheets", "b_cs"), ("bonus", "y_bonus", "b_bonus")):
+        for name, y, base in COMPONENTS:
             tr_b = tr.assign(_b=tr[base].clip(lower=EPS))
             te_b = te.assign(_b=te[base].clip(lower=EPS))
             if name == "cs":  # only positions that score clean-sheet points, and only if he played 60+
@@ -127,24 +179,13 @@ def run(t: pd.DataFrame) -> tuple[pd.DataFrame, dict, dict]:
             comp[name] = pd.Series(0.0, index=te.index)
             comp[name][keep] = pred
             importance.setdefault(name, {})[s] = dict(zip(feats, mdl.feature_importance("gain").round(1)))
-        base_n = {k: te[b].clip(lower=EPS) for k, b in (("goals", "b_goals"), ("assists", "b_assists"),
-                                                         ("cs", "b_cs"), ("bonus", "b_bonus"))}
-        base_n["cs"] = base_n["cs"].where(te["pos"] != "FWD", 0.0)
-        delta = ((comp["goals"] - base_n["goals"]) * gp[te.index] + (comp["assists"] - base_n["assists"]) * 3.0
-                 + (comp["cs"] - base_n["cs"]) * cp[te.index].fillna(0.0) + (comp["bonus"] - base_n["bonus"]))
-        te["pred_p2"] = (te["pred"] + delta).clip(lower=0.0)
+        te["pred_p2"] = p2_points(te, comp)
         # Leftover-points tree: squared error (what RMSE measures) on actual points, starting from the rules number.
         te["pred_res"], mr = fit_predict(tr, te, feats, "actual", "pred", "regression")
         te["pred_res"] = te["pred_res"].clip(lower=0.0)
         importance.setdefault("leftover", {})[s] = dict(zip(feats, mr.feature_importance("gain").round(1)))
         te["pred_nn"] = np.clip(mlp_predict(tr, te, feats), 0.0, None)
-        # ml-v1, the candidate (chosen from ~12 variants on these test seasons, so expect slight optimism):
-        #  1. P1 start chance used only to CUT: points x (ML / rules start-and-60 chance)^0.5 where ML is lower
-        #     (boosting fringe players' minutes flooded the top 20 with non-starters);
-        #  2. plus the average correction of the three leftover learners (leftover tree, components, neural net).
-        down = np.minimum(1.0, (te["ml_p_start"] + te["ml_p_60"]) / (te["p_start"] + te["p_60"]).clip(lower=EPS)) ** 0.5
-        ens = (te["pred_res"] + te["pred_p2"] + te["pred_nn"]) / 3.0
-        te["pred_v1"] = (te["pred"] * down + (ens - te["pred"])).clip(lower=0.0)
+        te["pred_v1"] = v1_points(te)
         importance.setdefault("start", {})[s] = dict(zip(feats, m1.feature_importance("gain").round(1)))
         out.append(te)
         print(f"  {s}: trained on {len(tr):,} rows, tested on {len(te):,}")

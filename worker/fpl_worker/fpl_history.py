@@ -44,9 +44,16 @@ def season_of(year_started: int) -> str:
     return f"{year_started}-{(year_started + 1) % 100:02d}"
 
 
+# Extra raw rows added to a season when it loads: the ML shadow (ml_shadow.py) puts the season's unplayed fixtures here,
+# so the replay and the feature builder can project the next gameweek exactly as they replay a past one.
+EXTRA_ROWS: dict[str, pd.DataFrame] = {}
+
+
 def load_season(season: str) -> pd.DataFrame:
     """Per-player, per-fixture rows with `code`, a clean position, and team_xg_on."""
     gw = _csv(season, "gws/merged_gw.csv")
+    if season in EXTRA_ROWS:
+        gw = pd.concat([gw, EXTRA_ROWS[season]], ignore_index=True)
     raw = _csv(season, "players_raw.csv")[["id", "code"]].rename(columns={"id": "element"})
     df = gw.merge(raw, on="element", how="left")
     df["pos"] = df["position"].map(POSITIONS)

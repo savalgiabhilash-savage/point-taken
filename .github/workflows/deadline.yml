@@ -77,6 +77,17 @@ jobs:
         if: steps.near.outputs.go == 'true'
         run: uv run python -m fpl_worker.predict --run
 
+      # ML plan P5: ml-v1's number for the next GW, stored next to the live one (ml_shadow, migration 0052) and never
+      # shown to users; scored on actual points by `ml_shadow score`. Can't block the run.
+      - name: ML shadow (ml-v1)
+        if: steps.near.outputs.go == 'true'
+        continue-on-error: true
+        timeout-minutes: 20
+        run: |
+          uv sync --group ml
+          uv run --group ml python -m fpl_worker.ml_shadow score || true
+          uv run --group ml python -m fpl_worker.ml_shadow log
+
       - name: Sync team
         if: steps.near.outputs.go == 'true'
         run: uv run python -m fpl_worker.sync_team
