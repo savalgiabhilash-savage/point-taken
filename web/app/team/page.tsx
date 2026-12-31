@@ -9,7 +9,7 @@ import { LiveGw, LiveProvider } from "@/components/live-gw";
 import { PullToRefresh } from "@/components/pull-refresh";
 import { opponentLabels } from "@/lib/fixtures";
 import { fplGet } from "@/lib/fpl-public";
-import type { OutcomeRange } from "@/lib/insight";
+import { rangeCardLine, type OutcomeRange } from "@/lib/insight";
 import Link from "next/link";
 import { loadThisWeek } from "@/lib/this-week";
 import { FirstPlan } from "@/components/first-plan";
@@ -154,6 +154,7 @@ export default async function TeamPage() {
       is_vice_captain: pk.is_vice_captain,
       xp_next: xpByPlayer.get(pk.element) ?? null,
       risk: benchRisk(compsByPlayer.get(pk.element), (pl?.status as string) ?? null)?.reason ?? null,
+      range: rangeCardLine(rangeByPlayer.get(pk.element)),
       pick_position: pk.position,
     } satisfies SquadPlayer & { pick_position: number };
   });
@@ -191,6 +192,10 @@ export default async function TeamPage() {
     .filter((s) => s.xp_next != null)
     .sort((a, b) => (b.xp_next ?? 0) - (a.xp_next ?? 0))
     .slice(0, 5);
+  // R6: how close the top two are. Under CLOSE_CALL pts apart is called a close call: a captain's week swings by
+  // several points either way (his range), so a small edge in the average decides little in any one week.
+  const CLOSE_CALL = 0.5;
+  const capGap = capOptions.length > 1 ? (capOptions[0].xp_next ?? 0) - (capOptions[1].xp_next ?? 0) : null;
 
   // Bench Boost or Triple Captain already activated for this GW changes the total.
   const chip = prof?.active_chip_gw === nextGw ? (prof?.active_chip as string | null) : null;
@@ -307,12 +312,20 @@ export default async function TeamPage() {
       {capOptions.length > 0 && nextGw != null && (
         <section className="mt-8 rounded-2xl border border-border bg-card p-4">
           <h2 className="font-display text-lg">Captain options · GW{nextGw}</h2>
+          {capGap != null && (
+            <p className="mt-1 text-sm">
+              {capGap < CLOSE_CALL
+                ? `Close call: ${capOptions[0].web_name} and ${capOptions[1].web_name} are ${capGap.toFixed(1)} pts apart, much less than one week's swing. Either is a fair pick.`
+                : `${capOptions[0].web_name} leads ${capOptions[1].web_name} by ${capGap.toFixed(1)} pts.`}
+            </p>
+          )}
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-xs sm:text-sm">
               <thead>
                 <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
                   <th className="py-1.5 pr-2 sm:pr-3 font-medium">Player</th>
                   <th className="py-1.5 pr-2 sm:pr-3 text-right font-medium">Avg</th>
+                  <th className="py-1.5 pr-2 sm:pr-3 text-right font-medium">vs best</th>
                   <th className="py-1.5 pr-2 sm:pr-3 text-right font-medium">Range</th>
                   <th className="py-1.5 pr-2 sm:pr-3 text-right font-medium">10+ pts</th>
                   <th className="py-1.5 text-right font-medium">≤ 2 pts</th>
@@ -329,6 +342,7 @@ export default async function TeamPage() {
                         {p.is_captain && <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs">your C</span>}
                       </td>
                       <td className="py-1.5 pr-2 sm:pr-3 text-right tabular-nums">{(p.xp_next ?? 0).toFixed(1)}</td>
+                      <td className="py-1.5 pr-2 sm:pr-3 text-right tabular-nums text-muted-foreground">{i === 0 ? "—" : `−${((capOptions[0].xp_next ?? 0) - (p.xp_next ?? 0)).toFixed(1)}`}</td>
                       <td className="py-1.5 pr-2 sm:pr-3 text-right tabular-nums">{r ? `${Math.round(r.p10)}–${Math.round(r.p90)}` : "—"}</td>
                       <td className="py-1.5 pr-2 sm:pr-3 text-right tabular-nums">{r ? `${Math.round(r.p_haul * 100)}%` : "—"}</td>
                       <td className="py-1.5 text-right tabular-nums">{r ? `${Math.round(r.p_blank * 100)}%` : "—"}</td>

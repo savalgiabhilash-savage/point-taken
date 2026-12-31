@@ -35,6 +35,15 @@ const rangeBullets = (r: OutcomeRange): string[] => [
 ];
 const f2 = (x: number) => x.toFixed(2);
 
+/** One line for a pitch card (R6, honest projections): his simulated range and his blank / haul chances, so the
+ *  average is never read as a promise. "1 in N" for blanks of 20%+, else a percentage. */
+export function rangeCardLine(r: { p10: number; p90: number; p_blank?: number | null; p_haul?: number | null } | null | undefined): string | null {
+  if (!r) return null;
+  const blank = r.p_blank == null ? "" : r.p_blank >= 0.2 ? `, blanks (2 or fewer) about 1 week in ${Math.max(2, Math.round(1 / r.p_blank))}` : `, ${pct(r.p_blank)} chance of a blank`;
+  const haul = r.p_haul != null && r.p_haul >= 0.03 ? `, ${pct(r.p_haul)} chance of 10+` : "";
+  return `Likely ${Math.round(r.p10)}–${Math.round(r.p90)} pts (8–9 weeks in 10)${blank}${haul}`;
+}
+
 type Why = {
   start_rate: number;
   p60_start: number;

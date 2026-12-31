@@ -24,6 +24,7 @@ export type SquadPlayer = {
   ownership?: number | null; // % owned — under 10% gets a differential badge
   isNew?: boolean; // Planner / plan weeks: bought this week (green IN badge)
   risk?: string | null; // benching-risk line (lib/bench-risk.ts): amber R tag + first pop-up line
+  range?: string | null; // R6: simulated range + blank / haul chance (lib/insight.ts rangeCardLine), second pop-up line
 };
 
 const DIFFERENTIAL_OWNERSHIP = 10;
@@ -48,7 +49,7 @@ function xpChip(v: number | null): string {
 
 // "Why this pick" bullets for the pop-up: the page's own reasons plus what this card shows.
 function cardWhy(p: SquadPlayer): string[] {
-  const out = [...(p.risk ? [p.risk] : []), ...(p.why ?? [])];
+  const out = [...(p.risk ? [p.risk] : []), ...(p.range ? [p.range] : []), ...(p.why ?? [])];
   if (p.is_captain) out.push("Captain: highest projection in the XI, so his points count double");
   if (p.is_vice_captain && !p.is_captain) out.push("Vice-captain: takes the armband if the captain doesn't play");
   if (p.xp_horizon != null) out.push(`${p.xp_horizon.toFixed(1)} pts projected over the plan`);
