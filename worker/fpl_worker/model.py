@@ -25,7 +25,7 @@ import numpy as np
 from . import context_model, db, form_model, fpl_history, newsfeed, outcomes, price_model, schedules, scorer_odds, team_model
 from .fpl_client import FplClient
 
-# rules-v9: crowd signal on the next GW only (CROWD_GWS). rules-v8: price-based priors for players with no FPL history (form_model.NEWCOMER_PRIOR). rules-v7: crowd signal (CROWD: ownership + net transfers). rules-v6: congestion, live-learned set pieces/return/line-ups/manager change, price signal. rules-v5: role share, bonus rate, game state, FPL-dataset priors (form_model.py). rules-v4: news lowers availability (news_adjustment). rules-v3: team goals model + odds (team_model.py). rules-v2: recency-weighted minutes (minutes_profile). Bump on any change to how xPts is computed,
+# rules-v10: last-game benching signal (LAST_GAME_SHIFT, down-only), position multiplier off (POSITION_CALIBRATION). rules-v9: crowd signal on the next GW only (CROWD_GWS). rules-v8: price-based priors for players with no FPL history (form_model.NEWCOMER_PRIOR). rules-v7: crowd signal (CROWD: ownership + net transfers). rules-v6: congestion, live-learned set pieces/return/line-ups/manager change, price signal. rules-v5: role share, bonus rate, game state, FPL-dataset priors (form_model.py). rules-v4: news lowers availability (news_adjustment). rules-v3: team goals model + odds (team_model.py). rules-v2: recency-weighted minutes (minutes_profile). Bump on any change to how xPts is computed,
 # together with MODEL_VERSION in web/lib/supabase.ts and mobile/src/lib/supabase.ts.
 MODEL_VERSION = "rules-v10"
 
