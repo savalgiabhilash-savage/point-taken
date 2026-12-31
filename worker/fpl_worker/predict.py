@@ -262,7 +262,7 @@ def snapshot_predictions(sb, pool, xp_by_gw, gw, fpl_ep: dict[int, float] | None
 
 # The columns web/lib/model-lab.ts LAB_COLS selects (components flattened); keep the two in step.
 LAB_KEYS = ("calibration", "level_calibration", "crowd_pts", "p_start", "atk_mult", "p_cs", "rest_days", "opponents",
-            "range", "f", "why")
+            "range", "f", "why", "core_xp")  # core_xp: R5b, next GW without the live-only layers
 LAB_COLS = ("player_id, x_pts, x_appearance_pts, x_goals_pts, x_assist_pts, x_cs_pts, x_saves_pts, x_defcon_pts, "
             "x_bonus_pts, x_deductions_pts, components")
 
@@ -377,13 +377,14 @@ def learn_news_weight(sb, client: FplClient, finished: set[int]) -> None:
 # Shadow mode: a live-only factor earns its weight. It's logged from day one, but its weight is the best fit
 # so far x g / (g + FACTOR_EVIDENCE_GWS), with g = gameweeks of evidence: 0 with none, half the fit after
 # one GW, 8/9 after eight. (Until 2026-10-13 they started at 0.5-1.0 unproven; GW6 showed that hurt.)
-FACTORS = ("penalty", "setpiece", "return", "lineup", "scorer", "assist")
+# "lineup" = named in a predicted XI, "lineup_out" = left out (R5a, 2026-12-31): each learns its own weight.
+FACTORS = ("penalty", "setpiece", "return", "lineup", "lineup_out", "scorer", "assist")
 # 3 -> 1 (2026-12-08): by GW14 the line-up fit was stable (per-GW best 0.3-0.8, pooled 0.5 on 3,100 cases) and the
 # shrink held it at 0.36 (start Brier 0.1019 vs 0.1009 at the fit). Penalty / set-piece fits are ~flat; return stays 0.
 FACTOR_EVIDENCE_GWS = 1
 FACTOR_GRID = [i / 10 for i in range(0, 16)]
 # What each factor predicts: expected goals (penalty), goals+assists (set pieces), or P(start).
-FACTOR_OUTCOME = {"penalty": "goals", "setpiece": "goals+assists", "return": "started", "lineup": "started",
+FACTOR_OUTCOME = {"penalty": "goals", "setpiece": "goals+assists", "return": "started", "lineup": "started", "lineup_out": "started",
                   "scorer": "goals", "assist": "assists"}
 
 
@@ -394,6 +395,8 @@ def log_factor_effects(sb, gw: int) -> None:
         log = []
         for r in rows:
             for factor, t in ((r.get("components") or {}).get("f") or {}).items():
+                if factor == "lineup" and t and t.get("named") is False:
+                    factor = "lineup_out"
                 if t and t.get("term"):
                     log.append({"gw": gw, "player_id": r["player_id"], "factor": factor,
                                 "base": t["base"], "term": t["term"], "scored": False})
@@ -428,7 +431,12 @@ def learn_factor_weights(sb, client: FplClient, finished: set[int]) -> None:
             upd.append({"gw": gw, "player_id": r["player_id"], "factor": r["factor"], "actual": actual, "scored": True})
         if upd:
             db.upsert(sb, "factor_effect_log", upd, on_conflict="gw,player_id,factor")
-    rows = _all(sb, "factor_effect_log", "gw, factor, base, term, actual", eq=("scored", True))
+    rows = _all(sb, "factor_effect_log", "gw, player_id, factor, base, term, actual", eq=("scored", True))
+    # Cases logged before R5a (2026-12-31) are all "lineup": the stored predicted line-ups say which were left out.
+    named = {(r["gw"], r["player_id"]): r["predicted"] for r in _all(sb, "predicted_lineups", "gw, player_id, predicted")}
+    for r in rows:
+        if r["factor"] == "lineup" and named.get((r["gw"], r["player_id"])) is False:
+            r["factor"] = "lineup_out"
     for factor in FACTORS:
         cases = [r for r in rows if r["factor"] == factor]
         if not cases:

@@ -109,7 +109,10 @@ RETURN_RAMP = 0.7        # first games back: this share of his pre-absence start
 RETURN_MIN_ABSENT = 2    # consecutive club games missed to count as an absence
 RETURN_PRE_RATE = 0.6    # ...by a player who was starting at least this often before it
 LINEUP_TARGET = {True: 0.92, False: 0.10}  # start chance when named / left out of a predicted XI
-FACTOR_WEIGHTS = {"penalty": 0.0, "setpiece": 0.0, "return": 0.0, "lineup": 0.0,
+# "lineup" = named in a predicted XI, "lineup_out" = left out (R5a, 2026-12-31): one shared weight over-penalised likely
+# starters left out (GW16-18: start chance 0.86 -> 0.77, 0.81 actually started) while it under-used being named. Logged
+# cases GW6-17: best fit named 0.70, left out 0.35; walk-forward start Brier 0.0946 (one weight) -> 0.0936 (two).
+FACTOR_WEIGHTS = {"penalty": 0.0, "setpiece": 0.0, "return": 0.0, "lineup": 0.0, "lineup_out": 0.0,
                   "scorer": 0.0, "assist": 0.0}  # shadow mode until learned (predict.py)
 SCORER_MIN_LISTED = 8    # a club's goals are shared out by the market only if this many of its players are priced
 ASSISTS_PER_GOAL = 0.93  # FPL assists per goal scored (2026/27 to GW17: 423 / 456): a team's expected assists
@@ -268,7 +271,8 @@ def _minutes(player: dict, rotation: float = 1.0,
     p_start0 = avail * base
     p_start = p_start0
     if lineup is not None and avail > 0:
-        p_start += FACTOR_WEIGHTS["lineup"] * lineup[1] * (LINEUP_TARGET[lineup[0]] - p_start0)
+        w = FACTOR_WEIGHTS["lineup" if lineup[0] else "lineup_out"]
+        p_start += w * lineup[1] * (LINEUP_TARGET[lineup[0]] - p_start0)
         p_start = min(avail, max(0.0, p_start))  # never above FPL's availability (a 25% doubt named in an XI)
     p_cameo = (1.0 - p_start) * (m["cameo_rate"] if avail > 0 else 0.0)
     p_play = min(1.0, p_start + p_cameo)
@@ -452,7 +456,8 @@ def project_fixture(player: dict, prof: dict, lam_for: float, lam_against: float
         "p_60": p_60,
         "f": {"penalty": {"base": base_goals, "term": pen_term} if pen_term else None,
               "setpiece": {"base": base_goals + base_assists, "term": sp_xa + sp_xg} if (sp_xa or sp_xg) else None,
-              "lineup": ({"base": p_start0, "term": extras["lineup"][1] * (LINEUP_TARGET[extras["lineup"][0]] - p_start0)}
+              "lineup": ({"base": p_start0, "term": extras["lineup"][1] * (LINEUP_TARGET[extras["lineup"][0]] - p_start0),
+                          "named": bool(extras["lineup"][0])}  # predict.py logs left-out cases as "lineup_out"
                          if extras.get("lineup") else None),
               "scorer": {"base": base_goals, "term": sc_term} if extras.get("scorer") is not None else None,
               "assist": {"base": base_assists, "term": as_term} if a_priced else None},
@@ -871,7 +876,7 @@ def run(sb, horizon: int = 5, dry_run: bool = False) -> None:
             # This GW's availability: FPL's flag is for the next GW only; later GWs recover (availability()).
             avail_gw = availability(p, gw - next_gw, gw_start.get(gw))[0]
             samples = np.zeros(outcomes.N)  # range of outcomes: simulated GW totals (outcomes.py)
-            opp_short, fx_whys = [], []
+            opp_short, fx_whys, core_x = [], [], 0.0
             xg_for, xg_against, with_odds, atk_mult, p_cs, rest_days = [], [], [], [], [], []
             for is_home, lam_for, lam_against, opp_id, has_odds, (rot, gap) in fxs:
                 fx_extras = {**extras, "avail": avail_gw, "lineup": lineup.get(p["fpl_id"]) if gw == next_gw else None,
@@ -885,6 +890,10 @@ def run(sb, horizon: int = 5, dry_run: bool = False) -> None:
                 crowd = crowd_term(p["position"], own, net) if CROWD_GWS == "all" or gw == next_gw else 0.0
                 comp["x_crowd_pts"] = max(avail_gw * crowd, -comp["x_pts"])
                 comp["x_pts"] += comp["x_crowd_pts"]
+                if gw == next_gw:  # R5b: same fixture without the live-only layers, crowd signal kept (it's in the replay)
+                    core_x += _core_fixture(p, prof, gw - next_gw, gw_start.get(gw),
+                                            (lam_for, lam_against, base_for[p["team_id"]], base_against[p["team_id"]],
+                                             is_home), extras, rot, fm) + comp["x_crowd_pts"]
                 d = outcomes.sample_fixture(comp, p["position"], lam_against, prof["yellow90"], rng,
                                             GOAL_PTS[p["position"]], CS_PTS[p["position"]], SAVES_PER_XGA)
                 # The crowd signal scales his draws (not a flat shift, which erased blanks): outcomes.with_extra
@@ -931,6 +940,7 @@ def run(sb, horizon: int = 5, dry_run: bool = False) -> None:
                 "_cost": p["now_cost"],
                 "_opp": ",".join(opp_short),
                 "_samples": samples,
+                "_core": core_x if gw == next_gw else None,
             })
 
     # Per-position multiplier: off since rules-v10 (POSITION_CALIBRATION). Replayed walk-forward on 4 seasons it
@@ -954,6 +964,9 @@ def run(sb, horizon: int = 5, dry_run: bool = False) -> None:
                 r[k] = round(r[k] * m2, 3)
             r["components"]["level_calibration"] = round(m2, 3)
         r["_lvl"] = m2
+        core = r.pop("_core")
+        if core is not None:  # R5b: the core number on the same calibrated scale
+            r["components"]["core_xp"] = round(core * _level_mult(core, centers, mults), 3)
     # Floor / median / ceiling and haul / blank chances, on the same calibrated scale as x_pts.
     for r in rows:
         r["components"]["range"] = outcomes.summarise(r.pop("_samples"), calib.get(r["_pos"], 1.0) * r.pop("_lvl"))
@@ -1000,6 +1013,25 @@ def _gw_why(fx_whys: list[dict]) -> dict:
             f[k] = fx_whys[-1]["f"][k]
     out["f"] = f
     return out
+
+
+def _core_fixture(p: dict, prof: dict, gw_ahead: int, gw_start, fixture_args: tuple, extras: dict, rot: float,
+                  form_mult: float) -> float:
+    """R5b: the next-GW points WITHOUT the live-only layers (news, predicted line-ups, penalty / set-piece takers,
+    scorer and assist odds; the return ramp is already in his start rate and stays), i.e. what the season replay can test. Logged next to the live number
+    (prediction_log.lab.core) so every finished GW scores live picks against core picks (scorecard.live_vs_core)."""
+    global NEWS_WEIGHT
+    saved_w, saved_n = dict(FACTOR_WEIGHTS), NEWS_WEIGHT
+    try:
+        for k in FACTOR_WEIGHTS:
+            FACTOR_WEIGHTS[k] = 0.0
+        NEWS_WEIGHT = 0.0
+        avail = availability(p, gw_ahead, gw_start)[0]  # FPL's flag stays (the replay has no flags, but it is no guess)
+        core_extras = {**extras, "avail": avail, "lineup": None, "scorer": None, "assist": None}
+        return project_fixture(p, prof, *fixture_args, form_mult=form_mult, rotation=rot, extras=core_extras)["x_pts"]
+    finally:
+        FACTOR_WEIGHTS.update(saved_w)
+        NEWS_WEIGHT = saved_n
 
 
 def _print_top(rows: list[dict], gw: int) -> None:

@@ -189,6 +189,8 @@ type Season = {
   missing: number[]; invalid: number[]; gws_ok: number[]; rmse: number | null; biggest_part: string | null;
   parts_share: Record<string, number>; learners: Record<string, Learner>; next_hypothesis: string | null;
   cause_share?: Record<string, number>;
+  live_vs_core?: { gws: number; live: { top20: number; captain: number }; core: { top20: number; captain: number };
+    top20_diff: number; captain_diff: number; verdict: string } | null;
 };
 type Hypo = { id: string; claim: string; test: string; bar: string; status: string; result: string | null };
 
@@ -518,7 +520,7 @@ const PART_NAME: Record<string, string> = {
   defcon: "DefCon", bonus: "Bonus", deductions: "Deductions",
 };
 const LEARNER_NAME: Record<string, string> = {
-  calibration: "Accuracy correction", lineup: "Predicted line-ups", penalty: "Penalty order", setpiece: "Set pieces",
+  calibration: "Accuracy correction", lineup: "Predicted line-ups: named", lineup_out: "Predicted line-ups: left out", penalty: "Penalty order", setpiece: "Set pieces",
   return: "Return from injury", scorer: "Scorer odds", news: "News",
 };
 const f2 = (n: number | null | undefined, d = 2) => (n == null ? "—" : n.toFixed(d));
@@ -561,6 +563,17 @@ function Scorecard({ cards, season, hypos }: { cards: Card[]; season: Season | n
         </div>
       ) : null}
       <SurpriseAudit cards={ok} share={season.cause_share} />
+      <div>
+        <p className="mb-1 text-sm font-semibold">Live layers vs core model (R5b, from GW19)</p>
+        {season.live_vs_core ? (
+          <Table head={["Gameweeks", "Top 20 avg: live / core", "Captain avg: live / core", "Verdict"]}
+            rows={[[String(season.live_vs_core.gws),
+              `${f2(season.live_vs_core.live.top20)} / ${f2(season.live_vs_core.core.top20)}`,
+              `${f2(season.live_vs_core.live.captain)} / ${f2(season.live_vs_core.core.captain)}`,
+              <span key="v" className={season.live_vs_core.verdict.startsWith("live trails") ? "text-red-400" : season.live_vs_core.verdict === "too early" ? "text-muted-foreground" : "text-emerald-400"}>{season.live_vs_core.verdict}</span>]]} />
+        ) : <p className="text-sm text-muted-foreground">First result after GW19 is scored.</p>}
+        <p className="mt-1 text-xs text-muted-foreground">Core = the same model without news, predicted line-ups, penalty and set-piece takers, scorer and assist odds (what the season replay tests). The live layers must match or beat it on top-20 and captain points; after 4 gameweeks, if live trails on both, they are switched off until they earn it back.</p>
+      </div>
       <div>
         <p className="mb-1 text-sm font-semibold">Live learners, checked out of sample</p>
         <Table head={["Learner", "Gameweeks", "Helped", "Worse", "Verdict"]}

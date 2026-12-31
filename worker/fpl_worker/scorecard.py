@@ -58,7 +58,7 @@ PRED_PART = {"appearance": "x_appearance_pts", "goals": "x_goals_pts", "assists"
 FACTOR_EVIDENCE_GWS = 1
 GRID = [i / 10 for i in range(0, 16)]
 NEWS_PRIOR, NEWS_PRIOR_N = 1.0, 30
-FACTOR_STARTED = {"return", "lineup"}   # factors that predict a start (clamped to 0..1), the rest goal counts
+FACTOR_STARTED = {"return", "lineup", "lineup_out"}   # factors that predict a start (clamped to 0..1), the rest goal counts
 GOAL_PTS = {"GK": 10, "DEF": 6, "MID": 5, "FWD": 4}  # FPL 2025/26+ scoring (model.GOAL_PTS)
 ASSIST_PTS, CS_PTS = 3, {"GK": 4, "DEF": 4}
 SURPRISE_N = 10
@@ -205,7 +205,45 @@ def gw_card(gw: int, rows: list[dict], positions: dict[int, str], live: dict, me
                              "pred": round(sums[k][0] / len(sq[k]), 3), "actual": round(sums[k][1] / len(sq[k]), 3)}
                          for k in PRED_PART if k in sq}
     card["surprises"] = surprises(rows, live, meta or {})
+    lvc = live_vs_core(rows)
+    if lvc:
+        card["live_vs_core"] = lvc
     return card
+
+
+LIVE_GATE_GWS = 4  # R5b: weeks of live-vs-core evidence before the verdict counts
+
+
+def live_vs_core(rows: list[dict]) -> dict | None:
+    """R5b standing gate: the live projection against the core one (same model without the live-only layers: news,
+    predicted line-ups, penalty / set-piece takers, scorer and assist odds; model._core_fixture), scored on actual
+    points. Same measures as the backtest gates: top-20 average, captain (top pick) points, RMSE. Logged from rules-v10
+    (GW19); None for weeks without the core number."""
+    have = [r for r in rows if (r.get("lab") or {}).get("core_xp") is not None]
+    if len(have) < 0.9 * len(rows):
+        return None
+    out = {}
+    for name, key in (("live", lambda r: float(r["predicted_xp"] or 0)), ("core", lambda r: float(r["lab"]["core_xp"]))):
+        top = sorted(have, key=lambda r: (-key(r), r["player_id"]))
+        out[name] = {"top20": round(sum(float(r["actual_pts"] or 0) for r in top[:20]) / 20, 2),
+                     "captain": float(top[0]["actual_pts"] or 0), "captain_id": top[0]["player_id"],
+                     "rmse": _rmse([key(r) - float(r["actual_pts"] or 0) for r in have])}
+    return out
+
+
+def live_vs_core_season(cards: list[dict]) -> dict | None:
+    """Season total of the R5b gate. Verdict after LIVE_GATE_GWS weeks: the live layers must beat (or match) the core
+    model on top-20 and captain points; if live trails on both, the plan (worker/reports/reliability_plan_*) is to
+    switch the live-only layers off (weights to 0) until they earn their place."""
+    wk = [c["live_vs_core"] for c in cards if c.get("live_vs_core")]
+    if not wk:
+        return None
+    agg = {k: {"top20": round(sum(w[k]["top20"] for w in wk) / len(wk), 2),
+               "captain": round(sum(w[k]["captain"] for w in wk) / len(wk), 2)} for k in ("live", "core")}
+    d20, dc = agg["live"]["top20"] - agg["core"]["top20"], agg["live"]["captain"] - agg["core"]["captain"]
+    verdict = ("too early" if len(wk) < LIVE_GATE_GWS else "live trails core: switch live layers off" if d20 < 0 and dc < 0
+               else "live ahead or level")
+    return {"gws": len(wk), **agg, "top20_diff": round(d20, 2), "captain_diff": round(dc, 2), "verdict": verdict}
 
 
 def _walk_forward(cases: list[dict], err, fit) -> dict:
@@ -241,6 +279,13 @@ def learners(sb, cards: list[dict]) -> dict:
                            .eq("scored", True), "gw", "player_id", "factor")
     except Exception:  # noqa: BLE001 — migration 0009
         fac = []
+    # Line-up cases logged before R5a are all "lineup"; split off the left-out ones as predict.py does.
+    if any(c["factor"] == "lineup" for c in fac):
+        named = {(r["gw"], r["player_id"]): r["predicted"] for r in db.fetch_all(
+            lambda: sb.table("predicted_lineups").select("gw, player_id, predicted"), "gw", "player_id")}
+        for c in fac:
+            if c["factor"] == "lineup" and named.get((c["gw"], c["player_id"])) is False:
+                c["factor"] = "lineup_out"
     for factor in sorted({c["factor"] for c in fac}):
         cases = [c for c in fac if c["factor"] == factor]
         clamp = factor in FACTOR_STARTED
@@ -315,6 +360,7 @@ def build(sb, client: FplClient) -> tuple[list[dict], dict]:
         "biggest_part": max(share, key=share.get) if share else None,
         "learners": learners(sb, cards),
         "cause_share": _cause_share(ok),
+        "live_vs_core": live_vs_core_season(cards),
         "next_hypothesis": next((h["id"] for h in ledger if h["status"] in ("testing", "open")), None),
     }
     return cards, season
@@ -334,7 +380,7 @@ def run(sb, client: FplClient, write: bool = True) -> None:
         print("  scorecard " + " · ".join(bits))
     lv = season["learners"]
     print(f"  scorecard season: rmse {season['rmse']}, missing {season['missing']}, invalid {season['invalid']}, "
-          f"biggest part {season['biggest_part']}; misses by cause {season['cause_share']}; learners " + ", ".join(f"{k} {v['verdict']}" for k, v in lv.items()))
+          f"biggest part {season['biggest_part']}; live vs core {season['live_vs_core']}; misses by cause {season['cause_share']}; learners " + ", ".join(f"{k} {v['verdict']}" for k, v in lv.items()))
     if write:
         now = datetime.now(timezone.utc).isoformat()
         db.upsert(sb, "scorecard", [{"gw": c["gw"], "data": c, "updated_at": now} for c in cards]
