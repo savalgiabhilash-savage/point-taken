@@ -110,8 +110,8 @@ RETURN_MIN_ABSENT = 2    # consecutive club games missed to count as an absence
 RETURN_PRE_RATE = 0.6    # ...by a player who was starting at least this often before it
 LINEUP_TARGET = {True: 0.92, False: 0.10}  # start chance when named / left out of a predicted XI
 # "lineup" = named in a predicted XI, "lineup_out" = left out (R5a, 2026-12-31): one shared weight over-penalised likely
-# starters left out (GW16-18: start chance 0.86 -> 0.77, 0.81 actually started) while it under-used being named. Logged
-# cases GW6-17: best fit named 0.70, left out 0.35; walk-forward start Brier 0.0946 (one weight) -> 0.0936 (two).
+# starters left out (likely starters left out, GW6-17: start chance 0.49, 0.62 actually started) while it under-used being
+# named. Logged cases GW6-17: best fit named 0.70, left out 0.30; walk-forward start Brier 0.0985 (one weight) -> 0.0970 (two).
 FACTOR_WEIGHTS = {"penalty": 0.0, "setpiece": 0.0, "return": 0.0, "lineup": 0.0, "lineup_out": 0.0,
                   "scorer": 0.0, "assist": 0.0}  # shadow mode until learned (predict.py)
 SCORER_MIN_LISTED = 8    # a club's goals are shared out by the market only if this many of its players are priced
