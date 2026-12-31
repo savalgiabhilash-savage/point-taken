@@ -55,7 +55,10 @@ from . import decisions
 
 CACHE = fpl_history.CACHE
 REPORTS = Path(__file__).resolve().parent.parent / "reports"
-DEFAULT_SEASONS = ["2023-24", "2024-25", "2025-26", "2026-27"]  # the last is the season in progress
+DEFAULT_SEASONS = ["2023-24", "2024-25", "2025-26", "2026-27"]
+# The parts of each prediction (model.project_fixture), kept per player-GW in the .pkl for the ML training table.
+PARTS = ("x_appearance_pts", "x_goals_pts", "x_assist_pts", "x_cs_pts", "x_saves_pts", "x_defcon_pts",
+         "x_bonus_pts", "x_deductions_pts")  # the last is the season in progress
 ELEMENT_TYPE = {"GK": 1, "DEF": 2, "MID": 3, "FWD": 4}
 DEFCON_FROM_SEASON = "2025-26"
 TOP_K = 20
@@ -158,14 +161,18 @@ def predict_gw(df: pd.DataFrame, g: int, season: str, team_list: list[dict], pro
                     "bonus": r.bonus, "x_bonus": comp["x_bonus_pts"], "p_play": comp["p_play"], "p_60": comp["p_60"],
                     # decision benchmark (decisions.py): price and the crowd at this round's deadline
                     "value": price, "selected": getattr(r, "selected", None),
-                    "transfers_balance": getattr(r, "transfers_balance", None)})
+                    "transfers_balance": getattr(r, "transfers_balance", None),
+                    # the prediction's parts, saved for the ML training table (ml_features.py); not scored here
+                    **{k: comp[k] for k in PARTS}, "exp_minutes": comp.get("exp_minutes")})
     rows = pd.DataFrame(out)
     # A double gameweek has two rows: sum points and predictions; xP is already the GW total.
     res = rows.groupby(["element", "round", "pos"], as_index=False).agg(
         pred=("pred", "sum"), p_start=("p_start", "first"), actual=("actual", "sum"),
         minutes=("minutes", "sum"), starts=("starts", "max"), xP=("xP", "first"),
         bonus=("bonus", "sum"), x_bonus=("x_bonus", "sum"), value=("value", "first"), selected=("selected", "first"),
-        transfers_balance=("transfers_balance", "first"))
+        transfers_balance=("transfers_balance", "first"),
+        p_play=("p_play", "first"), p_60=("p_60", "first"), exp_minutes=("exp_minutes", "sum"),
+        n_fixtures=("pred", "size"), **{k: (k, "sum") for k in PARTS})
     if sim is not None:
         # The same numbers the app stores (outcomes.summarise): P10 / P90, and P(k+) on the whole-point draws.
         ss = [draws[int(e)] for e in res["element"]]
