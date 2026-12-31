@@ -61,6 +61,9 @@ https://claude.ai/artifact/MrVLaHc9qV1Ck19fXY58EA.
   https://claude.ai/artifact/QCmgdkrNbL7GPFVMbxqtoo and replace the HTML file in the Drive folder "Point Taken"
   as "How Point Taken works (visual, rev N).html" (text/html, conversion off; Drive can't overwrite content, so
   upload new and bin the previous copy; the Control room links to the folder).
+- Release Notes (required on every release): add an entry at the top of the explainer's "Release Notes" section
+  (`REL` array in `web/content/how-it-works.html`): date, rev, feature, what it does for the user and the app, its
+  effect on accuracy (backtest/replay numbers, or "no change"), and any cost increase or saving.
 - New user-facing features: add a row to the app search index (`web/lib/command.ts` FEATURES) and a line in the
   Guide (`web/app/guide/page.tsx`). Cost, usage or plan-limit changes: update `web/lib/costs.ts` (shown in the
   owner-only Control room, `/control`) and the blueprint's "Control room, costs & capacity" section.

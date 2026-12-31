@@ -100,8 +100,9 @@ RETURN_MIN_ABSENT = 2    # consecutive club games missed to count as an absence
 RETURN_PRE_RATE = 0.6    # ...by a player who was starting at least this often before it
 LINEUP_TARGET = {True: 0.92, False: 0.10}  # start chance when named / left out of a predicted XI
 FACTOR_WEIGHTS = {"penalty": 0.0, "setpiece": 0.0, "return": 0.0, "lineup": 0.0,
-                  "scorer": 0.0}  # shadow mode until learned (predict.py)
+                  "scorer": 0.0, "assist": 0.0}  # shadow mode until learned (predict.py)
 SCORER_MIN_LISTED = 8    # a club's goals are shared out by the market only if this many of its players are priced
+ASSISTS_PER_GOAL = 0.93  # FPL assists per goal scored (2026/27 to GW17: 423 / 456): a team's expected assists
 OWN_GOAL_SHARE = 0.03    # share of a team's goals that are opponents' own goals (no scorer to price)
 # model_params keys the weekly re-tune (tune.py) may override.
 TUNED_PARAMS = {"congestion": (context_model, "CONGESTION"), "last_season_weight": (form_model, "LAST_SEASON_WEIGHT"),
@@ -361,7 +362,12 @@ def project_fixture(player: dict, prof: dict, lam_for: float, lam_against: float
     sc_term = extras["scorer"] * p_play - base_goals if priced else 0.0
     x_goals += (0.0 if priced else FACTOR_WEIGHTS["penalty"]) * pen_term + FACTOR_WEIGHTS["setpiece"] * sp_xg
     x_goals = max(0.0, x_goals + FACTOR_WEIGHTS["scorer"] * sc_term)
-    x_assists += FACTOR_WEIGHTS["setpiece"] * sp_xa
+    # Bookmaker assist odds (scorer_odds.py, "Over 0.5 assists"): the same idea for assists. Where he is priced the
+    # set-piece assist term isn't added (the market already prices corner duty).
+    a_priced = extras.get("assist") is not None
+    as_term = extras["assist"] * p_play - base_assists if a_priced else 0.0
+    x_assists += (0.0 if a_priced else FACTOR_WEIGHTS["setpiece"]) * sp_xa
+    x_assists = max(0.0, x_assists + FACTOR_WEIGHTS["assist"] * as_term)
     x_goals_pts = x_goals * GOAL_PTS[pos]
     x_assist_pts = x_assists * ASSIST_PTS
 
@@ -426,7 +432,8 @@ def project_fixture(player: dict, prof: dict, lam_for: float, lam_against: float
               "setpiece": {"base": base_goals + base_assists, "term": sp_xa + sp_xg} if (sp_xa or sp_xg) else None,
               "lineup": ({"base": p_start0, "term": extras["lineup"][1] * (LINEUP_TARGET[extras["lineup"][0]] - p_start0)}
                          if extras.get("lineup") else None),
-              "scorer": {"base": base_goals, "term": sc_term} if extras.get("scorer") is not None else None},
+              "scorer": {"base": base_goals, "term": sc_term} if extras.get("scorer") is not None else None,
+              "assist": {"base": base_assists, "term": as_term} if a_priced else None},
         "p_dc": p_dc,
         "exp_minutes": exp_min,
         "fixture_adj": adj,
@@ -749,19 +756,22 @@ def run(sb, horizon: int = 5, dry_run: bool = False) -> None:
     # team's expected goals in that fixture (removes the bookmaker margin; the market only shares the goals out).
     ev = next((e for e in boot["events"] if e["id"] == next_gw), {})
     deadline = datetime.fromisoformat(ev["deadline_time"].replace("Z", "+00:00")) if ev.get("deadline_time") else None
-    raw = scorer_odds.load(sb, next_gw, boot["elements"], boot["teams"], deadline, gw_start.get(next_gw + 1))
+    raw, raw_a = scorer_odds.load(sb, next_gw, boot["elements"], boot["teams"], deadline, gw_start.get(next_gw + 1))
     team_of = {p["fpl_id"]: p["team_id"] for p in players}
     scorer_lam: dict[tuple[int, int], float] = {}
+    assist_lam: dict[tuple[int, int], float] = {}  # the same for assists, against the team's expected assists
     for (team_id, gw), fxs in by_team_gw.items():
         if gw != next_gw:
             continue
         for is_home, lam_for, lam_against, opp_id, *_ in fxs:
-            listed = [(pid, v) for (pid, opp), v in raw.items() if opp == opp_id and team_of.get(pid) == team_id]
-            tot = sum(v for _, v in listed)
-            if len(listed) >= SCORER_MIN_LISTED and tot > 0:
-                k = lam_for * (1 - OWN_GOAL_SHARE) / tot
-                for pid, v in listed:
-                    scorer_lam[(pid, opp_id)] = v * k
+            for src, out, team_total in ((raw, scorer_lam, lam_for * (1 - OWN_GOAL_SHARE)),
+                                         (raw_a, assist_lam, lam_for * (1 - OWN_GOAL_SHARE) * ASSISTS_PER_GOAL)):
+                listed = [(pid, v) for (pid, opp), v in src.items() if opp == opp_id and team_of.get(pid) == team_id]
+                tot = sum(v for _, v in listed)
+                if len(listed) >= SCORER_MIN_LISTED and tot > 0:
+                    k = team_total / tot
+                    for pid, v in listed:
+                        out[(pid, opp_id)] = v * k
     lineup_rows = _load_table(sb, "predicted_lineups", "player_id, predicted, confidence", ("gw", next_gw))
     lineup = {r["player_id"]: (bool(r["predicted"]), float(r["confidence"] or 0)) for r in lineup_rows}
     reset_age = _manager_reset_ages(_load_table(sb, "team_context", "team_id, manager_changed_at"), fixtures)
@@ -837,7 +847,8 @@ def run(sb, horizon: int = 5, dry_run: bool = False) -> None:
             xg_for, xg_against, with_odds, atk_mult, p_cs, rest_days = [], [], [], [], [], []
             for is_home, lam_for, lam_against, opp_id, has_odds, (rot, gap) in fxs:
                 fx_extras = {**extras, "avail": avail_gw, "lineup": lineup.get(p["fpl_id"]) if gw == next_gw else None,
-                             "scorer": scorer_lam.get((p["fpl_id"], opp_id)) if gw == next_gw else None}
+                             "scorer": scorer_lam.get((p["fpl_id"], opp_id)) if gw == next_gw else None,
+                             "assist": assist_lam.get((p["fpl_id"], opp_id)) if gw == next_gw else None}
                 comp = project_fixture(p, prof, lam_for, lam_against, base_for[p["team_id"]],
                                        base_against[p["team_id"]], is_home, form_mult=fm,
                                        rotation=rot, extras=fx_extras)

@@ -40,7 +40,7 @@ export const FIXED = [
   { item: "Line-up check before each deadline: one Claude Opus 5 call with web search (~$0.30)", usd: 2 },
   { item: "Deadline reminder emails (opt-in): Resend free plan, 3,000 emails a month and 100 a day (one email per opted-in user a gameweek; past ~100 opted-in users needs Resend Pro, $20/mo)", usd: 0 },
   { item: "App stores: Apple Developer Program $99 a year (~$8.25 a month); Google Play $25 once; Expo builds and push on the free plan; RevenueCat free under $2.5k a month of in-app revenue", usd: 8.25 },
-  { item: "Goalscorer odds: The Odds API free plan (500 credits a month; ~150 used at ~3 pulls of 10 matches a GW)", usd: 0 },
+  { item: "Goalscorer + assist odds: The Odds API free plan (500 credits a month; ~300 used at ~3 pulls of 10 matches x 2 markets a GW)", usd: 0 },
 ];
 export const FIXED_USD = FIXED.reduce((s, f) => s + f.usd, 0);
 export const AI_PER_USER_USD = PER_USER.aiQuestions * PER_USER.aiUsdPerQuestion;
@@ -106,7 +106,7 @@ export const STACK: { layer: string; tools: string }[] = [
   { layer: "Database & sign-in", tools: "Supabase (Postgres, Auth with Google or email + password, row-level security, pg_cron + pg_net for the deadline trigger)" },
   { layer: "Model & optimizer", tools: "Python worker (uv, httpx, soccerdata, rapidfuzz, HiGHS MILP) run by GitHub Actions: refresh every 2 h, news twice a day, deadline run, weekly retune" },
   { layer: "AI", tools: "Claude Sonnet 5.5 (Ask AI); Claude Haiku 4.5 (news sentiment, screenshot import, expert tips); Claude Haiku 5.5 (news articles); Claude Opus 5 with web search (line-up check)" },
-  { layer: "Data sources", tools: "FPL API, Understat xG (soccerdata), football-data.co.uk bookmaker odds, The Odds API goalscorer odds, Google News RSS" },
+  { layer: "Data sources", tools: "FPL API, Understat xG (soccerdata), football-data.co.uk bookmaker odds, The Odds API goalscorer and assist odds, Google News RSS" },
   { layer: "Notifications", tools: "Web Push (VAPID) from the worker; opt-in deadline emails through Resend" },
   { layer: "Docs", tools: "Blueprint (web/content/architecture.html) served at /docs, published as a Claude artifact and mirrored to Google Docs; Guide at /guide" },
 ];

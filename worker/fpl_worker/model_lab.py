@@ -131,6 +131,7 @@ def lab_xp(r: dict, p: dict, d: dict, ctx: dict) -> float:
     gp = GOAL_PTS[pos] * cal * m
     x["goals"] += (d["penalties"] - 1) * term("penalty") * gp + (d["scorerOdds"] - 1) * term("scorer") * gp
     x["goals"] += (d["setpieces"] - 1) * term("setpiece") * ((GOAL_PTS[pos] + 3) / 2) * cal * m
+    x["assist"] += (d["scorerOdds"] - 1) * term("assist") * 3 * cal * m  # the same dial for assist odds
     atk = _pow(_mean(c.get("atk_mult")), d["attackFixtures"] - 1)
     x["goals"] *= d["goals"] * atk
     x["assist"] *= d["assists"] * atk
