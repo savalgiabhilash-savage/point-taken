@@ -127,6 +127,8 @@ export default async function AccuracyPage() {
     const avgPlayer = played.reduce((x, r) => x + (r.actual_pts as number), 0) / (played.length || 1);
     const order = rightOrder(played.map((r) => r.predicted_xp), played.map((r) => r.actual_pts as number));
     const capped = best.find((b) => b.gw === gw && b.variant === "capped" && b.scored);
+    // The best legal XI picked after the matches (worker predict.py hindsight_xi): the ceiling for the Best XI.
+    const hindsight = best.find((b) => b.gw === gw && b.variant === "hindsight")?.actual_pts ?? null;
     // The top 1,000's 20 most-owned players that week, scored the same way as our top 20 (blank = 0).
     const owned = topOwned.get(gw);
     const pts = new Map(g.map((r) => [r.player_id, r.actual_pts as number]));
@@ -137,7 +139,7 @@ export default async function AccuracyPage() {
     const capPts = ptsOf(capId), crowdPts = ptsOf(crowdId);
     const cap = capPts != null && crowdPts != null
       ? { pts: capPts, crowd: crowdPts, same: capId === crowdId, name: nameOf.get(capId!) ?? "Ours", crowdName: nameOf.get(crowdId!) ?? "the crowd's" } : null;
-    return { gw, cap, n: g.length, ours, ceiling, avgPlayer, order, capped, top1k, avgMgr: avgManager.get(gw) ?? null };
+    return { gw, cap, n: g.length, ours, ceiling, avgPlayer, order, capped, hindsight, top1k, avgMgr: avgManager.get(gw) ?? null };
   });
 
   // Headline numbers: gameweeks from CALIB_FROM_GW (earlier logs predate the minutes fix).
@@ -239,7 +241,7 @@ export default async function AccuracyPage() {
                       </span>
                       <span className="block text-xs text-muted-foreground">
                         Top 20 <b className="text-foreground">{f1(g.ours.top)}</b> vs {f1(g.avgPlayer)} average{g.top1k != null ? <>, {f1(g.top1k)} top 1,000&apos;s</> : null}, {f1(g.ceiling)} best
-                        {g.capped?.actual_pts != null ? <> · Best XI <b className="text-foreground">{g.capped.actual_pts}</b>{g.avgMgr != null ? <> vs {g.avgMgr} average manager</> : null}</> : null}
+                        {g.capped?.actual_pts != null ? <> · Best XI <b className="text-foreground">{g.capped.actual_pts}</b>{g.avgMgr != null ? <> vs {g.avgMgr} average manager</> : null}{g.hindsight != null ? <>, {g.hindsight} best possible</> : null}</> : null}
                         {g.cap ? <> · Captain {g.cap.name} <b className="text-foreground">{g.cap.pts}</b>{g.cap.same ? ", same as most managers" : <> vs {g.cap.crowdName} {g.cap.crowd}</>}</> : null}
                       </span>
                     </span>
@@ -260,7 +262,7 @@ export default async function AccuracyPage() {
           </summary>
           <div className="space-y-4 px-4 pb-4">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[560px] text-sm">
+              <table className="w-full min-w-[720px] text-sm">
                 <thead>
                   <tr className="text-left text-xs uppercase tracking-wide text-muted-foreground">
                     <th className="py-1.5 pr-3 font-medium">GW</th>
@@ -268,7 +270,9 @@ export default async function AccuracyPage() {
                     <th className="py-1.5 pr-3 text-right font-medium">RMSE</th>
                     <th className="py-1.5 pr-3 text-right font-medium">Rank corr. ρ</th>
                     <th className="py-1.5 pr-3 text-right font-medium">Bias</th>
-                    <th className="py-1.5 text-right font-medium">Best XI said → got</th>
+                    <th className="py-1.5 pr-3 text-right font-medium">Best XI said → got</th>
+                    <th className="py-1.5 pr-3 text-right font-medium">Avg manager</th>
+                    <th className="py-1.5 text-right font-medium">Best possible XI</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -279,7 +283,9 @@ export default async function AccuracyPage() {
                       <td className="py-1.5 pr-3 text-right tabular-nums">{f2(r.ours.rmse)}</td>
                       <td className="py-1.5 pr-3 text-right tabular-nums">{f3(r.ours.rho)}</td>
                       <td className="py-1.5 pr-3 text-right tabular-nums">{r.ours.bias >= 0 ? "+" : ""}{f2(r.ours.bias)}</td>
-                      <td className="py-1.5 text-right tabular-nums">{r.capped ? `${(r.capped.predicted_pts ?? 0).toFixed(1)} → ${r.capped.actual_pts ?? "—"}` : "—"}</td>
+                      <td className="py-1.5 pr-3 text-right tabular-nums">{r.capped ? `${(r.capped.predicted_pts ?? 0).toFixed(1)} → ${r.capped.actual_pts ?? "—"}` : "—"}</td>
+                      <td className="py-1.5 pr-3 text-right tabular-nums">{r.avgMgr ?? "—"}</td>
+                      <td className="py-1.5 text-right tabular-nums">{r.hindsight ?? "—"}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -297,6 +303,7 @@ export default async function AccuracyPage() {
               <li>• RMSE: the average size of a miss, big misses counting more. Lower is better</li>
               <li>• Rank correlation ρ: how well the order matches, from −1 to 1. Higher is better</li>
               <li>• Bias: above 0 means we projected too high on average</li>
+              <li>• Best possible XI: the highest-scoring legal XI picked after the matches (no budget, 3 per club, top scorer captained). Nobody can pick it in advance; it shows how much of each week is luck</li>
             </ul>
           </div>
         </details>

@@ -26,7 +26,9 @@ from dotenv import load_dotenv
 from . import db, scorecard
 from .fpl_client import FplClient
 from .model import MODEL_VERSION
-from .optimize import BUDGET, _solve, load_pool
+import highspy
+
+from .optimize import BUDGET, FORMATION_MAX, FORMATION_MIN, _solve, load_pool
 
 UNCAPPED_BUDGET = 100_000   # effectively unlimited (a real 15 costs < £200m = 2000 tenths)
 CALIB_SHRINK_K = 3.0        # shrink the multiplier toward 1.0 by this many "virtual" gameweeks
@@ -108,6 +110,51 @@ def score_finished(sb, client: FplClient) -> None:
                 {"actual_pts": act, "scored": True, "scored_at": _now()}
             ).eq("gw", gw).eq("variant", pr["variant"]).execute()
         print(f"  scored GW{gw}: {len(updates)} players, {len(preds)} squad predictions")
+        if preds:
+            log_hindsight(sb, client, boot, [gw])
+
+
+def hindsight_xi(boot: dict, live: dict) -> tuple[list[dict], int]:
+    """The best legal XI once the gameweek is over: the 11 highest actual scores in a valid formation, at most 3 per
+    club, top scorer as captain (doubled). No budget. A ceiling to read the Best XI against, not a target: nobody can
+    pick it in advance. Club = the player's club now (mid-season moves are rare in a GW's top scorers)."""
+    el = {e["id"]: e for e in boot.get("elements", [])}
+    pts = {e["id"]: e["stats"]["total_points"] for e in live.get("elements", []) if e["id"] in el}
+    ids = [i for i, v in pts.items() if v > 0]
+    h = highspy.Highs()
+    h.setOptionValue("output_flag", False)
+    h.setOptionValue("threads", 1)
+    start = [h.addBinary() for _ in ids]
+    cap = [h.addBinary() for _ in ids]
+    pos = [scorecard.POS.get(el[i]["element_type"]) for i in ids]
+    team = [el[i]["team"] for i in ids]
+    h.addConstr(sum(start) == 11)
+    h.addConstr(sum(cap) == 1)
+    for k in range(len(ids)):
+        h.addConstr(cap[k] <= start[k])
+    for P in FORMATION_MIN:
+        s = sum(start[k] for k in range(len(ids)) if pos[k] == P)
+        h.addConstr(s >= FORMATION_MIN[P])
+        h.addConstr(s <= FORMATION_MAX[P])
+    for t in set(team):
+        idx = [k for k in range(len(ids)) if team[k] == t]
+        if len(idx) > 3:
+            h.addConstr(sum(start[k] for k in idx) <= 3)
+    h.maximize(sum(pts[ids[k]] * (start[k] + cap[k]) for k in range(len(ids))))
+    xi = [{"fpl_id": ids[k], "web_name": el[ids[k]]["web_name"], "position": pos[k], "pts": pts[ids[k]],
+           "is_start": True, "is_captain": round(h.val(cap[k])) == 1}
+          for k in range(len(ids)) if round(h.val(start[k])) == 1]
+    return xi, sum(p["pts"] * (2 if p["is_captain"] else 1) for p in xi)
+
+
+def log_hindsight(sb, client: FplClient, boot: dict, gws) -> None:
+    """Store the best possible XI per finished GW as variant 'hindsight' (Accuracy page column)."""
+    for gw in gws:
+        xi, best = hindsight_xi(boot, client.event_live(gw))
+        sb.table("gw_predictions").upsert(
+            {"gw": gw, "variant": "hindsight", "squad": xi, "predicted_pts": None, "actual_pts": best,
+             "scored": True, "scored_at": _now()}, on_conflict="gw,variant").execute()
+        print(f"  best possible XI GW{gw}: {best} pts")
 
 
 # --- 2. calibration -----------------------------------------------------------
@@ -510,9 +557,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Best-XI predictions + accuracy + calibration.")
     parser.add_argument("--run", action="store_true", help="score, calibrate, and log predictions")
     parser.add_argument("--dry-run", action="store_true", help="compute + print best XIs, no DB writes")
+    parser.add_argument("--hindsight", action="store_true", help="backfill the best possible XI for scored GWs")
     args = parser.parse_args()
     load_dotenv()
     sb = db.get_client()
+    if args.hindsight:
+        client = FplClient()
+        scored = {r["gw"] for r in sb.table("gw_predictions").select("gw").eq("variant", "capped").eq("scored", True).execute().data}
+        log_hindsight(sb, client, client.bootstrap_static(), sorted(scored))
+        return
     run(sb, dry_run=args.dry_run or not args.run)
 
 
