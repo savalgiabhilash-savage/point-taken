@@ -27,7 +27,7 @@ export function PlanWeeks({
   optimizerPlan?: Plan; // Planner: "Start from the optimizer's plan"
   week0?: Lineup | null; // Optimizer plan: the optimizer's own XI and captain for this week
   chipNotes?: Record<number, string>; // Optimizer plan: the chip it plans for a week
-  done?: { gw: number; label: string }; // transfers already made in FPL this GW (the plan starts after them)
+  done?: { gw: number; label: string; n: number }; // transfers already made in FPL this GW (the plan starts after them)
 }) {
   const byId = React.useMemo(() => new Map(data.players.map((p) => [p.id, p])), [data.players]);
   const [plan, setPlan] = React.useState<Plan>(initial);
@@ -112,7 +112,7 @@ export function PlanWeeks({
 
       {/* this week's numbers */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Stat label={`Free transfers (GW${w.gw})`} value={freeLeft == null ? "Unlimited" : `${freeLeft} left`} sub={freeLeft == null ? chipLabel(w.chip) : `${w.ft} available · ${w.used} used`} />
+        <Stat label={`Free transfers (GW${w.gw})`} value={freeLeft == null ? "Unlimited" : `${freeLeft} left`} sub={freeLeft == null ? chipLabel(w.chip) : done && done.gw === w.gw ? `${w.ft + done.n} available · ${w.used + done.n} used (${done.n} done in FPL)` : `${w.ft} available · ${w.used} used`} />
         <Stat label="Hits" value={w.hits ? `−${w.hits * HIT} pts` : "None"} sub={w.hits ? `${w.hits} transfer${w.hits === 1 ? "" : "s"} over the free ones` : undefined} />
         <Stat label="In the bank" value={money(w.bank)} sub={w.bank < 0 ? "Over budget" : `was ${money(w.bankBefore)}`} warn={w.bank < 0} />
         <Stat label={`Projected GW${w.gw}`} value={`${w.pts.toFixed(1)} pts`} sub={`${total.toFixed(0)} over ${weeks.length} GWs`} />

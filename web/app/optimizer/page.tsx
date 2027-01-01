@@ -290,7 +290,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
           {data ? (
             <PlanWeeks
               data={data}
-              done={tr?.confirmed?.in?.length && tr.confirmed.gw === data.gws[0] ? { gw: tr.confirmed.gw, label: tr.confirmed.out.map((o, i) => `${o.web_name} → ${tr.confirmed?.in[i]?.web_name ?? "?"}`).join(", ") } : undefined}
+              done={tr?.confirmed?.in?.length && tr.confirmed.gw === data.gws[0] ? { gw: tr.confirmed.gw, label: tr.confirmed.out.map((o, i) => `${o.web_name} → ${tr.confirmed?.in[i]?.web_name ?? "?"}`).join(", "), n: tr.confirmed.in.length } : undefined}
               initial={current((saved?.plan as Plan | undefined) ?? null, data.gws)}
               editable
               userId={userId}
@@ -597,7 +597,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
         {planData && path ? (
           <PlanWeeks
             data={planData}
-            done={thisWeek?.doneIds.length ? { gw: thisWeek.gw, label: (transfers?.confirmed?.out ?? []).map((o, i) => `${o.web_name} → ${transfers?.confirmed?.in[i]?.web_name ?? "?"}`).join(", ") } : undefined}
+            done={thisWeek?.doneIds.length ? { gw: thisWeek.gw, label: (transfers?.confirmed?.out ?? []).map((o, i) => `${o.web_name} → ${transfers?.confirmed?.in[i]?.web_name ?? "?"}`).join(", "), n: transfers?.confirmed?.in.length ?? 0 } : undefined}
             initial={pathPlan(path, chips ?? [], planData.gws[0])}
             week0={stale ? null : {
               start: starters.map((p) => p.fpl_id),
