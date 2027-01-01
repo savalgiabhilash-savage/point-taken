@@ -88,7 +88,7 @@ function Item({
   );
 }
 
-/** Desktop and tablet (md+): a left sidebar with the app name, the 5 tabs with every page listed under each,
+/** Desktop and tablet (md+): a left sidebar with the app name, the 4 tabs with every page listed under each,
  *  and the account menu. */
 /** No app menu here: the public landing page has its own header, and first-time setup is one thing at a time. */
 const BARE = ["/", "/welcome", "/setup"];

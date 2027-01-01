@@ -233,9 +233,14 @@ export default async function TeamPage() {
   const totalXp = pitchTotal(starting, bench, chip);
 
   const money = (v: number | null | undefined) => (v == null ? "—" : `£${(v / 10).toFixed(1)}m`);
+  // Moves already made in FPL: bank after selling (selling price from the plan, else today's price) and buying at
+  // today's price; squad value at today's prices. Matches the planner (worker optimize._run_plan).
+  const cost = (id: number) => (pmap.get(id)?.now_cost as number | undefined) ?? 0;
+  const bank = state.bank == null ? null : state.bank + doneOut.reduce((a, id) => a + (thisWeek?.sell[String(id)] ?? cost(id)), 0) - doneIn.reduce((a, id) => a + cost(id), 0);
+  const value = state.team_value == null ? null : state.team_value - doneOut.reduce((a, id) => a + cost(id), 0) + doneIn.reduce((a, id) => a + cost(id), 0);
   const stats = [
-    { label: "Squad value", value: money(state.team_value) },
-    { label: "In the bank", value: money(state.bank) },
+    { label: "Squad value (today's prices)", value: money(value) },
+    { label: "In the bank", value: money(bank) },
     { label: nextGw != null ? `Proj. XI (GW${nextGw})` : "Proj. XI", value: `${totalXp.toFixed(1)} pts` },
     { label: "Chips left", value: String((state.chips_available ?? []).length) },
   ];

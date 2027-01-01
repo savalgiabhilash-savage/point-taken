@@ -10,7 +10,7 @@ export const PLAN_GWS = 8;
 
 type Confirmed = { in: { fpl_id: number }[]; out: { fpl_id: number }[] } | null | undefined;
 
-export async function loadPlanData(sb: SupabaseClient, userId: string, sell: Record<string, number> = {}, confirmed?: Confirmed): Promise<PlanData | null> {
+export async function loadPlanData(sb: SupabaseClient, userId: string, sell: Record<string, number> = {}, confirmed?: Confirmed, weeks: number = PLAN_GWS): Promise<PlanData | null> {
   const [{ data: first }, { data: st }, { data: rows }] = await Promise.all([
     sb.from("projections").select("gw").eq("model_version", MODEL_VERSION).order("gw").limit(1),
     sb.from("user_team_state").select("picks, bank, free_transfers, chips_available").eq("user_id", userId).order("gw", { ascending: false }).limit(1),
@@ -19,7 +19,7 @@ export async function loadPlanData(sb: SupabaseClient, userId: string, sell: Rec
   const g0 = first?.[0]?.gw as number | undefined;
   const team = st?.[0];
   if (g0 == null || !team?.picks) return null;
-  const gws = Array.from({ length: PLAN_GWS }, (_, i) => g0 + i).filter((g) => g <= 38);
+  const gws = Array.from({ length: weeks }, (_, i) => g0 + i).filter((g) => g <= 38);
 
   // Projections: ~800 players x 8 GWs; PostgREST returns at most 1000 rows a call, so page through.
   const xp = new Map<number, number[]>();

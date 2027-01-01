@@ -138,6 +138,13 @@ def watch_list(sb, uid: str) -> dict[int, str]:
     run = sb.table("optimizer_runs").select("suggested_squad, transfers").eq("user_id", uid).order("created_at", desc=True).limit(1).execute().data
     if run:
         t = run[0].get("transfers") or {}
+        # Transfers the user confirmed in FPL (optimize._confirmed): the sold player is no longer "your squad".
+        done = t.get("confirmed") or {}
+        for p in done.get("out") or []:
+            out.pop(p.get("fpl_id"), None)
+        for p in done.get("in") or []:
+            if p.get("fpl_id"):
+                out[p["fpl_id"]] = "your squad"
         if "Free Hit" in (t.get("chip_played"), t.get("chip_now")):
             for p in run[0].get("suggested_squad") or []:
                 out.setdefault(p["fpl_id"], "your Free Hit team")

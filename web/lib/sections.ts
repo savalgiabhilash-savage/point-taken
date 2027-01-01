@@ -1,7 +1,7 @@
-import { Shirt, ClipboardList, Users, CalendarDays, Ellipsis, type LucideIcon } from "lucide-react";
+import { Shirt, ClipboardList, Users, Ellipsis, type LucideIcon } from "lucide-react";
 import type { Goal, Need } from "@/lib/play-style";
 
-// The app's 5 top-level tabs, one per job: my team, plan my moves, find players, this gameweek, everything else. Each has its own colour (header stripe and tag, active nav)
+// The app's 4 top-level tabs, one per job: my team this week, plan my moves, find players, everything else. Each has its own colour (header stripe and tag, active nav)
 // and pill sub-tabs. Colours are cool hues only: green, red and amber carry data meaning in this app. Page URLs are unchanged, so old links still work.
 export type Section = {
   key: string;
@@ -24,11 +24,13 @@ export const PLAYER_VIEWS: (Page & { what: string })[] = [
 
 export const SECTIONS: Section[] = [
   {
+    // This gameweek lives with your team: the preview is what's coming for your squad, Rivals what it means in your leagues.
     key: "team", label: "My Team", Icon: Shirt, color: "#22d3ee",
     pages: [
       { href: "/team", label: "Squad" },
-      { href: "/news", label: "News", needs: ["news"] },
+      { href: "/preview", label: "This GW" },
       { href: "/leagues", label: "Rivals", needs: ["mini_league"] },
+      { href: "/news", label: "News", needs: ["news"] },
       { href: "/review", label: "Review", needs: ["review"] },
     ],
   },
@@ -36,8 +38,9 @@ export const SECTIONS: Section[] = [
     key: "plan", label: "Plan", Icon: ClipboardList, color: "#818cf8",
     pages: [
       { href: "/optimizer", label: "Transfers" },
-      { href: "/experts", label: "Experts", needs: ["experts"] },
       { href: "/chips", label: "Chips", needs: ["chips"] },
+      { href: "/best", label: "Best XI", needs: ["best"] },
+      { href: "/experts", label: "Experts", needs: ["experts"] },
       { href: "/rate", label: "Rate", needs: ["rate"] },
     ],
   },
@@ -45,18 +48,11 @@ export const SECTIONS: Section[] = [
     key: "players", label: "Players", Icon: Users, color: "#60a5fa",
     pages: [
       { href: "/players", label: "All players", views: PLAYER_VIEWS.map((v) => v.href) },
+      { href: "/fixtures", label: "Fixtures", needs: ["fixtures"] },
+      { href: "/lineups", label: "Line-ups", needs: ["lineups"] },
       { href: "/compare", label: "Compare", needs: ["compare"] },
       { href: "/set-pieces", label: "Set pieces", needs: ["set_pieces"] },
       { href: "/market", label: "Prices", needs: ["prices"] },
-    ],
-  },
-  {
-    key: "gameweek", label: "Gameweek", Icon: CalendarDays, color: "#c084fc",
-    pages: [
-      { href: "/preview", label: "Preview" },
-      { href: "/best", label: "Best XI", needs: ["best"] },
-      { href: "/fixtures", label: "Fixtures", needs: ["fixtures"] },
-      { href: "/lineups", label: "Line-ups", needs: ["lineups"] },
       { href: "/stats", label: "Stats", needs: ["stats"] },
     ],
   },
@@ -67,8 +63,8 @@ export const SECTIONS: Section[] = [
     pages: [
       { href: "/more", label: "All features" },
       { href: "/guide", label: "Guide" },
-      { href: "/lab", label: "Model Lab", needs: ["lab"] },
       { href: "/accuracy", label: "Accuracy", needs: ["accuracy"] },
+      { href: "/lab", label: "Model Lab", needs: ["lab"] },
       { href: "/pricing", label: "Pricing", needs: [] },
       { href: "/docs", label: "Docs", owner: true }, // owner only; /docs is also gated server-side
       { href: "/control", label: "Control room", owner: true }, // owner only; gated server-side too

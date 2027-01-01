@@ -30,6 +30,19 @@ async function loadChip(): Promise<ChipBrief | null> {
   return data?.[0] ? chipBriefs(data[0] as ChipPlan)[0] ?? null : null;
 }
 
+/** The signed-in user's plan captain (latest optimizer run), so the Best XI's captain isn't mistaken for theirs. */
+async function loadMyCaptain(): Promise<string | null> {
+  const sb = await createServerSupabase();
+  const { data: auth } = await sb.auth.getUser();
+  if (!auth.user) return null;
+  const { data } = await sb.from("optimizer_runs").select("suggested_squad").eq("user_id", auth.user.id).order("created_at", { ascending: false }).limit(1);
+  const squad = (data?.[0]?.suggested_squad ?? []) as { web_name: string; is_captain: boolean }[];
+  return squad.find((p) => p.is_captain)?.web_name ?? null;
+}
+
+// GW1's log predates the minutes fix and GW2-5 weren't logged (same cut as the Accuracy page, worker predict.CALIB_FROM_GW).
+const CALIB_FROM_GW = 6;
+
 export default async function BestPage() {
   const supabase = createSupabaseServerClient();
 
@@ -48,7 +61,7 @@ export default async function BestPage() {
   const opponents = upcomingGw != null ? ((await opponentLabels(supabase, [upcomingGw]))[upcomingGw] ?? {}) : undefined;
 
   // A signed-in user with an active Free Hit sees that team first, from their saved plan.
-  const [freeHit, chip] = await Promise.all([upcomingGw != null ? loadFreeHitTeam(upcomingGw) : null, loadChip()]);
+  const [freeHit, chip, myCap] = await Promise.all([upcomingGw != null ? loadFreeHitTeam(upcomingGw) : null, loadChip(), loadMyCaptain()]);
   const shownIds = [...new Set([freeHit?.squad, capped?.squad, uncapped?.squad].flatMap((s) => (s ?? []).map((p) => p.fpl_id)))];
   const { data: statusRows } = shownIds.length ? await supabase.from("players").select("fpl_id, status").in("fpl_id", shownIds) : { data: [] };
   const statuses = Object.fromEntries((statusRows ?? []).map((r) => [r.fpl_id as number, (r.status as string | null) ?? "a"]));
@@ -68,7 +81,7 @@ export default async function BestPage() {
 
   // Scorecard: completed gameweeks (capped variant), newest first.
   const history = preds
-    .filter((p) => p.scored && p.variant === "capped" && p.actual_pts != null && p.predicted_pts != null)
+    .filter((p) => p.scored && p.variant === "capped" && p.actual_pts != null && p.predicted_pts != null && p.gw >= CALIB_FROM_GW)
     .sort((a, b) => b.gw - a.gw);
 
   const calibByPos = new Map(calib.map((c) => [c.position, c]));
@@ -113,6 +126,11 @@ export default async function BestPage() {
       {capPicks.length > 0 && capRange.size > 0 && (
         <section className="mt-8 rounded-2xl border border-border bg-card p-4">
           <h2 className="font-display text-lg">Captain call · GW{upcomingGw}</h2>
+          {myCap ? (
+            <p className="mt-1 text-sm text-muted-foreground">
+              This is the best possible £100m team, not yours. Your plan captains <b className="text-foreground">{myCap}</b>, the best pick from your squad.
+            </p>
+          ) : null}
           <div className="mt-3 grid gap-2 sm:grid-cols-3">
             {capPicks.map((p) => {
               const r = capRange.get(p.fpl_id);
@@ -194,6 +212,9 @@ export default async function BestPage() {
               No completed gameweeks yet — the predicted vs. actual scorecard appears here after GW1.
             </p>
           )}
+          {history.length > 0 ? (
+            <p className="mt-2 text-xs text-muted-foreground">From GW{CALIB_FROM_GW}: GW1 was logged before a minutes fix and GW2–5 weren&apos;t logged.</p>
+          ) : null}
         </section>
 
         <section>

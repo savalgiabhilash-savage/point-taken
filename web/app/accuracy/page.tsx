@@ -6,7 +6,7 @@ import { LocalTime } from "@/components/local-time";
 import { ArrowRight, ChevronDown, Crown, Ruler, Target, Trophy, Crosshair } from "lucide-react";
 import { PageHeader } from "@/components/shell";
 import { isOwner } from "@/lib/current-user";
-import { fplBootstrap } from "@/lib/fpl-public";
+import { fplBootstrap, fplGet } from "@/lib/fpl-public";
 
 import { pageMeta } from "@/lib/seo";
 export const metadata = pageMeta("/accuracy", "FPL Prediction Accuracy", "How Point Taken's FPL projections scored against actual points this season, gameweek by gameweek: errors, top picks and captain hit rate.");
@@ -109,6 +109,11 @@ export default async function AccuracyPage() {
     sb.from("top_crowd").select("gw, picks").order("gw"),
   ]);
   const best = (bestRes.data ?? []) as GwPred[];
+  // Your own team against FPL's average manager: the honest headline. Your real points each finished GW (hits taken
+  // off) from FPL's public history, whether or not you followed our plan.
+  const { data: prof } = auth.user ? await authed.from("profiles").select("fpl_entry_id").eq("id", auth.user.id).limit(1) : { data: null };
+  const entryId = (prof?.[0]?.fpl_entry_id as number | null | undefined) ?? null;
+  const hist = entryId ? await fplGet<{ current: { event: number; points: number; event_transfers_cost: number }[] }>(`entry/${entryId}/history/`, 1800) : null;
   const avgManager = new Map((boot?.events ?? []).filter((e) => e.finished).map((e) => [e.id, e.average_entry_score]));
 
   const crowdCap = new Map((boot?.events ?? []).filter((e) => e.finished).map((e) => [e.id, e.most_captained]));
@@ -156,6 +161,13 @@ export default async function AccuracyPage() {
   const xiPts = mean(xiWeeks.map((g) => g.capped!.actual_pts as number));
   const mgrPts = mean(xiWeeks.map((g) => g.avgMgr as number));
 
+  const mine = (hist?.current ?? []).flatMap((h) => {
+    const avg = avgManager.get(h.event);
+    return avg == null ? [] : [{ gw: h.event, pts: h.points - h.event_transfers_cost, avg }];
+  });
+  const myDiff = mine.reduce((a, m) => a + m.pts - m.avg, 0);
+  const myBeat = mine.filter((m) => m.pts > m.avg).length;
+  const myLevel = mine.filter((m) => m.pts === m.avg).length;
   const k1 = valid.filter((g) => g.top1k != null);
   const caps = valid.flatMap((g) => (g.cap ? [g.cap] : []));
   const capSame = caps.filter((c) => c.same).length;
@@ -181,7 +193,7 @@ export default async function AccuracyPage() {
   const maxBar = Math.max(1, ...valid.map((g) => g.ceiling));
 
   const picks = [
-    { icon: Trophy, big: xiWeeks.length ? `${xiBeat} of ${xiWeeks.length}` : "—", h: "weeks our Best XI beat the average manager", sub: xiWeeks.length ? `${f1(xiPts)} pts a week vs ${f1(mgrPts)} for FPL's average manager. Our XI is picked fresh each week (£100m), so it shows how well we pick, not a real team's season.` : "Shows once FPL's averages load." },
+    { icon: Trophy, big: xiWeeks.length ? `${xiBeat} of ${xiWeeks.length}` : "—", h: "weeks a fresh £100m Best XI beat the average manager", sub: xiWeeks.length ? `${f1(xiPts)} pts a week vs ${f1(mgrPts)}. A test of how well we pick players, not a real team: it ignores transfers, hits and your squad. Your own team vs average is above.` : "Shows once FPL's averages load." },
     { icon: Target, big: `${f1(top20)} pts`, h: "from our top 20 picks, per player", sub: `The average player who played scored ${f1(avgPl)}: our picks scored ${f1(top20 / (avgPl || 1))}× as much. The best possible 20 scored ${f1(ceil)}.${k1.length ? ` Since GW${Math.min(...k1.map((g) => g.gw))}, the 20 players the top 1,000 managers own most scored ${f1(mean(k1.map((g) => g.top1k as number)))} vs our ${f1(mean(k1.map((g) => g.ours.top)))}.` : ""}` },
     { icon: Crown, big: caps.length ? `${f1(mean(caps.map((c) => c.pts)))} pts` : "—", h: "a week from our captain, before doubling", sub: caps.length ? `The player most managers captained scored ${f1(mean(caps.map((c) => c.crowd)))}. Over ${caps.length} weeks we picked the same player in ${capSame}, a better one in ${capBetter} and a worse one in ${capWorse}.` : "Shows once FPL's captain data loads." },
   ];
@@ -203,6 +215,30 @@ export default async function AccuracyPage() {
         <p className="mt-6 text-sm text-muted-foreground">No scored gameweeks yet.</p>
       ) : (
         <>
+          <section className="mt-6 rounded-2xl border border-border bg-card p-4">
+            <h2 className="font-display text-xl">Your team vs the average manager</h2>
+            {mine.length ? (
+              <>
+                <p className="mt-2 font-display text-4xl tabular-nums">
+                  {myDiff > 0 ? "+" : ""}{Math.round(myDiff)} pts
+                </p>
+                <p className="font-semibold">
+                  {myDiff > 0 ? "ahead of" : myDiff < 0 ? "behind" : "level with"} FPL&apos;s average manager over {mine.length} gameweeks ({f1(myDiff / mine.length)} a week)
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  You beat the average in {myBeat} of {mine.length} weeks{myLevel ? `, level in ${myLevel}` : ""}. Your real points after hits, whether or not you followed our plan. {Math.abs(myDiff / mine.length) < 2 ? "Within 2 points a week is close to average: too close to credit or blame the plan yet." : ""}
+                </p>
+                <p className="mt-2 flex flex-wrap gap-1 text-xs">
+                  {mine.slice(-10).map((m) => (
+                    <span key={m.gw} className="rounded-md bg-muted px-1.5 py-0.5 tabular-nums">GW{m.gw} {m.pts - m.avg > 0 ? "+" : ""}{m.pts - m.avg}</span>
+                  ))}
+                </p>
+              </>
+            ) : (
+              <p className="mt-1 text-sm text-muted-foreground">{auth.user ? "Link your FPL team (My Team) to see your points against the average manager each week." : "Sign in and link your FPL team to see your points against the average manager each week."}</p>
+            )}
+          </section>
+
           {([["Our picks", picks, "md:grid-cols-3"], ["Our projections", projections, "sm:grid-cols-2"]] as const).map(([title, tiles, cols]) => (
             <section key={title} className="mt-6">
               <h2 className="font-display text-xl">{title}</h2>

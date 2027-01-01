@@ -36,6 +36,7 @@ export type ThisWeek = {
   stale: boolean; // the squad changed since this plan was made
   planTime: string | null;
   model: string | null; // the Lab model the plan was made with (null = Point Taken's)
+  sell: Record<string, number>; // selling prices (tenths of £m) from the plan, for moves already made
 };
 
 const label = (m: Move) => `${m.web_name} (${m.team_short})`;
@@ -59,7 +60,7 @@ export async function loadThisWeek(sb: SupabaseClient, userId: string, currentId
     .limit(1);
   const run = runs?.[0];
   if (!run) return null;
-  const t = (run.transfers ?? {}) as { path?: Step[]; chips?: Chip[]; based_on?: number[]; chip_played?: string | null; model?: string | null;
+  const t = (run.transfers ?? {}) as { sell?: Record<string, number>; path?: Step[]; chips?: Chip[]; based_on?: number[]; chip_played?: string | null; model?: string | null;
     confirmed?: { in: Move[]; out: Move[]; hits: number } | null };
   // Moves the user already made in FPL this GW (worker optimize._confirmed) count as part of this GW's plan, so the
   // card, its signature and the reminders agree with what was confirmed.
@@ -112,5 +113,6 @@ export async function loadThisWeek(sb: SupabaseClient, userId: string, currentId
     stale,
     planTime: (run.created_at as string | null) ?? null,
     model: t.model ?? null,
+    sell: t.sell ?? {},
   };
 }

@@ -151,7 +151,7 @@ ul.lede{font-size:16px;color:var(--muted);max-width:66ch;padding-left:20px}
     <li>It describes what the code does today, including where that differs from what it was meant to do</li>
   </ul>
   <div class="meta">
-    <span>doc rev 196</span>
+    <span>doc rev 197</span>
     <span>updated 2027-01-01</span>
     <span>code @ all known issues fixed</span>
     <span>model rules-v10</span>
@@ -1766,6 +1766,7 @@ blend:   xG = 0.75·odds + 0.25·fitted where odds are published, else fitted</c
     <li><span class="d">2026-10-12</span><br>Optimizer replay (<code>optimizer_backtest.py</code>) over three past seasons; tuning grid of discount, bench weight, hit bar and horizon found no setting that wins consistently, so the current values stay. Fixed a solver-gap bug that could plan a pointless −4 hit (free transfers at the next deadline are now fixed; hits counted by FPL's rule).</li>
     <li><span class="d">2026-10-13</span><br>Free-transfer sync fix (worker <code>sync_team.py</code> and <code>/api/sync</code>): a Wildcard or Free Hit week no longer adds +1, so the count after a chip week matches FPL (e.g. 2, not 3, after a GW6 Wildcard).</li>
     <li><span class="d">2026-10-13</span><br>Chip bars halved (TC 6, BB 9, WC 4, FH 4) after the season replay with chips beat the old bars in all three seasons; second-half chips now get the same use-it-or-lose-it rule at GW38. The replay (<code>optimizer_backtest.py --chips</code>) plays Triple Captain, Bench Boost, Free Hit and Wildcard.</li>
+      <li><span class="d">2027-01-01</span><br>Rev 197, "One story on every screen": nav cut to four tabs (My Team, Plan, Players, More; <code>lib/sections.ts</code>; the Gameweek tab&apos;s pages moved, no URL changes). Accuracy leads with "Your team vs the average manager" (real points after hits vs FPL&apos;s average, per finished GW); the £100m Best XI record is labelled as such. /best notes its captain is for a £100m team and names your plan&apos;s captain; its prediction table starts at GW6 (GW1 logged before a minutes fix, GW2–5 not logged). My Team&apos;s bank and squad value include confirmed FPL moves and say which prices they use; Transfers&apos; week-by-week view shows the plan&apos;s horizon, not a fixed 8. News watch list (<code>notify.watch_list</code>) drops a confirmed sale and adds the buy. No-churn rule (<code>optimize.CHURN_GWS</code>, no selling a buy or re-buying a sale within N GWs unless he projects under 1 pt) is in the code but off until the season replay (<code>optimizer_backtest --churn 3</code>) shows it loses no points.</li>
   </ul>
 </section>
 

@@ -414,7 +414,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
   const moveIds = [...new Set([...squad.map((p) => p.fpl_id), ...(path ?? []).flatMap((s) => [...s.in, ...s.out].map((m) => m.fpl_id))])];
   const [opponentsByGw, planData, info] = await Promise.all([
     opponentLabels(supabase, [pitchGw]),
-    loadPlanData(supabase, userId, transfers?.sell ?? {}, transfers?.confirmed),
+    loadPlanData(supabase, userId, transfers?.sell ?? {}, transfers?.confirmed, horizon), // same weeks as the plan's horizon
     loadMoveInfo(supabase, moveIds, planGws.length ? planGws : [pitchGw]),
   ]);
   const restFrom = (gw: number) => planGws.filter((g) => g >= gw);
@@ -429,7 +429,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
         : "within free transfers";
 
   const stats = [
-    { label: "Squad cost", value: `£${cost.toFixed(1)}m` },
+    { label: "Squad cost (selling prices)", value: `£${cost.toFixed(1)}m` },
     {
       label: `Planned (${horizon} GW)`,
       value: transfers?.planned_pts != null ? `${transfers.planned_pts.toFixed(0)} pts` : "—",

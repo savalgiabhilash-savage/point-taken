@@ -58,8 +58,8 @@ const WHAT: Record<string, string> = {
   "/market": "Price rises and falls (FPL's own predictor) and the most bought and sold",
   "/stats": "Each gameweek's average, top scores, captain, chips and Dream Team; season leaders",
   "/best": "The best team this week (your own Free Hit team first, if one is active) and the top captain picks",
-  "/preview": "A short write-up before each deadline",
-  "/accuracy": "How our Best XI, top picks and captain really scored, week by week, against the average manager, the top 1,000 and the best possible",
+  "/preview": "This gameweek: a short write-up before each deadline",
+  "/accuracy": "Your plan vs the average manager, week by week; then how our Best XI, top picks and captain really scored, week by week, against the average manager, the top 1,000 and the best possible",
   "/lab": "Build your own model, set how you plan, compare plans and test them on last season (Pro)",
   "/more": "Every feature in the app with a search box, and the Model Lab up front",
   "/guide": "This page",
@@ -146,7 +146,7 @@ export default function GuidePage() {
         <section className="space-y-3">
           <H>Where everything is</H>
           <p className="text-sm text-muted-foreground">
-            Five tabs: the bottom bar on a phone, the left side on a computer. Each tab has buttons for its pages. Search
+            Four tabs: the bottom bar on a phone, the left side on a computer. Each tab has buttons for its pages. Search
             anything with the magnifier or Ctrl+K; ask anything with the chat button.
           </p>
           <div className="grid gap-3 md:grid-cols-2">
