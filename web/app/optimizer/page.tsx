@@ -738,18 +738,19 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
                       {pairByPosition(step.out, step.in).map(([o, inp]) => (
                         <div key={o.fpl_id} className="flex flex-col gap-1">
                           <span className="flex flex-wrap items-center gap-1.5">
-                            <MovePill p={o} dir="out" why={moveWhy(o, inp, step.gw, horizon, "out", info)} />
+                            <MovePill p={o} dir="out" why={step.doneIds.includes(o.fpl_id) ? ["Already made in FPL"] : moveWhy(o, inp, step.gw, horizon, "out", info)} />
                             <span className="text-muted-foreground">→</span>
-                            {inp ? <MovePill p={inp} dir="in" why={moveWhy(o, inp, step.gw, horizon, "in", info)} /> : null}
+                            {inp ? <MovePill p={inp} dir="in" why={step.doneIds.includes(o.fpl_id) ? ["Already made in FPL"] : moveWhy(o, inp, step.gw, horizon, "in", info)} /> : null}
+                            {step.doneIds.includes(o.fpl_id) ? <span className="text-[11px] font-semibold text-emerald-300">✓ done in FPL</span> : null}
                           </span>
-                          {inp ? (() => {
+                          {inp && !step.doneIds.includes(o.fpl_id) ? (() => {
                             const role = roleLine(inp.fpl_id, step.gw, info, { bench: step.gw === pitchGw && benchIds.has(inp.fpl_id), bboost: bboostGw });
                             return role ? <p className="text-xs leading-snug text-muted-foreground"><span className="font-semibold text-foreground">Strategy: </span>{role}</p> : null;
                           })() : null}
-                          {inp ? <DecisionLines lines={transferLines(o.fpl_id, inp.fpl_id, step.gw, restFrom(step.gw), info)} /> : null}
+                          {inp && !step.doneIds.includes(o.fpl_id) ? <DecisionLines lines={transferLines(o.fpl_id, inp.fpl_id, step.gw, restFrom(step.gw), info)} /> : null}
                         </div>
                       ))}
-                      {step.hits > 0 ? (
+                      {step.hits > 0 && step.extra > 0 ? (
                         <div className="rounded-md border border-rose-500/30 bg-rose-500/5 px-2 py-1.5">
                           <DecisionLines
                             label={`The −${step.hits * 4} hit`}
