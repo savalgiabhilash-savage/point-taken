@@ -1,3 +1,4 @@
+import { withDone } from "@/lib/plan-step";
 import { Notes } from "@/components/notes";
 import { PlayerLink } from "@/components/player-link";
 import Link from "next/link";
@@ -289,6 +290,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
           {data ? (
             <PlanWeeks
               data={data}
+              done={tr?.confirmed?.in?.length && tr.confirmed.gw === data.gws[0] ? { gw: tr.confirmed.gw, label: tr.confirmed.out.map((o, i) => `${o.web_name} → ${tr.confirmed?.in[i]?.web_name ?? "?"}`).join(", ") } : undefined}
               initial={current((saved?.plan as Plan | undefined) ?? null, data.gws)}
               editable
               userId={userId}
@@ -405,7 +407,9 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
   const vice = squad.find((p) => p.is_vice);
   const gain = run.expected_gain as number | null;
 
-  const thisWeek = path?.[0] ?? null;
+  // This week = moves already made in FPL (marked done) + anything the plan adds (lib/plan-step.ts).
+  const thisWeek = withDone(path?.[0] ?? null, transfers?.confirmed);
+  const isDone = (id: number) => !!thisWeek?.doneIds.includes(id);
   const pitchGw = thisWeek?.gw ?? run.gw;
   // For the strategy line under each buy: the plan's first-week bench, and the week it plays Bench Boost.
   const benchIds = new Set(bench.map((p) => p.fpl_id));
@@ -462,10 +466,12 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
   if (done?.in?.length) {
     // The user said they made these in FPL (This week card): the plan starts from the squad after them.
     rationale.unshift(
-      `Already made in FPL for GW${done.gw}: ${done.out.map((o, i) => `${o.web_name} → ${done.in[i]?.web_name ?? "?"}`).join(", ")}. This plan starts from your squad after ${done.in.length === 1 ? "that move" : "those moves"}, so "this week" below means anything extra.`,
+      `Already made in FPL for GW${done.gw}: ${done.out.map((o, i) => `${o.web_name} → ${done.in[i]?.web_name ?? "?"}`).join(", ")}. It counts as this week\u2019s transfer below; the plan checks for anything else worth doing from your new squad.`,
     );
   }
-  if (thisWeek && thisWeek.num > 0) {
+  if (thisWeek && thisWeek.doneIds.length && !thisWeek.extra) {
+    rationale.push(`Your transfer this week is done in FPL. Nothing else is worth a transfer from your new squad, so no more moves.`);
+  } else if (thisWeek && thisWeek.num > 0) {
     rationale.push(
       thisWeek.added != null && thisWeek.net != null
         ? `${thisWeek.num} transfer${thisWeek.num === 1 ? "" : "s"} this week: incoming players project ${thisWeek.added >= 0 ? "+" : ""}${thisWeek.added.toFixed(1)} pts over the outgoing ones across the plan${thisWeek.hits > 0 ? `, minus the −${thisWeek.hits * 4} hit` : " (no hit)"} = net ${thisWeek.net >= 0 ? "+" : ""}${thisWeek.net.toFixed(1)}.`
@@ -518,9 +524,10 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
               {thisWeek.chip === "Wildcard" || thisWeek.chip === "Free Hit"
                 ? `Play your ${thisWeek.chip} (the full squad is below)`
                 : thisWeek.num > 0
-                  ? pairByPosition(thisWeek.out, thisWeek.in).map(([o, i]) => `${o.web_name} → ${i?.web_name ?? "?"}`).join(", ") +
+                  ? pairByPosition(thisWeek.out, thisWeek.in).map(([o, i]) => `${o.web_name} → ${i?.web_name ?? "?"}${isDone(o.fpl_id) ? " ✓ done in FPL" : ""}`).join(", ") +
+                    (thisWeek.doneIds.length && !thisWeek.extra ? " · no more transfers" : "") +
                     (thisWeek.hits > 0 ? ` (−${thisWeek.hits * 4} hit)` : "") +
-                    (thisWeek.net != null ? `, net ${thisWeek.net >= 0 ? "+" : ""}${thisWeek.net.toFixed(1)} pts` : "")
+                    (thisWeek.net != null && thisWeek.extra ? `, net ${thisWeek.net >= 0 ? "+" : ""}${thisWeek.net.toFixed(1)} pts` : "")
                   : `None: roll it (${Math.min(5, (thisWeek.free ?? 0) + 1)} free next GW)`}
             </li>
             <li><span className="text-muted-foreground">Captain: </span>{captain?.web_name ?? "—"}{vice ? <span className="text-muted-foreground"> · vice {vice.web_name}</span> : null}</li>
@@ -590,6 +597,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
         {planData && path ? (
           <PlanWeeks
             data={planData}
+            done={thisWeek?.doneIds.length ? { gw: thisWeek.gw, label: (transfers?.confirmed?.out ?? []).map((o, i) => `${o.web_name} → ${transfers?.confirmed?.in[i]?.web_name ?? "?"}`).join(", ") } : undefined}
             initial={pathPlan(path, chips ?? [], planData.gws[0])}
             week0={stale ? null : {
               start: starters.map((p) => p.fpl_id),
@@ -708,7 +716,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
           ) : null}
           {path && path.length > 0 ? (
             <ol className="space-y-2">
-              {path.map((step, si) => (
+              {path.map((p0, si) => { const step = si === 0 && thisWeek ? thisWeek : { ...p0, doneIds: [] as number[], extra: p0.num }; return (
                 <li
                   key={step.gw}
                   className={`flex flex-col gap-1.5 rounded-lg border bg-card px-3 py-2 ${si > 0 ? "border-dashed border-border/50" : "border-border/50"}`}
@@ -722,7 +730,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
                         ? step.chip ? step.chip : `roll · ${Math.min(5, step.free + 1)} FT next GW`
                         : `${step.num} transfer${step.num === 1 ? "" : "s"}${
                             step.hits > 0 ? ` · −${step.hits * 4}` : ""
-                          }${step.net != null ? ` · net ${step.net >= 0 ? "+" : ""}${step.net.toFixed(1)}` : ""}`}
+                          }${step.doneIds.length ? (step.extra ? ` · ${step.num - step.extra} done in FPL` : " · done in FPL") : step.net != null ? ` · net ${step.net >= 0 ? "+" : ""}${step.net.toFixed(1)}` : ""}`}
                     </span>
                   </div>
                   {step.num > 0 && (
@@ -752,7 +760,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
                     </div>
                   )}
                 </li>
-              ))}
+              ); })}
             </ol>
           ) : (
             <p className="text-sm text-muted-foreground">No transfer path (run --plan).</p>

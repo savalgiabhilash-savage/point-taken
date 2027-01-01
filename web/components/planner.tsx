@@ -18,7 +18,7 @@ const money = (t: number) => `£${(t / 10).toFixed(1)}m`;
 const chipLabel = (c: Chip | null | undefined) => CHIPS.find((x) => x.key === c)?.label ?? "";
 
 export function PlanWeeks({
-  data, initial, editable = false, userId, optimizerPlan, week0, chipNotes,
+  data, initial, editable = false, userId, optimizerPlan, week0, chipNotes, done,
 }: {
   data: PlanData;
   initial: Plan;
@@ -27,6 +27,7 @@ export function PlanWeeks({
   optimizerPlan?: Plan; // Planner: "Start from the optimizer's plan"
   week0?: Lineup | null; // Optimizer plan: the optimizer's own XI and captain for this week
   chipNotes?: Record<number, string>; // Optimizer plan: the chip it plans for a week
+  done?: { gw: number; label: string }; // transfers already made in FPL this GW (the plan starts after them)
 }) {
   const byId = React.useMemo(() => new Map(data.players.map((p) => [p.id, p])), [data.players]);
   const [plan, setPlan] = React.useState<Plan>(initial);
@@ -121,7 +122,8 @@ export function PlanWeeks({
       <div className="rounded-2xl border border-border bg-card px-4 py-3 text-sm">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">GW{w.gw} transfers</span>
-          {w.moves.length === 0 ? <span className="text-muted-foreground">{editable ? "None yet: tap Sell under a player on the pitch" : "None: roll the free transfer"}</span> : null}
+          {done && done.gw === w.gw ? <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs">{done.label} <span className="text-emerald-300">✓ done in FPL</span></span> : null}
+          {w.moves.length === 0 && !(done && done.gw === w.gw) ? <span className="text-muted-foreground">{editable ? "None yet: tap Sell under a player on the pitch" : "None: roll the free transfer"}</span> : null}
           {w.moves.map((m) => (
             <span key={`${m.out}-${m.in}`} className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs">
               <span className="text-rose-300"><PlayerLink id={m.out} name={byId.get(m.out)?.name ?? ""} /></span>→<span className="text-emerald-300"><PlayerLink id={m.in} name={byId.get(m.in)?.name ?? ""} /></span>

@@ -1,3 +1,4 @@
+import { withDone } from "@/lib/plan-step";
 import { chipStatus } from "@/lib/chips";
 import { chipBriefs, type ChipBrief, type ChipPlan } from "@/lib/chip-brief";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -66,9 +67,7 @@ export async function loadThisWeek(sb: SupabaseClient, userId: string, currentId
   // card, its signature and the reminders agree with what was confirmed.
   const raw = t.path?.[0] ?? null;
   const done = t.confirmed;
-  const step: Step | null = raw && done?.in?.length
-    ? { ...raw, in: [...done.in, ...raw.in], out: [...done.out, ...raw.out], num: raw.num + done.in.length, hits: raw.hits + (done.hits ?? 0) }
-    : raw;
+  const step: Step | null = withDone(raw, done ? { ...done, gw: raw?.gw ?? -1 } : null);
   const gw = step?.gw ?? (run.gw as number);
   const squad = (run.suggested_squad ?? []) as SquadP[];
 
