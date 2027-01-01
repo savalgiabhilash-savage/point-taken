@@ -8,7 +8,9 @@ import type { PlanData, PPlayer, Pos } from "@/lib/planner";
 // chips, selling prices from the latest optimizer run).
 export const PLAN_GWS = 8;
 
-export async function loadPlanData(sb: SupabaseClient, userId: string, sell: Record<string, number> = {}): Promise<PlanData | null> {
+type Confirmed = { in: { fpl_id: number }[]; out: { fpl_id: number }[] } | null | undefined;
+
+export async function loadPlanData(sb: SupabaseClient, userId: string, sell: Record<string, number> = {}, confirmed?: Confirmed): Promise<PlanData | null> {
   const [{ data: first }, { data: st }, { data: rows }] = await Promise.all([
     sb.from("projections").select("gw").eq("model_version", MODEL_VERSION).order("gw").limit(1),
     sb.from("user_team_state").select("picks, bank, free_transfers, chips_available").eq("user_id", userId).order("gw", { ascending: false }).limit(1),
@@ -51,14 +53,28 @@ export async function loadPlanData(sb: SupabaseClient, userId: string, sell: Rec
       xp: xp.get(p.fpl_id as number) ?? gws.map(() => 0),
     }));
 
+  // Transfers the user said they've made in FPL this GW (worker optimize._confirmed, saved on the plan): start from the
+  // squad after them, with the bank (sold at selling price, bought at today's price) and free transfers they used.
+  let squad = (team.picks as { element: number }[]).map((p) => p.element);
+  let bank = (team.bank as number | null) ?? 0;
+  let ft = (team.free_transfers as number | null) ?? 1;
+  const ins = (confirmed?.in ?? []).map((p) => p.fpl_id);
+  const outs = (confirmed?.out ?? []).map((p) => p.fpl_id);
+  if (ins.length && outs.every((id) => squad.includes(id)) && !ins.some((id) => squad.includes(id))) {
+    const price = new Map(players.map((p) => [p.id, p.price]));
+    bank += outs.reduce((a, id) => a + (sell[String(id)] ?? price.get(id) ?? 0), 0) - ins.reduce((a, id) => a + (price.get(id) ?? 0), 0);
+    squad = [...squad.filter((id) => !outs.includes(id)), ...ins];
+    ft = Math.max(0, ft - ins.length);
+  }
+
   return {
     gws,
     players,
     opp: await opponentLabels(sb, gws),
     start: {
-      squad: (team.picks as { element: number }[]).map((p) => p.element),
-      bank: (team.bank as number | null) ?? 0,
-      ft: (team.free_transfers as number | null) ?? 1,
+      squad,
+      bank,
+      ft,
       chips: (team.chips_available as string[] | null) ?? [],
       sell,
     },

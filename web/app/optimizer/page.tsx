@@ -93,7 +93,7 @@ type Transfers = {
   planned_pts?: number;
   hold_pts?: number;
   based_on?: number[]; // the squad (element ids) this plan was computed against
-  confirmed?: { gw: number; in: { web_name: string }[]; out: { web_name: string }[]; hits: number } | null; // moves already made in FPL
+  confirmed?: { gw: number; in: { fpl_id: number; web_name: string }[]; out: { fpl_id: number; web_name: string }[]; hits: number } | null; // moves already made in FPL
   sticky?: { gain: number; prev: string; new: string; kept: boolean; moved: { name: string; was: number; now: number }[] } | null; // last plan vs new best
   sell?: Record<string, number>; // selling price of each owned player (tenths of £m)
   fh_kept?: number | null; // Free Hit team kept from the last update: xPts a reshuffle would add
@@ -271,7 +271,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
     }
     const tr = (run?.transfers ?? null) as Transfers | null;
     const [data, { data: saved }] = await Promise.all([
-      loadPlanData(supabase, userId, tr?.sell ?? {}),
+      loadPlanData(supabase, userId, tr?.sell ?? {}, tr?.confirmed),
       supabase.from("planner").select("plan").eq("user_id", userId).maybeSingle(),
     ]);
     return (
@@ -414,7 +414,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
   const moveIds = [...new Set([...squad.map((p) => p.fpl_id), ...(path ?? []).flatMap((s) => [...s.in, ...s.out].map((m) => m.fpl_id))])];
   const [opponentsByGw, planData, info] = await Promise.all([
     opponentLabels(supabase, [pitchGw]),
-    loadPlanData(supabase, userId, transfers?.sell ?? {}),
+    loadPlanData(supabase, userId, transfers?.sell ?? {}, transfers?.confirmed),
     loadMoveInfo(supabase, moveIds, planGws.length ? planGws : [pitchGw]),
   ]);
   const restFrom = (gw: number) => planGws.filter((g) => g >= gw);

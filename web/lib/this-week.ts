@@ -101,7 +101,7 @@ export async function loadThisWeek(sb: SupabaseClient, userId: string, currentId
     hits: step?.hits ?? 0,
     // Wildcard / Free Hit keep your banked free transfers exactly (no +1 that week).
     freeAfter: step && chipWeek ? step.free ?? 0 : step && step.num === 0 ? Math.min(5, (step.free ?? 0) + 1) : null,
-    net: step?.net ?? null,
+    net: done?.in?.length && !raw?.num ? null : step?.net ?? null, // a move already made has no "gain over the plan" left
     captain: captain ? captain.web_name : null,
     vice: vice ? vice.web_name : null,
     bench,
