@@ -226,6 +226,8 @@ def _plan(sb, uid: str) -> str | None:
     step = (t.get("path") or [None])[0] or {}
     cap = next((p["web_name"] for p in squad if p.get("is_captain")), None)
     done = t.get("confirmed") or {}
+    if done.get("gw") and step.get("gw") and done["gw"] != step["gw"]:
+        done = {}  # made for the deadline that just passed: already the squad, not this GW's move
     swaps = lambda s: ", ".join(f"{o['web_name']} → {i['web_name']}" for o, i in zip(s["out"], s["in"]))  # noqa: E731
     if step.get("num"):
         text = ("Done: " + swaps(done) + " · then " if done.get("in") else "") + swaps(step)
@@ -315,8 +317,13 @@ def _plan_state(sb, uid: str) -> tuple[dict, dict[int, dict]] | None:
     t, squad = run[0].get("transfers") or {}, run[0].get("suggested_squad") or []
     step = (t.get("path") or [None])[0] or {}
     done = t.get("confirmed") or {}  # moves already made in FPL this GW (optimize._confirmed): part of this GW's plan
+    own = set(t.get("based_on") or [])  # the squad as FPL shows it (before any confirmed moves)
+    if done.get("gw") and step.get("gw") and done["gw"] != step["gw"]:
+        # Made for the deadline that just passed, before the sync caught up: part of the squad, not this GW's moves.
+        own = (own - {p["fpl_id"] for p in done.get("out") or []}) | {p["fpl_id"] for p in done.get("in") or []}
+        done = {}
     state = {
-        "own": sorted(t.get("based_on") or []),  # the squad as FPL shows it (before any confirmed moves)
+        "own": sorted(own),
         "in": sorted(p["fpl_id"] for p in (done.get("in") or []) + (step.get("in") or [])),
         "out": sorted(p["fpl_id"] for p in (done.get("out") or []) + (step.get("out") or [])),
         "hits": (done.get("hits") or 0) + (step.get("hits") or 0),

@@ -1565,14 +1565,17 @@ def _skipped_chip(sb, user_id, gw: int) -> str | None:
     return name if name and r.get("gw") == gw else None
 
 
-def _confirmed(sb, user_id, gw: int, owned: set[int]) -> tuple[list[int], list[int]] | None:
+def _confirmed(sb, user_id, gw: int, owned: set[int]) -> tuple[list[int], list[int], int] | None:
     """The transfers the user said they've made in FPL for this GW ("I've made these changes"; web/app/api/fpl-done),
     as (ids in, ids out). FPL keeps transfers private until the deadline, so the synced squad still shows the old
     team; without this the next plan started from players the user had already sold and told them to undo or redo
     their move (GW19, 1 Jan: Hill -> Mukiele confirmed, then the next run said O.Dango -> Wirtz). Kept in
     user_metadata.fpl_done as "gw|in|out|chip|captain" (notify.plan_sig). Only plain transfer weeks: a chip week's
     moves aren't a lasting squad change we can replay safely. None when there's nothing to apply (or it no longer
-    fits the synced squad, e.g. FPL already shows the new team after the deadline)."""
+    fits the synced squad, e.g. FPL already shows the new team after the deadline).
+    Also the previous GW's confirmation while the sync hasn't caught up (the sold players are still in the synced
+    squad): in the hours after a deadline FPL is updating, and the next GW's plan sold Hill again (GW20, 2 Jan).
+    Returns (ids in, ids out, the GW they were made for)."""
     if user_id == "me":
         return None
     try:
@@ -1580,13 +1583,13 @@ def _confirmed(sb, user_id, gw: int, owned: set[int]) -> tuple[list[int], list[i
     except Exception:  # noqa: BLE001 — no auth row (test user): nothing confirmed
         return None
     parts = str(meta.get("fpl_done") or "").split("|")
-    if len(parts) != 5 or parts[0] != str(gw) or parts[3]:
+    if len(parts) != 5 or parts[0] not in (str(gw), str(gw - 1)) or parts[3]:
         return None
     ids = lambda s: [int(x) for x in s.split(",") if x.strip().isdigit()]  # noqa: E731
     ins, outs = ids(parts[1]), ids(parts[2])
     if not ins or len(ins) != len(outs) or not set(outs) <= owned or set(ins) & owned:
         return None
-    return ins, outs
+    return ins, outs, int(parts[0])
 
 
 def _style_forced(sb, user_id, gw: int) -> bool:
@@ -2128,7 +2131,7 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
     confirmed = _confirmed(sb, user_id, gws[0], set(state["ids"]))
     if confirmed:
         state["ids"] = [i for i in state["ids"] if i not in confirmed[1]] + confirmed[0]
-        print(f"  confirmed in FPL for GW{gws[0]}: out {confirmed[1]}, in {confirmed[0]}: planning from the new squad")
+        print(f"  confirmed in FPL for GW{confirmed[2]}: out {confirmed[1]}, in {confirmed[0]}: planning from the new squad")
 
     # Risk profile: plan on the profile's values (risk.py); xp_true keeps plain expected points for display,
     # the "holding" comparison and the profile's cost.
@@ -2171,15 +2174,17 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
     if confirmed:
         # The bank after the confirmed moves (sold at selling price, bought at today's price) and the free transfers
         # they used; any move beyond the free ones was a hit already taken.
-        ins, outs = confirmed
+        ins, outs, done_gw = confirmed
         out_rows = sb.table("players").select("fpl_id, web_name, position, team_id, now_cost").in_("fpl_id", outs).execute().data
         gone = [_entry(p, short_by_id, xp5_by_id, xpn_by_id, is_current=False) for p in out_rows]
         state["bank"] += sum(sell.get(g["fpl_id"], g["cost"]) for g in gone) - sum(c["buy_cost"] for c in current if c["fpl_id"] in ins)
         ft_before = state["free_transfers"]
         if ft_before is not None:
             state["free_transfers"] = max(0, ft_before - len(ins))
+            if done_gw < gws[0]:  # made for the deadline that just passed: this GW adds its free transfer (max 5)
+                state["free_transfers"] = min(5, state["free_transfers"] + 1)
         move = lambda p: {k: p[k] for k in ("fpl_id", "web_name", "position", "team_short")}  # noqa: E731
-        done_moves = {"gw": gws[0], "in": [move(c) for c in current if c["fpl_id"] in ins], "out": [move(g) for g in gone],
+        done_moves = {"gw": done_gw, "in": [move(c) for c in current if c["fpl_id"] in ins], "out": [move(g) for g in gone],
                       "hits": 0 if ft_before is None else max(0, len(ins) - ft_before),
                       # The bank and free transfers after these moves: the one figure every screen shows (web
                       # lib/my-state.ts effectiveState), so none has to redo this sum.
