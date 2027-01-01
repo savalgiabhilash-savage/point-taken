@@ -7,7 +7,7 @@ import {
   ShieldCheck, Sparkles, Trophy, Wand2, Award, Users, Target, Shuffle, Timer,
   Database, Coins, Newspaper, Sigma, Cpu, History, Activity, Scale, Lock, KeyRound, EyeOff, FlaskConical, Check,
   SlidersHorizontal, GitCompare, ArrowUp, ArrowDown, Menu, X, ListChecks, Bell, Gift, Smartphone, Swords, Shirt, BarChart3, Ban,
-  Video, UserPlus, CircleCheck, TriangleAlert, Crosshair, Flame, TrendingUp, ListOrdered, LayoutGrid,
+  Video, UserPlus, CircleCheck, TriangleAlert, Crosshair, Flame, TrendingUp, ListOrdered, LayoutGrid, UserMinus,
 } from "lucide-react";
 import { LogoMark } from "@/components/nav";
 import { SiteBeacon } from "@/components/landing/site-beacon";
@@ -696,8 +696,9 @@ const FEATURE_GROUPS: { k: string; h: string; items: Feat[] }[] = [
   ] },
   { k: "Research", h: "Research every player", items: [
     { icon: LineChart, t: "Projected points", d: "Every player, every gameweek, broken into the parts it's made of." },
-    { icon: Activity, t: "Ranges & haul chance", d: "A likely range for each player and the chance of 10+ points." },
-    { icon: Shirt, t: "Best XI & captain call", d: "The best team for the week and the top captain picks." },
+    { icon: Activity, t: "Ranges & haul chance", d: "A likely range for each player, on your pitch too, and how often he blanks or scores 10+." },
+    { icon: Shirt, t: "Best XI & captain call", d: "The best team for the week and the top captain picks, with how far each is behind the best." },
+    { icon: Scale, t: "Should I buy him?", d: "Open any player to see if he'd improve your squad, and your best swap for him." },
     { icon: Newspaper, t: "Gameweek preview", d: "Captains, transfers, differentials and injuries, written from our numbers before each deadline." },
     { icon: Gauge, t: "Fixture ticker", d: "How easy every club's next 1, 3, 5 or 8 games are, for attack or defence." },
     { icon: Search, t: "Differentials & form", d: "Low-owned players we rate highly, and who's in form." },
@@ -706,10 +707,12 @@ const FEATURE_GROUPS: { k: string; h: string; items: Feat[] }[] = [
     { icon: Target, t: "Set-piece takers", d: "Penalties, corners and free kicks at every club." },
     { icon: TrendingUp, t: "Prices", d: "Who's about to rise or fall in price, and the most bought and sold." },
     { icon: ListOrdered, t: "Gameweek stats", d: "Each gameweek's average and top score, most captained, chips played, Dream Team and season leaders." },
-    { icon: History, t: "Accuracy record", d: "How our predictions scored, week by week, in the open." },
+    { icon: History, t: "Accuracy record", d: "How our predictions and picks scored, week by week, against the top 1,000 managers too." },
   ] },
   { k: "Your season", h: "Your season", items: [
     { icon: Radio, t: "Live points & mini-leagues", d: "Live points and your rank in every league during a gameweek." },
+    { icon: ListChecks, t: "This week checklist", d: "Transfers, captain, chip and bench order to set before the deadline, at the top of My Team." },
+    { icon: UserMinus, t: "Benching risk", d: "A warning on players who may not start this week, with the reason, so you can pick a playing sub." },
     { icon: Newspaper, t: "News on your players", d: "Every injury, return and article about your players, and how each changed their projected points." },
     { icon: History, t: "Gameweek review", d: "After each gameweek, your choices against the app's plan, scored on real points." },
     { icon: Swords, t: "Rivals deep-dive", d: "Your chance to win your league, their threats and your edges.", pro: true },
