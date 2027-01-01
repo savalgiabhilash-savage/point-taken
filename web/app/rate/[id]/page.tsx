@@ -5,7 +5,7 @@ import { ArrowRight, Crown } from "lucide-react";
 import { rateTeam, type Rating, type RatedPlayer } from "@/lib/rate";
 import { loadMoveWhy, type MoveWhy } from "@/lib/rate-why";
 import { ShareButtons } from "@/components/share-buttons";
-import { SITE } from "@/lib/seo";
+import { APP_SITE as SITE } from "@/lib/hosts"; // pages of the app host (lib/hosts.ts)
 
 export const dynamic = "force-dynamic";
 

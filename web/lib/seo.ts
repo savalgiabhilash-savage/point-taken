@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
+import { urlFor } from "@/lib/hosts";
 
 // Search and share metadata for public pages: one canonical URL each, a page-specific title and description
 // (the title is filled into the root template "%s · Point Taken"), and the shared social card (app/opengraph-image).
-export const SITE = "https://pointtakenfpl.com";
+export const SITE = "https://pointtakenfpl.com"; // the marketing host (lib/hosts.ts MAIN_SITE)
 export const OG_IMAGE = { url: "/opengraph-image", width: 1200, height: 630, alt: "Point Taken: FPL projections, transfer planner and chip timing" };
 
 export function pageMeta(path: string, title: string, description: string): Metadata {
   return {
     title,
     description,
-    alternates: { canonical: path },
-    openGraph: { type: "website", siteName: "Point Taken", url: path, title: `${title} · Point Taken`, description, images: [OG_IMAGE] },
+    alternates: { canonical: urlFor(path) },
+    openGraph: { type: "website", siteName: "Point Taken", url: urlFor(path), title: `${title} · Point Taken`, description, images: [OG_IMAGE] },
     twitter: { card: "summary_large_image", title: `${title} · Point Taken`, description, images: [OG_IMAGE.url] },
   };
 }

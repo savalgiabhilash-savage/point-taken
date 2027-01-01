@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { APP_SITE } from "@/lib/hosts";
 import { Google_Sans_Flex, Google_Sans_Code } from "next/font/google";
 import { Sidebar, MobileTop, MobileTabs } from "@/components/nav";
 import { Toaster } from "@/components/toast";
@@ -26,7 +27,7 @@ const DESCRIPTION =
   "chip timing, projected points (xPts) for every player, live points and mini-league ranks.";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://pointtakenfpl.com"),
+  metadataBase: new URL(APP_SITE), // most pages live on the app host; marketing pages give absolute URLs (lib/hosts.ts)
   title: { default: "Point Taken: FPL Captain Picks, Transfer Planner & Live Rank", template: "%s · Point Taken" },
   description: DESCRIPTION,
   applicationName: "Point Taken",

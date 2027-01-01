@@ -6,7 +6,7 @@ import { notFound } from "next/navigation";
 import { ArrowRightLeft, CalendarDays, Crown, Gem, HeartPulse, type LucideIcon } from "lucide-react";
 import { loadPreview, previewGws, type Card, type Flagged, type Preview, type Section, type SectionKey } from "@/lib/preview";
 import { ShareButtons } from "@/components/share-buttons";
-import { SITE } from "@/lib/seo";
+import { APP_SITE as SITE } from "@/lib/hosts"; // pages of the app host (lib/hosts.ts)
 
 // One gameweek's preview (lib/preview.ts). Claude writes a takeaway + short bullets per section; the charts, cards and
 // tables are drawn here from the facts pack those words were checked against. Written once ~2 days before the deadline.

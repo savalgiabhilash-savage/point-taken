@@ -258,6 +258,7 @@ export default function GuidePage() {
               <B><b>iPhone</b>: Share → <b>Add to Home Screen</b> → Add (log in once inside the installed app)</B>
               <B><b>Android</b>: tap <b>Install</b> when offered, or ⋮ → <b>Add to Home screen</b></B>
               <B><b>Computer</b>: the install icon in the address bar (Chrome or Edge); Safari on a Mac: File → Add to Dock</B>
+              <B>The app lives at <b>app.pointtakenfpl.com</b>; install it from there. Old bookmarks and pointtakenfpl.com links forward to it</B>
             </More>
             <More title="Finding your way around a player">
               <B><b>The i on each shirt</b>: tap it for the short answer first: his expected points, his chance of starting, and how his week could go (2 pts or less, 3&ndash;9, or 10+); then up to 3 reasons, 5&ndash;8 key facts about him (green helps, amber is a watch-out), his latest news, and the full method folded away. Captain options also say how far each pick is behind the best, and call it a close call when the top two are under 0.5 pts apart</B>

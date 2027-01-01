@@ -50,6 +50,7 @@ from .model import MODEL_VERSION
 from .optimize import has_access
 
 SUBJECT = "https://pointtakenfpl.com"
+APP_URL = "https://app.pointtakenfpl.com"  # the app you sign in to (web lib/hosts.ts); email links go straight there
 DEADLINE_WINDOW_H = 3
 CONFIRM_MIN = (60, 25)  # minutes left when "made your changes in FPL?" goes out; the check runs every ~20 min
 XI_MARGIN = 0.3  # projected points a line-up swap must gain to alert on its own (same as optimize.FH_KEEP_MARGIN)
@@ -592,10 +593,10 @@ def email_deadline(sb) -> None:
             f"<img src='{SUBJECT}/icon-192.png' width='48' height='48' alt='Point Taken' style='border-radius:10px;margin-bottom:12px'>"
             f"<h2 style='margin:0 0 8px'>GW{gw} deadline in {h}h {m:02d}m</h2>"
             f"<p style='font-size:16px;margin:0 0 16px'>{_esc(plan)}</p>"
-            f"<p><a href='{SUBJECT}/team' style='background:#22d3ee;color:#0a1024;padding:10px 16px;border-radius:6px;"
+            f"<p><a href='{APP_URL}/team' style='background:#22d3ee;color:#0a1024;padding:10px 16px;border-radius:6px;"
             f"text-decoration:none;font-weight:600'>Review your team</a></p>"
             f"<p style='color:#64748b;font-size:12px;margin-top:24px'>You get this because you turned on email reminders. "
-            f"<a href='{SUBJECT}/settings'>Turn them off in Settings</a>.</p></div>"
+            f"<a href='{APP_URL}/settings'>Turn them off in Settings</a>.</p></div>"
         )
         try:
             r = httpx.post("https://api.resend.com/emails", headers={"Authorization": f"Bearer {api_key}"}, timeout=20,

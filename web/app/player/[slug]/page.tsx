@@ -8,7 +8,7 @@ import { PlayerNews } from "@/components/player-news";
 import { ShouldBuy } from "@/components/should-buy";
 import { fdrClass } from "@/lib/fdr";
 import { idFromSlug, loadPlayerPage, playerHref, slugify } from "@/lib/player-page";
-import { SITE } from "@/lib/seo";
+import { APP_SITE as SITE } from "@/lib/hosts"; // pages of the app host (lib/hosts.ts)
 
 // Public player page: card, projected points for the next 5 GWs and what they're made of, the model's
 // reasoning (same as the "i" pop-up), fixtures and news. Cached for 30 min (the data refreshes every 2 h).

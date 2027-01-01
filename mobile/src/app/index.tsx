@@ -16,8 +16,10 @@ import { buy, manageSubscription, purchasesLogIn, purchasesLogOut, restore, setu
 // `native-app` class on <html> (it then hides its own tab bar and buying goes through the stores). The two talk
 // in JSON messages: web/lib/native.ts has the list. Every website deploy reaches the app without a store update.
 
-const SITE = (process.env.EXPO_PUBLIC_SITE_URL || 'https://pointtakenfpl.com').replace(/\/$/, '');
+const SITE = (process.env.EXPO_PUBLIC_SITE_URL || 'https://app.pointtakenfpl.com').replace(/\/$/, '');
 const SITE_HOST = new URL(SITE).host;
+// Both addresses stay inside the app: the app host and the marketing site (pricing, legal pages) it links to.
+const OWN_HOSTS = new Set([SITE_HOST, 'app.pointtakenfpl.com', 'pointtakenfpl.com']);
 const BG = '#0a1024'; // the website's dark background
 const INK = '#eef2ff';
 const MUTED = '#8b93b5';
@@ -184,10 +186,10 @@ export default function App() {
         onLoadStart={() => { ready.current = false; }}
         onError={() => setOffline(true)}
         onNavigationStateChange={(s) => { canGoBack.current = s.canGoBack; }}
-        // Links to other sites open in the browser; the app stays on pointtakenfpl.com.
+        // Links to other sites open in the browser; the app stays on (app.)pointtakenfpl.com.
         onShouldStartLoadWithRequest={(req) => {
           if (!/^https?:/.test(req.url)) return true;
-          if (new URL(req.url).host === SITE_HOST) return true;
+          if (OWN_HOSTS.has(new URL(req.url).host)) return true;
           WebBrowser.openBrowserAsync(req.url).catch(() => {});
           return false;
         }}

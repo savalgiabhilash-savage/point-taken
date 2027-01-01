@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { APP_HOST, MAIN_SITE } from "@/lib/hosts";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { Landing } from "@/components/landing/landing";
 import { loadShowcase } from "@/lib/landing-data";
@@ -15,8 +17,8 @@ const DESCRIPTION =
 export const metadata: Metadata = {
   title: { absolute: TITLE },
   description: DESCRIPTION,
-  alternates: { canonical: "/" },
-  openGraph: { type: "website", siteName: "Point Taken", url: "/", title: TITLE, description: DESCRIPTION, images: [OG_IMAGE] },
+  alternates: { canonical: MAIN_SITE },
+  openGraph: { type: "website", siteName: "Point Taken", url: MAIN_SITE, title: TITLE, description: DESCRIPTION, images: [OG_IMAGE] },
   twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: [OG_IMAGE.url] },
 };
 
@@ -62,6 +64,8 @@ export default async function Home() {
   const sb = await createServerSupabase();
   const { data } = await sb.auth.getUser();
   if (data.user) redirect("/team");
+  // The app host's front door: signed out → the landing page on pointtakenfpl.com (lib/hosts.ts).
+  if ((await headers()).get("host") === APP_HOST) redirect(MAIN_SITE);
   const showcase = await loadShowcase();
   return (
     <>

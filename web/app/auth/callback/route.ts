@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { REF_COOKIE, claimReferral } from "@/lib/referral";
+import { refDomain } from "@/lib/hosts";
 import { afterSignIn } from "@/lib/walkthrough";
 
 // Google sign-in lands here: Supabase sends back a one-time code, which we swap for a session cookie
@@ -25,7 +26,9 @@ export async function GET(request: NextRequest) {
       const ref = request.cookies.get(REF_COOKIE)?.value;
       await claimReferral(sb, ref);
       const res = NextResponse.redirect(`${origin}${afterSignIn(data.user, dest)}`);
-      if (ref) res.cookies.delete(REF_COOKIE);
+      if (ref) {
+        res.cookies.set(REF_COOKIE, "", { maxAge: 0, path: "/", ...refDomain(request.nextUrl.hostname) });
+      }
       return res;
     }
   }

@@ -5,7 +5,7 @@ import { Crown } from "lucide-react";
 import { loadGwReview, scoredGws, type ReviewPlayer } from "@/lib/gw-review";
 import { playerHref } from "@/lib/player-slug";
 import { ShareButtons } from "@/components/share-buttons";
-import { SITE } from "@/lib/seo";
+import { APP_SITE as SITE } from "@/lib/hosts"; // pages of the app host (lib/hosts.ts)
 
 // "We said / it happened": one finished gameweek, our pre-deadline predictions against actual points.
 // Results don't change once scored, so cache for a day.
