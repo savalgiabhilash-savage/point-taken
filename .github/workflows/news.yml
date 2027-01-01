@@ -46,7 +46,15 @@ jobs:
         continue-on-error: true
         run: uv run python -m fpl_worker.notify --news
 
-      # Predicted line-ups run once per GW, in the pre-deadline run (deadline.yml), to save Claude credits.
+      # Predicted line-ups: an early read once per GW, 6-30 h before the deadline, so line-up markers and start
+      # chances have data a day ahead (the next 2-hourly refresh folds it into the model); the pre-deadline run
+      # (deadline.yml) reads them again. About $0.5-1 a read.
+      - name: Predicted line-ups (early)
+        if: ${{ env.ANTHROPIC_API_KEY != '' }}
+        continue-on-error: true
+        run: |
+          uv run python -m fpl_worker.lineups --run --early
+          uv run python -m fpl_worker.notify --lineups || true
 
       # Weekly GW preview (Claude, from our numbers): writes once per GW, inside 48 h of the deadline.
       - name: GW preview

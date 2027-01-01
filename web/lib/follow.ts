@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { effectiveState, type Done } from "@/lib/my-state";
 import { loadCompare, type ComparePlayer } from "@/lib/compare";
 import { bestXi, type RatedPlayer } from "@/lib/rate";
 import { fpl, pool, CHIP_LABEL } from "@/lib/rivals";
@@ -123,11 +124,17 @@ export async function loadCtx(sb: SupabaseClient, userId: string | null): Promis
   const rest = new Map((all ?? []).map((p) => [p.fpl_id as number, { id: p.fpl_id as number, name: p.web_name as string, team: (p.team as { short_name?: string } | null)?.short_name ?? "?", pos: p.position as string, price: ((p.now_cost as number) ?? 0) / 10, xp5: 0 }]));
   const toGap = (ids: number[]) => ids.map((id): GapPlayer | undefined => { const c = by.get(id); return c ? slim(c) : rest.get(id); }).filter((p): p is GapPlayer => !!p);
   const s = st?.[0];
-  const sellMap = ((runs?.[0]?.transfers as { sell?: Record<string, number> } | null)?.sell ?? {}) as Record<string, number>;
+  const tr = (runs?.[0]?.transfers ?? null) as { sell?: Record<string, number>; confirmed?: Done } | null;
+  const sellMap = (tr?.sell ?? {}) as Record<string, number>;
+  // After any moves done in FPL (lib/my-state.ts), as on My Team and Transfers.
+  const eff = effectiveState(
+    { squad: ((s?.picks ?? []) as { element: number }[]).map((p) => p.element), bank: (s?.bank as number | null) ?? 0, ft: (s?.free_transfers as number | null) ?? 1 },
+    tr?.confirmed, sellMap, (id) => { const c = rest.get(id); return c ? Math.round(c.price * 10) : undefined; },
+  );
   return {
-    by, toGap, mine: toGap(((s?.picks ?? []) as { element: number }[]).map((p) => p.element)),
+    by, toGap, mine: toGap(eff.squad),
     sell: (p) => (sellMap[String(p.id)] != null ? sellMap[String(p.id)] / 10 : p.price),
-    bank: ((s?.bank as number | null) ?? 0) / 10, ft: (s?.free_transfers as number | null) ?? 1, nextGw: gws[0] ?? null,
+    bank: (eff.bank ?? 0) / 10, ft: eff.ft ?? 1, nextGw: gws[0] ?? null,
     entry: (prof?.[0]?.fpl_entry_id as number | null) ?? null,
   };
 }

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { effectiveState } from "@/lib/my-state";
 import { MODEL_VERSION } from "@/lib/supabase";
 import { opponentLabels } from "@/lib/fixtures";
 import type { PlanData, PPlayer, Pos } from "@/lib/planner";
@@ -8,7 +9,7 @@ import type { PlanData, PPlayer, Pos } from "@/lib/planner";
 // chips, selling prices from the latest optimizer run).
 export const PLAN_GWS = 8;
 
-type Confirmed = { in: { fpl_id: number }[]; out: { fpl_id: number }[] } | null | undefined;
+type Confirmed = { in: { fpl_id: number }[]; out: { fpl_id: number }[]; bank?: number | null; ft?: number | null } | null | undefined;
 
 export async function loadPlanData(sb: SupabaseClient, userId: string, sell: Record<string, number> = {}, confirmed?: Confirmed, weeks: number = PLAN_GWS): Promise<PlanData | null> {
   const [{ data: first }, { data: st }, { data: rows }] = await Promise.all([
@@ -55,17 +56,14 @@ export async function loadPlanData(sb: SupabaseClient, userId: string, sell: Rec
 
   // Transfers the user said they've made in FPL this GW (worker optimize._confirmed, saved on the plan): start from the
   // squad after them, with the bank (sold at selling price, bought at today's price) and free transfers they used.
-  let squad = (team.picks as { element: number }[]).map((p) => p.element);
-  let bank = (team.bank as number | null) ?? 0;
-  let ft = (team.free_transfers as number | null) ?? 1;
-  const ins = (confirmed?.in ?? []).map((p) => p.fpl_id);
-  const outs = (confirmed?.out ?? []).map((p) => p.fpl_id);
-  if (ins.length && outs.every((id) => squad.includes(id)) && !ins.some((id) => squad.includes(id))) {
-    const price = new Map(players.map((p) => [p.id, p.price]));
-    bank += outs.reduce((a, id) => a + (sell[String(id)] ?? price.get(id) ?? 0), 0) - ins.reduce((a, id) => a + (price.get(id) ?? 0), 0);
-    squad = [...squad.filter((id) => !outs.includes(id)), ...ins];
-    ft = Math.max(0, ft - ins.length);
-  }
+  const price = new Map(players.map((p) => [p.id, p.price]));
+  const eff = effectiveState(
+    { squad: (team.picks as { element: number }[]).map((p) => p.element), bank: (team.bank as number | null) ?? 0, ft: (team.free_transfers as number | null) ?? 1 },
+    confirmed, sell, (id) => price.get(id),
+  );
+  const squad = eff.squad;
+  const bank = eff.bank ?? 0;
+  const ft = eff.ft ?? 1;
 
   return {
     gws,

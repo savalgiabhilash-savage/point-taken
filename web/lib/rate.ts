@@ -5,7 +5,7 @@ import { bestXi, FORMATIONS } from "@/lib/xi";
 //
 //   yours = projected points of the squad's best XI over the next 5 GWs (best legal formation), + captain
 //           (the XI's highest-projected player counted twice)
-//   best  = the same for the best XI money can buy: XI budget = squad value + bank − the 4 cheapest
+//   best  = the same for the best XI money can buy: XI budget = FPL team value (squad + bank) − the 4 cheapest
 //           bench slots the squad actually has (so you're compared with what your budget allows), 3-per-club
 //   score = 100 × yours ÷ best, capped at 99
 // The "best" XI is found by a priced greedy search (each player worth xPts − λ × price; λ is raised until the
@@ -98,7 +98,8 @@ export async function rateTeam(entry: number): Promise<Rating> {
   const xiIds = new Set(mine.xi.map((p) => p.id));
   const bench = squad.filter((p) => !xiIds.has(p.id));
   const benchCost = bench.reduce((s, p) => s + p.price, 0);
-  const best = bestAffordableXi(all, value + bank - benchCost);
+  // FPL's entry_history.value is the squad plus the bank, so the money for a best XI is value minus the bench.
+  const best = bestAffordableXi(all, value - benchCost);
   const score = best > 0 ? Math.max(1, Math.min(99, Math.round((100 * mine.total) / best))) : 0;
   const captain = mine.xi.reduce<RatedPlayer | null>((c, p) => (!c || p.xp5 > c.xp5 ? p : c), null);
 

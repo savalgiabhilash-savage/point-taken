@@ -1,4 +1,5 @@
 import type { ComparePlayer } from "@/lib/compare";
+import { effectiveState } from "@/lib/my-state";
 import { bestXi, type RatedPlayer } from "@/lib/rate";
 import type { RivalRow } from "@/lib/rivals";
 
@@ -114,14 +115,14 @@ export function planRoute(a: {
 export function planOf(run: {
   gw: number; suggested_squad: { fpl_id: number; is_start: boolean; is_captain: boolean }[] | null;
   transfers: { based_on?: number[]; sell?: Record<string, number>;
-    confirmed?: { in: { fpl_id: number }[]; out: { fpl_id: number }[] } | null;
+    confirmed?: { in: { fpl_id: number }[]; out: { fpl_id: number }[]; bank?: number | null; ft?: number | null } | null;
     path?: { gw: number; chip?: string | null; out: { web_name: string; position?: string }[]; in: { fpl_id: number; web_name: string; position?: string }[] }[] } | null;
 } | null | undefined, bank: number | null): MyPlan | null {
   const t = run?.transfers;
   if (!run?.suggested_squad?.length || !t?.path) return null;
-  // The squad you own: FPL's (based_on) after any transfers you said you've made (worker optimize._confirmed).
-  const sold = new Set((t.confirmed?.out ?? []).map((p) => p.fpl_id));
-  const owned = [...(t.based_on ?? []).filter((id) => !sold.has(id)), ...(t.confirmed?.in ?? []).map((p) => p.fpl_id)];
+  // The squad you own and your bank: FPL's (based_on) after any transfers you said you've made (lib/my-state.ts).
+  const eff = effectiveState({ squad: t.based_on ?? [], bank, ft: null }, t.confirmed, t.sell ?? {});
+  const owned = eff.squad;
   // Each player in is listed against a player out of the same position (audit 1 Jan: list order gave DEF -> GK).
   const outFor = (s: { out: { web_name: string; position?: string }[]; in: { position?: string }[] }) => {
     const left = [...s.out];
@@ -131,7 +132,7 @@ export function planOf(run: {
     });
   };
   return {
-    gw: run.gw, bank: bank ?? 0, owned, sell: t.sell ?? {},
+    gw: run.gw, bank: eff.bank ?? 0, owned, sell: t.sell ?? {},
     squad: run.suggested_squad.map((p) => ({ id: p.fpl_id, start: p.is_start, cap: p.is_captain })),
     freeHit: t.path[0]?.gw === run.gw && t.path[0]?.chip === "Free Hit",
     moves: t.path.filter((s) => s.in.length).map((s) => ({

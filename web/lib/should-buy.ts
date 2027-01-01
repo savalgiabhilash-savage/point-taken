@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { effectiveState, type Done } from "@/lib/my-state";
 import { MODEL_VERSION } from "@/lib/supabase";
 
 // "Should he be in your team?" on the player page, answered for the signed-in user's own squad:
@@ -33,10 +34,13 @@ export async function shouldBuy(sb: SupabaseClient, userId: string, playerId: nu
     sb.from("projections").select("gw").eq("model_version", MODEL_VERSION).order("gw").limit(1),
   ]);
   const state = stateRes.data?.[0];
-  const squad = ((state?.picks ?? []) as { element: number }[]).map((p) => p.element);
+  const tr = (runRes.data?.[0]?.transfers ?? {}) as { path?: Step[]; confirmed?: Done };
+  // After any moves done in FPL (lib/my-state.ts), as on My Team and Transfers.
+  const eff = effectiveState({ squad: ((state?.picks ?? []) as { element: number }[]).map((p) => p.element), bank: (state?.bank as number | null) ?? 0, ft: null }, tr.confirmed);
+  const squad = eff.squad;
   if (!squad.length) return { kind: "no_team" };
-  const bank = ((state?.bank as number | null) ?? 0) / 10;
-  const path = (((runRes.data?.[0]?.transfers ?? {}) as { path?: Step[] }).path ?? []);
+  const bank = (eff.bank ?? 0) / 10;
+  const path = tr.path ?? [];
   const nextGw = (firstRes.data?.[0]?.gw as number | undefined) ?? null;
 
   const ids = [...new Set([playerId, ...squad])];

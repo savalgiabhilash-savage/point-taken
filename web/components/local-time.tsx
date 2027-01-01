@@ -4,9 +4,9 @@ import * as React from "react";
 
 // Every time the app shows goes through here, in the viewer's own time zone with its name ("19 Dec, 16:30 IST").
 // The server doesn't know the zone, so it renders UTC (labelled) and the browser swaps it in as the page loads.
-const noop = () => () => {};
+// useSyncExternalStore with a no-op subscribe never re-rendered after hydration, so times stayed in UTC;
+// a mount effect swaps the zone in reliably.
 const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-const serverZone = () => "UTC";
 
 function zoneName(d: Date, timeZone: string): string {
   // en-GB only knows UK names ("GMT+5:30" for India), so ask the viewer's own region, then India, for a short name.
@@ -20,7 +20,9 @@ const navigatorLanguage = () => (typeof navigator !== "undefined" && navigator.l
 
 /** `show`: "datetime" (default), "date" or "time". `weekday` / `year` add those parts. */
 export function LocalTime({ at, show = "datetime", weekday, year }: { at: string; show?: "datetime" | "date" | "time"; weekday?: boolean; year?: boolean }) {
-  const timeZone = React.useSyncExternalStore(noop, browserZone, serverZone);
+  const [timeZone, setTimeZone] = React.useState("UTC");
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- the zone is only known in the browser
+  React.useEffect(() => setTimeZone(browserZone()), []);
   const d = new Date(at);
   const text = d.toLocaleString("en-GB", {
     timeZone,

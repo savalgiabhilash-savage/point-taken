@@ -1,4 +1,6 @@
 import { withDone } from "@/lib/plan-step";
+import { loadLineups, lineupOut } from "@/lib/lineup-status";
+import { LineupRisk } from "@/components/lineup-risk";
 import { Notes } from "@/components/notes";
 import { PlayerLink } from "@/components/player-link";
 import Link from "next/link";
@@ -384,6 +386,7 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
     ownership: ownership.get(p.fpl_id) ?? null,
     // Benching risk with its reason (lib/bench-risk.ts); FPL-flagged players are shown by the name bar instead.
     risk: (statusOf.get(p.fpl_id) ?? "a") === "a" ? (info.get(p.fpl_id)?.byGw.get(pitchGw)?.benchRisk ?? null) : null,
+    lineupOut: lineupOut(lineups, p.fpl_id),
     why: p.is_start
       ? ["Starts: among the highest projections for his slot within the squad rules"]
       : [`Bench${p.bench_order ? ` #${p.bench_order}` : ""}: covers a starter; the order is who comes on first`],
@@ -416,10 +419,11 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
   const bboostGw = (chips ?? []).find((c) => c.chip === "Bench Boost" && ["now", "planned"].includes(chipStatus(c)) && c.plan_gw != null)?.plan_gw ?? null;
   const planGws = (path ?? []).map((s) => s.gw);
   const moveIds = [...new Set([...squad.map((p) => p.fpl_id), ...(path ?? []).flatMap((s) => [...s.in, ...s.out].map((m) => m.fpl_id))])];
-  const [opponentsByGw, planData, info] = await Promise.all([
+  const [opponentsByGw, planData, info, lineups] = await Promise.all([
     opponentLabels(supabase, [pitchGw]),
     loadPlanData(supabase, userId, transfers?.sell ?? {}, transfers?.confirmed, horizon), // same weeks as the plan's horizon
     loadMoveInfo(supabase, moveIds, planGws.length ? planGws : [pitchGw]),
+    loadLineups(supabase, pitchGw, squad.map((p) => p.fpl_id)), // predicted XIs: NOT IN XI markers + Line-up risk
   ]);
   const restFrom = (gw: number) => planGws.filter((g) => g >= gw);
   // The best other starter by next-GW projection: the captain's closest alternative.
@@ -611,7 +615,13 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
             )}
           />
         ) : (
-          <SquadPitch gk={byPos("GK")} def={byPos("DEF")} mid={byPos("MID")} fwd={byPos("FWD")} bench={bench.map(toSP)} opponents={opponents} gw={pitchGw} hits={thisWeek?.hits} />
+          <>
+            <SquadPitch gk={byPos("GK")} def={byPos("DEF")} mid={byPos("MID")} fwd={byPos("FWD")} bench={bench.map(toSP)} opponents={opponents} gw={pitchGw} hits={thisWeek?.hits} />
+            <LineupRisk
+              l={lineups}
+              rows={squad.map((p) => ({ id: p.fpl_id, name: p.web_name, role: (path?.[0]?.in ?? []).some((m) => m.fpl_id === p.fpl_id) ? "buy" : p.is_start ? "starter" : "bench" }))}
+            />
+          </>
         )}
       </div>
       {styleSwaps.length > 0 && transfers?.risk ? (

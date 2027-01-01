@@ -22,6 +22,7 @@ export const FEATURES: Feature[] = [
   { href: "/chips", label: "Chips", where: "Plan › Chips", desc: "Which chip to play when, and the exact moves for each week", words: "chip chips wildcard wc free hit freehit fh bench boost bb triple captain tc" },
   // Plan, Players and Gameweek
   { href: "/rate", label: "Rate my team", where: "Plan › Rate", desc: "A score out of 100 for any FPL team, its 3 weakest spots with the reasons for each move, and an image to share", words: "rate my team rating score grade review weakest share" },
+  { href: "/notifications", label: "Notifications", where: "My Team › Notifications (and the bell)", desc: "Every alert sent to you, each with what it was about, why, and the numbers behind it", words: "notifications bell alerts log history push plan changed why reason deadline reminder line-up risk" },
   { href: "/lineups", label: "Predicted line-ups", where: "Players › Line-ups", desc: "Every club's predicted starting XI for the next gameweek", words: "line-ups lineups predicted xi starting eleven team news starters benched rotation" },
   { href: "/set-pieces", label: "Set pieces", where: "Players › Set pieces", desc: "Penalty, corner and free-kick takers at every club", words: "set pieces set-pieces penalty penalties pens corners free kicks freekicks takers" },
   { href: "/market", label: "Prices", where: "Players › Prices", desc: "Price rises and falls, FPL's price predictor, most transferred in and out", words: "market price prices price change rise fall predictor transfers in out most transferred bought sold value" },

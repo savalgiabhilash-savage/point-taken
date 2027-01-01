@@ -37,6 +37,8 @@ def stamp(sb, key: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Fast FPL flag check with alerts.")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--no-alerts", action="store_true",
+                        help="write changes only; the final-hour checkpoints (notify --stage) send one merged alert")
     args = parser.parse_args()
     load_dotenv()
     sb = db.get_client()
@@ -54,6 +56,8 @@ def main() -> None:
         db.upsert(sb, "players", changed)
     newsfeed.record_flags(sb, bootstrap)  # saved before the alert goes out, so no alert is missing from the feed
     key = notify._clean(os.environ.get("VAPID_PRIVATE_KEY"))
+    if args.no_alerts:
+        key = ""
     if key and changed:
         notify.injuries(sb, key)
     if key:

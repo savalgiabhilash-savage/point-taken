@@ -24,6 +24,7 @@ export type SquadPlayer = {
   ownership?: number | null; // % owned — under 10% gets a differential badge
   isNew?: boolean; // Planner / plan weeks: bought this week (green IN badge)
   risk?: string | null; // benching-risk line (lib/bench-risk.ts): amber R tag + first pop-up line
+  lineupOut?: string | null; // left out of his predicted XI (lib/lineup-status.ts): red NOT IN XI tag + pop-up line
 };
 
 const DIFFERENTIAL_OWNERSHIP = 10;
@@ -50,7 +51,7 @@ function xpChip(v: number | null): string {
 function cardWhy(p: SquadPlayer): string[] {
   // At most 3, most important first. The summary above them already gives points, range and start chance, and the
   // card itself shows the armband and FPL status, so those aren't repeated here.
-  const out = [...(p.risk ? [p.risk] : []), ...(p.note ? [p.note] : []), ...(p.why ?? [])];
+  const out = [...(p.lineupOut ? [p.lineupOut] : []), ...(p.risk ? [p.risk] : []), ...(p.note ? [p.note] : []), ...(p.why ?? [])];
   if (p.xp_horizon != null) out.push(`${p.xp_horizon.toFixed(1)} pts projected over the plan`);
   return out.slice(0, 3);
 }
@@ -106,6 +107,7 @@ function PlayerCard({ p, opponents, liveGw, nextGw, onPick, codes }: Shared & { 
           ) : null}
           <span className="absolute bottom-0.5 left-0.5 text-[8px] font-bold leading-none text-white sm:text-[10px]">{p.team_short}</span>
           <span className="absolute bottom-0.5 right-0.5 flex flex-col items-end gap-px">
+            {p.lineupOut ? <span className={`${tag} bg-red-600`} title={p.lineupOut} aria-label={p.lineupOut}>NOT IN XI</span> : null}
             {p.risk ? <span className={`${tag} bg-amber-500 text-zinc-950`} title={p.risk} aria-label={p.risk}>RISK</span> : null}
             {p.isNew ? <span className={`${tag} bg-emerald-600`} title="Bought this week">NEW</span> : null}
             {p.ownership != null && p.ownership < DIFFERENTIAL_OWNERSHIP ? <span className={`${tag} bg-violet-600`} title={`Differential: ${p.ownership.toFixed(1)}% owned`}>LOW-OWNED</span> : null}

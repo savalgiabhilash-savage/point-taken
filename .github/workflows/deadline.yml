@@ -96,9 +96,49 @@ jobs:
         if: steps.near.outputs.go == 'true'
         run: uv run python -m fpl_worker.optimize --plan
 
+      # Rewrite the GW preview on this run's numbers (it was written up to 48 h ago; ~$0.10).
+      - name: GW preview (refresh)
+        if: steps.near.outputs.go == 'true' && env.ANTHROPIC_API_KEY != ''
+        continue-on-error: true
+        run: uv run python -m fpl_worker.preview --run --force
+
       # Push: deadline reminder with the fresh plan, plus any new injury flags (needs VAPID secrets); the same
       # reminder by email for users who opted in (needs the RESEND_API_KEY secret; skipped without).
       - name: Notify (deadline reminder + injury alerts)
         if: steps.near.outputs.go == 'true'
         continue-on-error: true
-        run: uv run python -m fpl_worker.notify --deadline --injuries --plan-changes
+        run: uv run python -m fpl_worker.notify --deadline --injuries --plan-changes --lineups
+
+      # Final hour (rev 198): checkpoints at 60, 30 and 15 min before the deadline. Each re-checks and sends ONE push per
+      # user only if something changed for their squad or this GW's buys (FPL flag, left out of predicted line-ups, plan
+      # changed), with the reason and the plan now (notify --stage; it also stands in for the "made your changes?"
+      # prompt). Official team sheets come after the deadline, so these use FPL flags and predicted line-ups.
+      - name: Final hour · T-60 (line-ups, model, plan, alert on change)
+        if: steps.near.outputs.go == 'true'
+        continue-on-error: true
+        timeout-minutes: 75
+        run: |
+          uv run python -m fpl_worker.final_hour --wait 60 --lead 18 || exit 0
+          uv run python -m fpl_worker.flags --no-alerts
+          if [ -n "$ANTHROPIC_API_KEY" ]; then uv run python -m fpl_worker.lineups --run || true; fi
+          uv run python -m fpl_worker.model --run --horizon 38
+          uv run python -m fpl_worker.optimize --plan
+          uv run python -m fpl_worker.notify --injuries --lineups --plan-changes --stage 60
+
+      - name: Final hour · T-30 (FPL flags, alert on change)
+        if: steps.near.outputs.go == 'true'
+        continue-on-error: true
+        timeout-minutes: 45
+        run: |
+          uv run python -m fpl_worker.final_hour --wait 30 || exit 0
+          uv run python -m fpl_worker.flags --no-alerts
+          uv run python -m fpl_worker.notify --injuries --lineups --plan-changes --stage 30
+
+      - name: Final hour · T-15 (FPL flags, alert on change)
+        if: steps.near.outputs.go == 'true'
+        continue-on-error: true
+        timeout-minutes: 30
+        run: |
+          uv run python -m fpl_worker.final_hour --wait 15 || exit 0
+          uv run python -m fpl_worker.flags --no-alerts
+          uv run python -m fpl_worker.notify --injuries --lineups --plan-changes --stage 15

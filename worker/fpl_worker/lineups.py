@@ -13,6 +13,9 @@ each call costs roughly $0.5-1 (model tokens + searches). Needs ANTHROPIC_API_KE
 
     python -m fpl_worker.lineups --run            # only if the deadline is near
     python -m fpl_worker.lineups --run --force    # regardless of the deadline
+    python -m fpl_worker.lineups --run --early    # news.yml: once per GW, EARLY_HOURS before the deadline, so the
+                                                  # app's line-up markers and start chances have data a day ahead
+                                                  # (the pre-deadline run reads them again, fresher)
 """
 
 from __future__ import annotations
@@ -31,6 +34,7 @@ from .fpl_client import FplClient
 
 MODEL = "claude-opus-5"
 LINEUP_WINDOW_HOURS = 48
+EARLY_HOURS = (6, 30)  # --early reads line-ups once per GW inside this window (hours before the deadline)
 MIN_MATCHED = 10      # matched names out of 11 needed before the rest of the squad is marked "not starting"
 MATCH_THRESHOLD = 80  # fuzzy name match (0-100) within a club
 
@@ -157,7 +161,7 @@ def _match(names: list[str], squad: list[dict]) -> dict[int, bool]:
     return {pid: True for pid in listed}
 
 
-def run(sb, force: bool = False) -> None:
+def run(sb, force: bool = False, early: bool = False) -> None:
     with FplClient() as client:
         boot = client.bootstrap_static()
     nxt = next((e for e in boot["events"] if e.get("is_next")), None)
@@ -169,6 +173,13 @@ def run(sb, force: bool = False) -> None:
     if not force and not (0 < hours <= LINEUP_WINDOW_HOURS):
         print(f"lineups: GW{nxt['id']} deadline in {hours:.0f}h — outside the {LINEUP_WINDOW_HOURS}h window, skipping")
         return
+    if early:
+        if not (EARLY_HOURS[0] < hours <= EARLY_HOURS[1]):
+            print(f"lineups: GW{nxt['id']} deadline in {hours:.0f}h — early read only {EARLY_HOURS[0]}-{EARLY_HOURS[1]}h before")
+            return
+        if sb.table("predicted_lineups").select("gw").eq("gw", nxt["id"]).limit(1).execute().data:
+            print(f"lineups: GW{nxt['id']} already read — early read skipped")
+            return
 
     gw = nxt["id"]
     teams = sb.table("teams").select("fpl_id, name").execute().data
@@ -213,10 +224,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Predicted line-ups + managerial changes (Claude web search).")
     parser.add_argument("--run", action="store_true")
     parser.add_argument("--force", action="store_true", help="ignore the deadline window")
+    parser.add_argument("--early", action="store_true", help="once per GW, 6-30 h before the deadline")
     args = parser.parse_args()
     load_dotenv()
     if args.run:
-        run(db.get_client(), force=args.force)
+        run(db.get_client(), force=args.force, early=args.early)
     else:
         parser.print_help()
 

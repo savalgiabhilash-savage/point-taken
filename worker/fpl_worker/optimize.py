@@ -2180,7 +2180,10 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
             state["free_transfers"] = max(0, ft_before - len(ins))
         move = lambda p: {k: p[k] for k in ("fpl_id", "web_name", "position", "team_short")}  # noqa: E731
         done_moves = {"gw": gws[0], "in": [move(c) for c in current if c["fpl_id"] in ins], "out": [move(g) for g in gone],
-                      "hits": 0 if ft_before is None else max(0, len(ins) - ft_before)}
+                      "hits": 0 if ft_before is None else max(0, len(ins) - ft_before),
+                      # The bank and free transfers after these moves: the one figure every screen shows (web
+                      # lib/my-state.ts effectiveState), so none has to redo this sum.
+                      "bank": state["bank"], "ft": state["free_transfers"]}
     owned = [{"fpl_id": c["fpl_id"], "web_name": c["web_name"], "position": c["position"],
               "team_short": c["team_short"]} for c in current]
     universe = _bounded_universe(current, pool, xp_by_gw, list(gws) + list(scan or []), RULES.get("capv"))

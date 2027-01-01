@@ -17,6 +17,7 @@ type Run = {
   transfers: {
     path?: { gw: number; chip?: string | null }[];
     sell?: Record<string, number>;
+    based_on?: number[];
     risk?: { profile: string; used?: boolean };
     forced?: { ban?: number[]; ignored?: boolean };
     model?: string | null;
@@ -42,7 +43,10 @@ export function freeHitOf(run: Run | undefined, gw: number, bank: number | null)
   const t = run?.transfers;
   if (!run?.suggested_squad?.length || t?.path?.[0]?.gw !== gw || t.path[0].chip !== "Free Hit") return null;
   const squad = [...run.suggested_squad].sort((a, b) => (a.bench_order ?? 9) - (b.bench_order ?? 9));
-  const sell = Object.values(t.sell ?? {});
+  // The 15 you own at selling prices. The saved list can hold more than 15 (a player bought this GW and marked done in
+  // FPL), so count only the synced squad (audit 1 Jan: 16 entries made the budget vanish).
+  const own = (t.based_on ?? []).map((id) => t.sell?.[String(id)]);
+  const ownSell = own.length === 15 && own.every((v) => v != null) ? (own as number[]).reduce((s, v) => s + v, 0) : null;
   const reasons: string[] = [];
   if (t.risk && t.risk.profile !== "balanced" && t.risk.used !== false) reasons.push("your play style");
   if (t.forced?.ban?.length && !t.forced.ignored) reasons.push("the players you banned");
@@ -50,7 +54,7 @@ export function freeHitOf(run: Run | undefined, gw: number, bank: number | null)
   return {
     squad,
     predicted: squad.reduce((s, p) => s + (p.is_start ? p.xpn * (p.is_captain ? 2 : 1) : 0), 0),
-    budget: sell.length === 15 && bank != null ? sell.reduce((s, v) => s + v, 0) + bank : null,
+    budget: ownSell != null && bank != null ? ownSell + bank : null,
     reasons,
   };
 }

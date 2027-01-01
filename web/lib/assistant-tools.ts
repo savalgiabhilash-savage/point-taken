@@ -1,4 +1,5 @@
 import { chipStatus, chipVerdict, type ChipVerdictInput } from "@/lib/chips";
+import { effectiveState, type Done } from "@/lib/my-state";
 import { chipFacts, type ChipPlan } from "@/lib/chip-brief";
 import { proAccess } from "@/lib/billing";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -244,7 +245,21 @@ export async function runTool(name: string, input: unknown, userId = "me", clien
     if (!team?.picks) return { error: "No team has been synced yet." };
     const gw = await nextGw(sb);
     const proj = gw != null ? await projForGw(sb, gw) : new Map<number, number>();
-    const ids = (team.picks as { element: number }[]).map((p) => p.element);
+    const { data: runs } = await sb
+      .from("optimizer_runs")
+      .select("gw, suggested_squad, transfers->chip_played, transfers->confirmed")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(1);
+    // The squad, bank and free transfers after any moves done in FPL (lib/my-state.ts), as every screen shows them.
+    const eff = effectiveState(
+      { squad: (team.picks as { element: number }[]).map((p) => p.element), bank: team.bank ?? 0, ft: team.free_transfers ?? null },
+      (runs?.[0] as { confirmed?: Done } | undefined)?.confirmed,
+    );
+    const swapIn = new Map(eff.doneOut.map((o, k) => [o, eff.doneIn[k]]));
+    const picks = (team.picks as { element: number; position: number; is_captain?: boolean }[])
+      .map((pk) => (swapIn.has(pk.element) ? { ...pk, element: swapIn.get(pk.element)!, is_captain: false } : pk));
+    const ids = picks.map((p) => p.element);
     const { data: players } = await sb
       .from("players")
       .select("fpl_id, web_name, position, now_cost, status, news, team:teams(short_name)")
@@ -254,7 +269,7 @@ export async function runTool(name: string, input: unknown, userId = "me", clien
       : { data: [] as { player_id: number; p_start: number; exp_minutes: number }[] };
     const compBy = new Map((comps ?? []).map((c) => [c.player_id as number, c as { p_start?: number; exp_minutes?: number }]));
     const byId = new Map((players ?? []).map((p) => [p.fpl_id, p]));
-    const squad = (team.picks as { element: number; position: number; is_captain?: boolean }[]).map((pick) => {
+    const squad = picks.map((pick) => {
       const p = byId.get(pick.element);
       return {
         name: p?.web_name ?? String(pick.element),
@@ -272,12 +287,6 @@ export async function runTool(name: string, input: unknown, userId = "me", clien
     });
     // Free Hit already activated for this GW (Optimizer "Chip played"): the team that plays this week is the plan's
     // one-week Free Hit squad, not the saved squad above (which comes back next GW).
-    const { data: runs } = await sb
-      .from("optimizer_runs")
-      .select("gw, suggested_squad, transfers->chip_played")
-      .eq("user_id", userId)
-      .order("created_at", { ascending: false })
-      .limit(1);
     const run = runs?.[0] as { gw: number; suggested_squad: { fpl_id: number; web_name: string; position: string; team_short: string; now_cost: number; is_start: boolean; is_captain: boolean }[] | null; chip_played: string | null } | undefined;
     const fh = run?.chip_played === "Free Hit" && run.gw === gw && run.suggested_squad?.length
       ? run.suggested_squad.map((p) => ({
@@ -292,8 +301,9 @@ export async function runTool(name: string, input: unknown, userId = "me", clien
       : null;
     return {
       gameweek: gw,
-      bank: r1((team.bank ?? 0) / 10),
-      free_transfers: team.free_transfers,
+      bank: r1((eff.bank ?? 0) / 10),
+      free_transfers: eff.ft,
+      ...(eff.doneIn.length ? { done_in_fpl: "The user has already made this GW's transfers in FPL; squad, bank and free_transfers include them." } : {}),
       ...(fh && gw != null
         ? {
             note: `Free Hit is active for GW${gw}: free_hit_team is the team that plays this week (the app's one-week squad). squad is the user's saved team, which comes back in GW${gw + 1}. Judge this week on free_hit_team.`,

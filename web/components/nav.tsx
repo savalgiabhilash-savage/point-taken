@@ -11,6 +11,7 @@ import { ChevronDown } from "lucide-react";
 import { CommandButton } from "@/components/command-box";
 import { ActiveModelChip } from "@/components/active-model";
 import { NewsBadge } from "@/components/player-news";
+import { NotificationBell } from "@/components/notification-bell";
 
 /**
  * The logo: a captain's "C" on a slanted broadcast tag, with the ball as its full stop: "Captain. Full stop."
@@ -110,7 +111,10 @@ export function Sidebar() {
   return (
     <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col border-r border-border bg-sidebar/70 px-3 py-5 md:flex lg:w-60">
       <div className="px-2"><Logo /></div>
-      <div className="mt-6"><CommandButton /></div>
+      <div className="mt-6 flex items-center gap-2">
+        <div className="min-w-0 flex-1"><CommandButton /></div>
+        <NotificationBell />
+      </div>
       <nav aria-label="Main" className="mt-4 flex min-h-0 flex-col gap-1 overflow-y-auto [scrollbar-width:none]">
         {SECTIONS.map((s) => (
           <div key={s.key}>
@@ -155,6 +159,7 @@ export function MobileTop() {
       <div className="flex min-w-0 items-center gap-1.5">
         <ActiveModelChip compact />
         <CommandButton compact />
+        <NotificationBell placement="top" />
         <AccountMenu placement="top" />
       </div>
     </header>

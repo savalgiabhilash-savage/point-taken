@@ -1,4 +1,6 @@
 import { Notes } from "@/components/notes";
+import { loadLineups, lineupOut } from "@/lib/lineup-status";
+import { LineupRisk } from "@/components/lineup-risk";
 import { PlayerLink } from "@/components/player-link";
 import { MODEL_VERSION, type Position } from "@/lib/supabase";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -172,6 +174,8 @@ export default async function TeamPage() {
       });
   const doneSwaps = picks.flatMap((pk, i) =>
     pk.element !== effPicks[i].element ? [`${pmap.get(pk.element)?.web_name ?? "?"} → ${pmap.get(effPicks[i].element)?.web_name ?? "?"}`] : []);
+  // Predicted line-ups for the GW (lib/lineup-status.ts): a NOT IN XI marker on the shirt and the Line-up risk box.
+  const lineups = await loadLineups(supabase, nextGw, effPicks.map((pk) => pk.element));
   const squad = effPicks.map((pk) => {
     const pl = pmap.get(pk.element);
     const team = pl?.team as { short_name?: string } | null | undefined;
@@ -186,6 +190,7 @@ export default async function TeamPage() {
       is_vice_captain: pk.is_vice_captain,
       xp_next: xpByPlayer.get(pk.element) ?? null,
       risk: benchRisk(compsByPlayer.get(pk.element), (pl?.status as string) ?? null)?.reason ?? null,
+      lineupOut: lineupOut(lineups, pk.element),
       pick_position: pk.position,
     } satisfies SquadPlayer & { pick_position: number };
   });
@@ -234,10 +239,11 @@ export default async function TeamPage() {
 
   const money = (v: number | null | undefined) => (v == null ? "—" : `£${(v / 10).toFixed(1)}m`);
   // Moves already made in FPL: bank after selling (selling price from the plan, else today's price) and buying at
-  // today's price; squad value at today's prices. Matches the planner (worker optimize._run_plan).
+  // today's price. Matches the planner (worker optimize._run_plan). Squad value is the 15 you own at today's prices:
+  // FPL's team_value already includes the bank, so it isn't used here (audit 1 Jan: it counted the bank twice).
   const cost = (id: number) => (pmap.get(id)?.now_cost as number | undefined) ?? 0;
   const bank = state.bank == null ? null : state.bank + doneOut.reduce((a, id) => a + (thisWeek?.sell[String(id)] ?? cost(id)), 0) - doneIn.reduce((a, id) => a + cost(id), 0);
-  const value = state.team_value == null ? null : state.team_value - doneOut.reduce((a, id) => a + cost(id), 0) + doneIn.reduce((a, id) => a + cost(id), 0);
+  const value = [...els.filter((id) => !doneOut.includes(id)), ...doneIn].reduce((a, id) => a + cost(id), 0) || null;
   const stats = [
     { label: "Squad value (today's prices)", value: money(value) },
     { label: "In the bank", value: money(bank) },
@@ -266,6 +272,7 @@ export default async function TeamPage() {
 
       <div className="mt-4" data-tour="squad">
         <SquadPitch gk={byPos("GK")} def={byPos("DEF")} mid={byPos("MID")} fwd={byPos("FWD")} bench={bench} opponents={opponents} liveGw={state.fpl_entry_id != null && !fhBack && !doneSwaps.length ? state.gw : undefined} gw={nextGw} chip={chip} />
+        <LineupRisk l={lineups} rows={squad.map((s) => ({ id: s.fpl_id, name: s.web_name, role: s.pick_position <= 11 ? "starter" : "bench" }))} />
         {doneSwaps.length ? (
           <p className="mt-2 text-xs text-muted-foreground">
             • Includes the transfer{doneSwaps.length === 1 ? "" : "s"} you made in FPL for GW{state.gw + 1}: {doneSwaps.join(", ")}. FPL shows {doneSwaps.length === 1 ? "it" : "them"} after the deadline; until then this is your squad as you told us.

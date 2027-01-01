@@ -32,6 +32,7 @@ export const SECTIONS: Section[] = [
       { href: "/leagues", label: "Rivals", needs: ["mini_league"] },
       { href: "/news", label: "News", needs: ["news"] },
       { href: "/review", label: "Review", needs: ["review"] },
+      { href: "/notifications", label: "Notifications" },
     ],
   },
   {

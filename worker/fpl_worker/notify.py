@@ -24,7 +24,11 @@
   Email (with --deadline): users who opted in (profiles.email_digest, migration 0025) also get the deadline
               reminder by email, once per GW. Needs RESEND_API_KEY and EMAIL_FROM; without them email is skipped.
 
-Who gets what: push_subscriptions (one row per device, with the user's choices); what was sent: push_log.
+Who gets what: push_subscriptions (one row per device, with the user's choices); what was sent: push_log (for
+de-duplication) and notifications (migration 0054: the user-facing log behind the bell and /notifications, with
+what each push is about, why, and the numbers). Every push goes through _notify, which writes the notifications row
+first and points the push at /notifications/<id>. A plan-change push always carries a reason (_reasons): whose
+projection moved since the plan the user last heard about, and what the new moves are worth over the old ones.
 The iOS / Android apps register their Expo push token there too (endpoint "expo:<token>", migration 0029); those
 go through Expo's push service (no key needed) instead of web push.
 Push needs VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY (the same pair the website uses); without them push is skipped.
@@ -42,6 +46,7 @@ from dotenv import load_dotenv
 from pywebpush import WebPushException, webpush
 
 from . import db, newsfeed
+from .model import MODEL_VERSION
 from .optimize import has_access
 
 SUBJECT = "https://pointtakenfpl.com"
@@ -76,8 +81,9 @@ def _send_expo(sb, subs: list[dict], payload: dict) -> int:
     """App devices: one request to Expo's push service; tokens the phone dropped (app removed) are deleted."""
     if not subs:
         return 0
+    # The apps have no notifications screen yet, so they open the page to act on (app_url), not the log entry.
     msgs = [{"to": s["endpoint"][5:], "title": payload["title"], "body": payload["body"], "sound": "default",
-             "data": {"url": payload.get("url", "/team")}} for s in subs]
+             "data": {"url": payload.get("app_url") or payload.get("url", "/team")}} for s in subs]
     try:
         tickets = httpx.post(EXPO_PUSH, json=msgs, timeout=20).raise_for_status().json().get("data", [])
     except Exception as e:  # noqa: BLE001 — a push outage must not stop the refresh
@@ -113,6 +119,44 @@ def _send(sb, subs: list[dict], payload: dict, key: str, ttl: int = 3600) -> int
             else:
                 print(f"  notify: send failed ({code})")
     return sent
+
+
+def _record(sb, uid: str, kind: str, title: str, body: str, detail: dict, url: str | None, gw: int | None,
+            shown: bool = True) -> int | None:
+    """Write one row to the notification log (migration 0054); its id, or None before the migration."""
+    try:
+        rows = sb.table("notifications").insert({"user_id": uid, "kind": kind, "gw": gw, "title": title, "body": body,
+                                                 "detail": detail, "url": url, "shown": shown}).execute().data
+        return rows[0]["id"] if rows else None
+    except Exception as e:  # noqa: BLE001 — table missing (migration 0054 not run) must not stop the push
+        print(f"  notify: notification log unavailable ({type(e).__name__})")
+        return None
+
+
+# Final-hour checkpoints (deadline.yml, notify --stage 60|30|15): each alert a stage finds (player status, line-up
+# omission, plan change) is held here and sent as ONE push per user by flush_stage, titled "30 min to deadline: ...".
+STAGE: dict = {"min": None, "held": {}}
+
+
+def _notify(sb, uid: str, subs: list[dict], kind: str, payload: dict, key: str, detail: dict | None = None,
+            gw: int | None = None, ttl: int = 3600, open_log: bool = True) -> int:
+    """Log the notification, then push it (in a final-hour stage: hold it for flush_stage's one merged push). Tapping it opens its log entry (/notifications/<id>: what, why, numbers,
+    and a button to the page to act on) unless open_log is False (the "made your changes?" prompt goes straight to
+    its confirm button). Returns the devices reached."""
+    if STAGE["min"] is not None:
+        STAGE["held"].setdefault(uid, {"subs": subs, "items": []})["items"].append(
+            {"kind": kind, "title": payload["title"], "body": payload["body"], "url": payload.get("url"), "gw": gw, "detail": detail or {}})
+        return 1  # counted as sent: the merged push goes out in flush_stage
+    nid = _record(sb, uid, kind, payload["title"], payload["body"], detail or {}, payload.get("url"), gw)
+    if nid and open_log:
+        payload = {**payload, "app_url": payload.get("url"), "url": f"/notifications/{nid}"}
+    n = _send(sb, subs, payload, key, ttl)
+    if nid and n:
+        try:
+            sb.table("notifications").update({"devices": n}).eq("id", nid).execute()
+        except Exception:  # noqa: BLE001
+            pass
+    return n
 
 
 def _logged(sb, uid: str, kind: str) -> set[str]:
@@ -211,11 +255,14 @@ def deadline(sb, key: str) -> None:
     for uid, subs in _subs(sb, "deadline").items():
         if ref in _logged(sb, uid, "deadline"):
             continue
-        plan = _plan(sb, uid) or "Check your team before the deadline"
+        now_plan = _plan(sb, uid) or "Check your team before the deadline"
+        plan = now_plan
         change = _plan_change(sb, uid, gw) if has_access(sb, uid) else None
         if change:
-            plan = "Your plan changed. " + " · ".join(change[0]) + f"\nNow: {plan}"
-        n = _send(sb, subs, {"title": f"GW{gw} deadline in {h}h {m:02d}m", "body": plan[:300], "url": "/team", "tag": f"deadline-{gw}"}, key)
+            plan = "Your plan changed. " + " · ".join(change[2]["why"][:1] + change[0]) + f"\nNow: {plan}"
+        detail = {"deadline": dl.isoformat(), "plan": now_plan, **(change[2] if change else {})}
+        n = _notify(sb, uid, subs, "deadline", {"title": f"GW{gw} deadline in {h}h {m:02d}m", "body": plan[:300], "url": "/team",
+                                                "tag": f"deadline-{gw}"}, key, detail, gw)
         _log(sb, uid, "deadline", [ref], sent=n > 0)
         if change:
             _log(sb, uid, "plan", [change[1]], sent=n > 0)
@@ -250,8 +297,11 @@ def confirm(sb, key: str) -> None:
         title = (f"Your GW{gw} plan changed after you confirmed" if done.startswith(f"{gw}|") else
                  f"Last call: GW{gw} closes in {int(left)} min" if stage == 2 else f"Have you made your GW{gw} changes in FPL?")
         body = f"{int(left)} min left. {_plan(sb, uid)}"
-        n = _send(sb, subs, {"title": title, "body": body[:300], "url": "/team#fpl-done", "tag": f"confirm-{ref}", "sig": sig}, key,
-                  ttl=max(60, int(left * 60)))
+        detail = {"deadline": dl.isoformat(), "plan": _plan(sb, uid), "confirmed": done or None,
+                  "about": "The plan for this GW isn't marked as done in FPL yet" if not done.startswith(f"{gw}|") else
+                  "The plan changed after you marked your changes as done in FPL"}
+        n = _notify(sb, uid, subs, "confirm", {"title": title, "body": body[:300], "url": "/team#fpl-done", "tag": f"confirm-{ref}", "sig": sig},
+                    key, detail, gw, ttl=max(60, int(left * 60)), open_log=False)
         _log(sb, uid, "confirm", [ref], sent=n > 0)
         print(f"  notify: confirm GW{gw} → {uid[:8]} ({n} device(s), {int(left)} min left)")
 
@@ -315,21 +365,22 @@ def _plan_change(sb, uid: str, gw: int) -> tuple[list[str], str] | None:
     old = json.loads(logs[0]["ref"].split("#", 1)[1]) if logs else None
     if old is None or old["own"] != state["own"]:
         _log(sb, uid, "plan", [ref], sent=False)
+        _baseline(sb, uid, gw, state, players)
         return None
     if old != state and _done_sig(sb, uid) == plan_sig(gw, state):
         # The plan now matches what the user confirmed in FPL: nothing new to tell them, only record it.
         _log(sb, uid, "plan", [ref], sent=False)
+        _baseline(sb, uid, gw, state, players)
         return None
     if old == state:
         return None
     ids = {i for s in (old, state) for k in ("in", "out", "sq") for i in s[k]} | {old["cap"], state["cap"]} - {None}
     names = {r["fpl_id"]: r["web_name"] for r in sb.table("players").select("fpl_id, web_name").in_("fpl_id", list(ids)).execute().data}
     lines = plan_diff(old, state, lambda i: names.get(i, "none"), {i: p.get("xpn") or 0 for i, p in players.items()})
-    if lines and (old["in"], old["out"]) != (state["in"], state["out"]):
-        why = _why(sb, uid)
-        if why:
-            lines.append(why)
-    return (lines, ref) if lines else None
+    if not lines:
+        return None
+    detail = _plan_detail(sb, uid, gw, old, state, players, names, lines)
+    return lines, ref, detail
 
 
 def _done_sig(sb, uid: str) -> str:
@@ -340,15 +391,113 @@ def _done_sig(sb, uid: str) -> str:
         return ""
 
 
-def _why(sb, uid: str) -> str | None:
-    """Why this GW's transfers changed, from the plan's sticky record (optimize._prev_week0): whose projection moved
-    and what the new moves are worth over the old ones. A plan only changes by at least optimize.STICKY_MARGIN."""
-    run = sb.table("optimizer_runs").select("transfers").eq("user_id", uid).order("created_at", desc=True).limit(1).execute().data
-    st = ((run[0].get("transfers") or {}) if run else {}).get("sticky") or {}
-    if not st or st.get("kept"):
-        return None
-    moved = ", ".join(f"{m['name']} {m['was']:.1f} → {m['now']:.1f} xPts" for m in st.get("moved") or [])
-    return "Why: " + (moved + " since the last plan; " if moved else "") + f"worth +{st['gain']:.1f} pts over {st['prev']}"
+def _horizon(sb, uid: str) -> int:
+    run = sb.table("optimizer_runs").select("horizon").eq("user_id", uid).order("created_at", desc=True).limit(1).execute().data
+    return int((run[0].get("horizon") if run else None) or 5)
+
+
+def _xp(sb, ids: set[int], gw: int, h: int) -> dict[int, dict]:
+    """Each player's projection now: next GW (xpn) and the plan's horizon total (xph), name, FPL status and news."""
+    ids = {i for i in ids if i}
+    if not ids:
+        return {}
+    out = {p["fpl_id"]: {"name": p["web_name"], "xpn": 0.0, "xph": 0.0, "status": p.get("status") or "a",
+                         "chance": p.get("chance_of_playing_next_round"), "news": (p.get("news") or "").strip()}
+           for p in sb.table("players").select("fpl_id, web_name, status, chance_of_playing_next_round, news")
+           .in_("fpl_id", list(ids)).execute().data}
+    for r in (sb.table("projections").select("player_id, gw, x_pts").eq("model_version", MODEL_VERSION)
+              .in_("player_id", list(ids)).in_("gw", list(range(gw, gw + h))).execute().data):
+        if r["player_id"] in out:
+            out[r["player_id"]]["xph"] += r["x_pts"] or 0.0
+            if r["gw"] == gw:
+                out[r["player_id"]]["xpn"] = r["x_pts"] or 0.0
+    for v in out.values():
+        v["xpn"], v["xph"] = round(v["xpn"], 1), round(v["xph"], 1)
+    return out
+
+
+def _state_ids(state: dict) -> set[int]:
+    return set(state["sq"]) | set(state["in"]) | set(state["out"]) | {state["cap"]}
+
+
+def _baseline(sb, uid: str, gw: int, state: dict, players: dict) -> None:
+    """Keep a plan the user wasn't alerted about as the baseline for the next change (notifications, shown=false)."""
+    h = _horizon(sb, uid)
+    _record(sb, uid, "plan", f"GW{gw} plan recorded", "", {"state": state, "horizon": h, "players": {
+        str(k): v for k, v in _xp(sb, _state_ids(state), gw, h).items()}}, "/optimizer", gw, shown=False)
+
+
+def _last_snapshot(sb, uid: str, gw: int) -> dict:
+    """Projections as they were in the last plan-change record for this GW (alerted or baseline), by player id."""
+    try:
+        rows = (sb.table("notifications").select("detail").eq("user_id", uid).in_("kind", ["plan", "deadline", "final"]).eq("gw", gw)
+                .order("created_at", desc=True).limit(5).execute().data)
+    except Exception:  # noqa: BLE001 — before migration 0054
+        return {}
+    # A final-hour push holds its plan change as one of its items.
+    details = [d for r in rows for d in [r["detail"] or {}] + [it.get("detail") or {} for it in (r["detail"] or {}).get("items") or [] if it.get("kind") == "plan"]]
+    return next((d["players"] for d in details if isinstance(d.get("players"), dict)), {})
+
+
+def _flag(p: dict) -> str:
+    if p.get("status", "a") == "a":
+        return ""
+    what = f"{p['chance']}% chance" if p.get("chance") is not None else STATUS.get(p["status"], "flagged")
+    return f" ({what}{': ' + p['news'] if p.get('news') else ''})"
+
+
+def _reasons(old: dict, new: dict, now: dict[int, dict], before: dict, h: int, sticky: dict | None) -> list[str]:
+    """Why the plan changed, most telling first. Never empty: a change is always explained by projections that moved
+    (vs the last record), what the new moves are worth against the old ones on today's numbers, or both."""
+    nm = lambda i: now.get(i, {}).get("name", "?")  # noqa: E731
+    why = []
+    moves_changed = (old["in"], old["out"]) != (new["in"], new["out"])
+    # 1. Projections that moved since the plan the user last heard about.
+    moved = []
+    for i in sorted(set(old["in"]) | set(old["out"]) | set(new["in"]) | set(new["out"]) | {old["cap"], new["cap"]} - {None}):
+        b, n = before.get(str(i)), now.get(i)
+        if b and n and abs(n["xph"] - b["xph"]) >= 0.5:
+            moved.append((abs(n["xph"] - b["xph"]), f"{n['name']}'s projection {b['xph']:.1f} → {n['xph']:.1f} pts over {h} GWs{_flag(n)}"))
+    why += [t for _, t in sorted(moved, reverse=True)[:3]]
+    # 2. Flags on players the change is about, when not already said.
+    for i in set(old["in"]) | set(new["out"]):
+        if i in now and _flag(now[i]) and not any(now[i]["name"] + "'s" in w for w in why):
+            why.append(f"{now[i]['name']}{_flag(now[i])}")
+    # 3. What the new moves are worth against the old ones (the optimizer's own number when it compared them).
+    if moves_changed:
+        val = lambda st: sum(now.get(i, {}).get("xph", 0) for i in st["in"]) - sum(now.get(i, {}).get("xph", 0) for i in st["out"])  # noqa: E731
+        sw = lambda st: ", ".join(f"{nm(o)} → {nm(i)}" for o, i in zip(st["out"], st["in"])) or "no transfer"  # noqa: E731
+        if sticky and not sticky.get("kept"):
+            why.append(f"The new plan scores {sticky['gain']:+.1f} pts more than the old one ({sticky['prev']}) over the plan")
+        else:
+            d = val(new) - val(old)
+            # Only the moves that differ (the moves both plans share cancel out of the value anyway).
+            only = lambda a, b: {k: [i for i in a[k] if i not in b[k]] for k in ("in", "out")}  # noqa: E731
+            n1, o1 = only(new, old), only(old, new)
+            names_ = lambda ids: ", ".join(map(nm, ids)) or "nobody"  # noqa: E731
+            if n1["out"] == o1["out"] == []:
+                txt = f"buying {names_(n1['in'])} instead of {names_(o1['in'])}"
+            else:
+                txt = f"{sw(new)} instead of {sw(old)}"
+            why.append(f"On today's projections, {txt} is worth {d:+.1f} pts over {h} GWs")
+    if old["cap"] != new["cap"] and new["cap"] in now:
+        c0 = now.get(old["cap"], {})
+        why.append(f"Captain: {nm(new['cap'])} {now[new['cap']]['xpn']:.1f} vs {c0.get('name', '?')} {c0.get('xpn', 0):.1f} projected pts this GW")
+    return why or ["Projections changed across your squad; the new plan scores more over the plan's weeks"]
+
+
+def _plan_detail(sb, uid: str, gw: int, old: dict, state: dict, players: dict, names: dict, lines: list[str]) -> dict:
+    """The record behind a plan-change notification: what changed, why, and each player's numbers now and before."""
+    h = _horizon(sb, uid)
+    now = _xp(sb, _state_ids(state) | _state_ids(old), gw, h)
+    before = _last_snapshot(sb, uid, gw)
+    run = sb.table("optimizer_runs").select("transfers, expected_gain").eq("user_id", uid).order("created_at", desc=True).limit(1).execute().data
+    t = (run[0].get("transfers") or {}) if run else {}
+    sticky = t.get("sticky") if (old["in"], old["out"]) != (state["in"], state["out"]) else None
+    why = _reasons(old, state, now, before, h, sticky)
+    return {"changes": lines, "why": why, "horizon": h, "old": old, "state": state, "sticky": sticky,
+            "confirmed": bool((t.get("confirmed") or {}).get("in")), "expected_gain": run[0].get("expected_gain") if run else None,
+            "players": {str(k): v for k, v in now.items()}, "before": before}
 
 
 def plan_changes(sb, key: str, user: str | None = None) -> None:
@@ -363,8 +512,11 @@ def plan_changes(sb, key: str, user: str | None = None) -> None:
         change = _plan_change(sb, uid, gw)
         if not change:
             continue
-        lines, ref = change
-        n = _send(sb, subs, {"title": f"Your GW{gw} plan changed", "body": "\n".join(lines)[:300], "url": "/optimizer", "tag": f"plan-{gw}"}, key)
+        lines, ref, detail = change
+        # Reason first: a phone shows about two lines, and the reason is what the user needs.
+        body = "Why: " + detail["why"][0] + "\n" + "\n".join(lines)
+        n = _notify(sb, uid, subs, "plan", {"title": f"Your GW{gw} plan changed", "body": body[:300], "url": "/optimizer", "tag": f"plan-{gw}"},
+                    key, detail, gw)
         _log(sb, uid, "plan", [ref], sent=n > 0)
         print(f"  notify: plan change GW{gw} → {uid[:8]} ({n} device(s)): {' · '.join(lines)}")
 
@@ -391,7 +543,8 @@ def trial_ending(sb, key: str) -> None:
         h = run[0].get("horizon") if run else None
         body = (f"Your {h}-week plan is worth {gain:+.1f} projected points. Keep it, chips and the Planner with Pro."
                 if gain is not None and h else "Keep your full plan, chip timing and the Planner with Pro.")
-        n = _send(sb, subs_by[uid], {"title": "Your Pro trial ends tomorrow", "body": body, "url": "/pricing", "tag": "trial"}, key)
+        n = _notify(sb, uid, subs_by[uid], "trial", {"title": "Your Pro trial ends tomorrow", "body": body, "url": "/pricing", "tag": "trial"}, key,
+                    {"trial_until": r["trial_until"], "expected_gain": gain, "horizon": h})
         _log(sb, uid, "trial", ["ending"], sent=n > 0)
         print(f"  notify: trial ending → {uid[:8]} ({n} device(s))")
 
@@ -506,7 +659,12 @@ def injuries(sb, key: str) -> None:
             title = f"{one['web_name']} available again"
         else:
             title = f"{one['web_name']} flagged"
-        n = _send(sb, subs, {"title": title, "body": "\n".join(lines)[:300], "url": _news_url(p["fpl_id"] for p in changed), "tag": "injuries"}, key)
+        detail = {"players": [{"id": p["fpl_id"], "name": p["web_name"], "team": (p.get("team") or {}).get("short_name", ""),
+                               "why_watched": watch[p["fpl_id"]], "status": p.get("status") or "a",
+                               "chance": p.get("chance_of_playing_next_round"), "news": (p.get("news") or "").strip(),
+                               "was": last.get(p["fpl_id"])} for p in changed], "lines": lines}
+        n = _notify(sb, uid, subs, "flag", {"title": title, "body": "\n".join(lines)[:300], "url": _news_url(p["fpl_id"] for p in changed),
+                                            "tag": "injuries"}, key, detail)
         _log(sb, uid, "flag", [_flag_ref(p) for p in changed], sent=n > 0)
         print(f"  notify: {len(changed)} status change(s) → {uid[:8]} ({n} device(s))")
 
@@ -547,9 +705,72 @@ def news(sb, key: str) -> None:
         lines = [f"{(r.get('players') or {}).get('web_name', '')} ({watch[r['player_id']]}): {r['title']}" for r in new]
         name = (new[0].get("players") or {}).get("web_name", "")
         title = f"News: {name}" if len(new) == 1 else f"News on {len(new)} of your players"
-        n = _send(sb, subs, {"title": title, "body": "\n".join(lines)[:300], "url": _news_url(r["player_id"] for r in new), "tag": "news"}, key)
+        detail = {"articles": [{"id": r["player_id"], "name": (r.get("players") or {}).get("web_name", ""), "why_watched": watch[r["player_id"]],
+                                "title": r["title"], "url": r["url"], "xp_before": r.get("xp_before"), "xp_after": r.get("xp_after")} for r in new],
+                  "lines": lines}
+        n = _notify(sb, uid, subs, "news", {"title": title, "body": "\n".join(lines)[:300], "url": _news_url(r["player_id"] for r in new),
+                                            "tag": "news"}, key, detail)
         _log(sb, uid, "news", [f"news:{r['url']}" for r in new], sent=n > 0)
         print(f"  notify: {len(new)} news item(s) → {uid[:8]} ({n} device(s))")
+
+
+def lineups_alert(sb, key: str) -> None:
+    """Players in the user's squad (after moves done in FPL) or bought by this GW's plan who are left out of their
+    club's predicted XI (lineups.py, predicted_lineups), once per player per GW. Run after each line-up read."""
+    nd = _next_deadline(sb)
+    if not nd:
+        return
+    gw = nd[0]
+    rows = db.fetch_all(lambda: sb.table("predicted_lineups").select("player_id, predicted, source, url").eq("gw", gw), "player_id")
+    left_out = {r["player_id"]: r for r in rows if not r["predicted"]}
+    if not left_out:
+        return
+    for uid, subs in _subs(sb, "injuries").items():
+        watch = {i: w for i, w in watch_list(sb, uid).items() if w == "your squad" or w == f"plan buys GW{gw}"}
+        seen = _logged(sb, uid, "lineup")
+        hit = [i for i in watch if i in left_out and f"gw{gw}:{i}" not in seen]
+        if not hit:
+            continue
+        names = {p["fpl_id"]: p["web_name"] for p in sb.table("players").select("fpl_id, web_name").in_("fpl_id", hit).execute().data}
+        lines = [f"{names.get(i, i)} ({watch[i]}): not in the predicted XI" + (f" ({left_out[i]['source']})" if left_out[i].get("source") else "")
+                 for i in hit]
+        title = f"{names.get(hit[0], '')} not in predicted line-ups" if len(hit) == 1 else f"{len(hit)} of your players not in predicted line-ups"
+        detail = {"players": [{"id": i, "name": names.get(i, str(i)), "team": "", "why_watched": watch[i], "status": "a", "chance": None,
+                               "news": "Not in the predicted XI" + (f" ({left_out[i]['source']})" if left_out[i].get("source") else ""),
+                               "url": left_out[i].get("url")} for i in hit], "lines": lines}
+        n = _notify(sb, uid, subs, "lineup", {"title": title, "body": "\n".join(lines)[:300], "url": "/team", "tag": f"lineup-{gw}"}, key, detail, gw)
+        _log(sb, uid, "lineup", [f"gw{gw}:{i}" for i in hit], sent=n > 0)
+        print(f"  notify: {len(hit)} line-up omission(s) → {uid[:8]} ({n} device(s))")
+
+
+def flush_stage(sb, key: str) -> None:
+    """One push per user for this final-hour stage, only when something changed: every held alert's headline, the
+    plan change's reason first. If the plan isn't marked done in FPL yet, it asks for that too and stands in for the
+    "made your changes?" prompt of the same window (push_log kind confirm), so it's one push, not two."""
+    m = STAGE["min"]
+    nd = _next_deadline(sb)
+    order = {"plan": 0, "lineup": 1, "flag": 2}
+    for uid, h in STAGE["held"].items():
+        items = sorted(h["items"], key=lambda it: order.get(it["kind"], 9))
+        gw = next((it["gw"] for it in items if it["gw"]), nd[0] if nd else None)
+        lines = []
+        for it in items:
+            why = (it["detail"].get("why") or [None])[0] if it["kind"] == "plan" else None
+            lines.append(it["title"] + (f": {why}" if why else ""))
+        cur = _plan_state(sb, uid)
+        undone = bool(cur and gw and _done_sig(sb, uid) != plan_sig(gw, cur[0]))
+        plan = _plan(sb, uid)
+        body = "\n".join(lines) + (f"\nPlan now: {plan}" if plan else "") + ("\nThen mark it done in FPL." if undone else "")
+        title = f"{m} min to deadline: " + (items[0]["title"] if len(items) == 1 else f"{len(items)} updates for your team")
+        url = "/optimizer" if any(it["kind"] == "plan" for it in items) else "/team"
+        detail = {"stage": m, "items": items, "plan": plan}
+        STAGE["min"] = None  # send for real
+        n = _notify(sb, uid, h["subs"], "final", {"title": title, "body": body[:300], "url": url, "tag": f"final-{gw}"}, key, detail, gw)
+        STAGE["min"] = m
+        if undone and gw:
+            _log(sb, uid, "confirm", [f"gw{gw}-{2 if m <= CONFIRM_MIN[1] else 1}"], sent=n > 0)
+        print(f"  notify: final-hour T-{m} → {uid[:8]} ({n} device(s)): {' · '.join(lines)}")
+    STAGE["held"] = {}
 
 
 def main() -> None:
@@ -558,6 +779,8 @@ def main() -> None:
     parser.add_argument("--injuries", action="store_true")
     parser.add_argument("--plan-changes", action="store_true")
     parser.add_argument("--news", action="store_true")
+    parser.add_argument("--lineups", action="store_true")
+    parser.add_argument("--stage", type=int, help="final-hour checkpoint (minutes before the deadline): one merged push")
     parser.add_argument("--user", help="with --plan-changes: only this user (on-demand optimize)")
     args = parser.parse_args()
     load_dotenv()
@@ -570,18 +793,24 @@ def main() -> None:
         if args.injuries or args.news:
             newsfeed.link(sb)
         return
+    if args.stage:
+        STAGE["min"] = args.stage
     if args.deadline:
         deadline(sb, key)
     if args.injuries:
         injuries(sb, key)
     if args.news:
         news(sb, key)
-    if args.injuries or args.news:
-        newsfeed.link(sb)  # every alert, and other news on watched players, into each user's News tab
+    if args.lineups:
+        lineups_alert(sb, key)
     if args.plan_changes:
         plan_changes(sb, key, args.user or None)
-        if not args.user:
+        if not args.user and not args.stage:
             trial_ending(sb, key)
+    if args.stage:
+        flush_stage(sb, key)
+    if args.injuries or args.news:
+        newsfeed.link(sb)  # every alert, and other news on watched players, into each user's News tab
 
 
 if __name__ == "__main__":
