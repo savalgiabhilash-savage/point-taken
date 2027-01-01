@@ -138,7 +138,7 @@ def build(entry: dict, ctx: dict) -> None:
             new15 = [meta[c["fpl_id"]] for c in o["squad"]]
             real = ctx.get("wc_gw") == g
             weeks = [w for w in ctx["wc_gws"] if w >= g and w != ctx.get("fh_gw")]
-            if o.get("weeks") and not real:  # look ahead to GW38: the same number of weeks from every candidate week
+            if o.get("weeks"):  # look ahead to GW38: the same number of weeks from every candidate week, planned one too
                 weeks = [w for w in o["weeks"] if w != ctx.get("fh_gw")]
             elif not real and len(weeks) < ctx["wc_min_weeks"] and ctx["wc_gws"][-1] < ctx["last_gw"]:
                 case["early"] = True  # too few weeks after it in view to say anything about this week
@@ -151,7 +151,7 @@ def build(entry: dict, ctx: dict) -> None:
                 n_tot, o_tot = n_tot + a, o_tot + b
                 parts.append({"t": "week", "gw": w, "new": _r(a), "old": _r(b), "pts": _r(a - b)})
             hits = 4 * sum(ctx["wc_hits"][at[w]] - (ctx["wc_new_hits"][at[w]] if real else 0)
-                           for w in (o["weeks"] if o.get("weeks") and not real else ctx["wc_gws"]) if w >= g)
+                           for w in (o["weeks"] if o.get("weeks") else ctx["wc_gws"]) if w >= g)
             if hits:
                 parts.append({"t": "hits", "pts": float(hits)})
             rest = o["gain"] - sum(p["pts"] for p in parts)

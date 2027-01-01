@@ -987,11 +987,14 @@ def _chip_bench_boost(plan_squads, xp_by_gw, gws, idxs):
     return best
 
 
-def _chip_wildcard(plan_squads, hits_by_gw, universe, budget, xp_by_gw, gws, idxs, frees_by_gw=None, span=None):
+def _chip_wildcard(plan_squads, hits_by_gw, universe, budget, xp_by_gw, gws, idxs, frees_by_gw=None, span=None, prev0=None):
     """Marginal value of a free full rebuild vs continuing your planned transfers: the extra points
     the rebuild reaches PLUS any hits it saves. ≈0 when your free transfers already reach the
     optimal squad (e.g. preseason, when transfers are unlimited).
-    span: judge each week over this many GWs from it (look-ahead to GW38) instead of to the end of gws."""
+    span: judge each week over this many GWs from it (look-ahead to GW38) instead of to the end of gws.
+    prev0: your squad now. An option's out / in lists are the transfers you'd make to play it: from the squad you hold
+    going into that week (the plan's squad the week before, or prev0 in the first week), so the count matches the
+    transfer path. Display only: the gain and the rebuilt squad don't depend on it."""
     best, options = None, []
     for gi in idxs:
         g = gws[gi]
@@ -1011,7 +1014,8 @@ def _chip_wildcard(plan_squads, hits_by_gw, universe, budget, xp_by_gw, gws, idx
         plan_val = sum(_plan_val_at(plan_squads[gj], xp_by_gw, gws[gj])["xi_cap"] for gj in range(gi, gi + len(window)))
         hits_saved = sum(hits_by_gw[gj] for gj in range(gi, gi + len(window)))
         gain = round(fresh_val - plan_val + HIT_COST * hits_saved, 2)
-        options.append({"gw": g, "gain": gain, **_squad_option(fresh, plan_squads[gi]),
+        into = plan_squads[gi - 1] if gi > 0 else (prev0 or plan_squads[gi])
+        options.append({"gw": g, "gain": gain, **_squad_option(fresh, into),
                         **({"weeks": window} if span else {})})
         if len(window) < WC_MIN_WEEKS and gws[-1] < LAST_GW and best is not None:
             continue  # too few weeks after it in view to compare with the earlier ones
@@ -1114,6 +1118,7 @@ def _chip_plan(plan_squads, hits_by_gw, universe, budget, xp_by_gw, gws, chips_a
     if far:
         xf, fg, (fsq, _, _), (wsq, whits, wfrees) = far["xp"], far["gws"], far["plan"], far["wc"]
         wide = [{**u} for u in far["people"]]
+        now15 = list({u["fpl_id"]: u for u in far["people"] if u.get("is_current")}.values()) or None
 
         def far_wc(lo, hi):
             opts = []
@@ -1122,7 +1127,7 @@ def _chip_plan(plan_squads, hits_by_gw, universe, budget, xp_by_gw, gws, chips_a
                 _set_horizon_xp(ranked, xf, fg[i:i + LOOK_WEEKS])
                 own = {p["fpl_id"] for p in wsq[i]}
                 uni = _bounded_universe([u for u in ranked if u["fpl_id"] in own], ranked, xf, fg[i:i + LOOK_WEEKS], RULES.get("capv"))
-                opts.append(_chip_wildcard(wsq, whits, uni, budget, xf, fg, [i], wfrees, span=LOOK_WEEKS))
+                opts.append(_chip_wildcard(wsq, whits, uni, budget, xf, fg, [i], wfrees, span=LOOK_WEEKS, prev0=now15))
             if not opts:
                 return None
             return {**max(opts, key=lambda c: c["gain"]), "options": [c["options"][0] for c in opts]}
@@ -1133,8 +1138,11 @@ def _chip_plan(plan_squads, hits_by_gw, universe, budget, xp_by_gw, gws, chips_a
             far_wc,
             lambda lo, hi: only(ix(fg, lo, hi), lambda i: _chip_free_hit(fsq, universe, budget, xf, fg, i, fh_pool)),
         ]
-        if gws[0] > CHIP_HALF_END:
-            evaluators[2] = far_wc  # GW20-38 under way: the Wildcard too is looked at to GW38
+        # Like for like (2027-01-01 audit: "play it GW20, +4.5" over the 4 plan weeks left from GW20, while GW29 showed
+        # +11.6 over 8): with the look-ahead to GW38, every Wildcard week in either half is judged over the same
+        # LOOK_WEEKS from it (fewer only where the season ends first). Display only: the plan's own chip schedule comes
+        # from _plan_chips, which the season replay calls directly.
+        evaluators[2] = far_wc
     gw_flags = gw_flags or {}
     meta = {u["fpl_id"]: u for u in list(fh_pool or []) + list(universe)}  # what-if Free Hit picks any player
 
@@ -1239,7 +1247,8 @@ def _chip_plan(plan_squads, hits_by_gw, universe, budget, xp_by_gw, gws, chips_a
     return {"all": chips, "next": nxt, "best": best, "now": now, "reco": reco}
 
 
-def _apply_sched(chips: dict, path_res: dict, gws: list[int], xp: dict, played: str | None = None) -> None:
+def _apply_sched(chips: dict, path_res: dict, gws: list[int], xp: dict, played: str | None = None,
+                 far: dict | None = None) -> None:
     """Joint planning: the chip schedule comes from _plan_chips (chips decided with the transfers), not from
     the one-chip-at-a-time pick. Every chip it plays in this half is planned (several can be); a held chip says
     why. The what-if options per GW stay as _chip_plan computed them, except the planned Free Hit week, which
@@ -1248,6 +1257,8 @@ def _apply_sched(chips: dict, path_res: dict, gws: list[int], xp: dict, played: 
     meta = {p["fpl_id"]: p for p in path_res["fh_squad"] or []}
     for sq in path_res["all_squads"] + ((path_res.get("no_wc") or {}).get("all_squads") or []):
         meta.update({p["fpl_id"]: p for p in sq})
+    for p in (far or {}).get("people", []):
+        meta.setdefault(p["fpl_id"], p)
 
     def card(pid, g, **extra):
         p = meta.get(pid, {})
@@ -1285,7 +1296,7 @@ def _apply_sched(chips: dict, path_res: dict, gws: list[int], xp: dict, played: 
                 o["in"] = [card(i, g) for i in opt["in"]]
                 o["squad"] = [card(x["id"], g, is_start=x["start"], is_captain=x["cap"]) for x in opt["squad"]]
             if c["chip"] == "Wildcard" and path_res.get("no_wc"):
-                _planned_wildcard(next(o for o in c["options"] if o["gw"] == g), path_res, xp, card)
+                _planned_wildcard(next(o for o in c["options"] if o["gw"] == g), path_res, xp, card, far)
             c["gw"] = g
             c["gain"] = next(o["gain"] for o in c["options"] if o["gw"] == g)
             c["detail"] = (f"planned for GW{g} together with your transfers: {c['gain']:+.1f} pts over "
@@ -1332,12 +1343,28 @@ def _apply_sched(chips: dict, path_res: dict, gws: list[int], xp: dict, played: 
     chips["played"] = played
 
 
-def _planned_wildcard(o: dict, path_res: dict, xp: dict, card) -> None:
+def _planned_wildcard(o: dict, path_res: dict, xp: dict, card, far: dict | None = None) -> None:
     """The Wildcard the plan plays: show the squad it really builds, and its gain as this plan minus the same plan without
-    the Wildcard (best XI + captain each week, FPL's -4 per hit), over the plan's GWs from that week on."""
+    the Wildcard (best XI + captain each week, FPL's -4 per hit), over the plan's GWs from that week on.
+    With the look-ahead to GW38 (far, and the option judged over o["weeks"]), over those same weeks, so the planned week
+    and every other week are compared on the same length; its out / in are the transfers from the squad you hold going
+    into that week (the transfer path's count)."""
+    fh = path_res["sched"].get("Free Hit")
+    if far and o.get("weeks"):
+        fg, (psq, phits, _), (wsq, whits, _) = far["gws"], far["plan"], far["wc"]
+        i = fg.index(o["gw"])
+        ks = [fg.index(w) for w in o["weeks"]]
+        o["gain"] = round(sum(_plan_val_at(psq[k], xp, fg[k])["xi_cap"] - _plan_val_at(wsq[k], xp, fg[k])["xi_cap"]
+                              for k in ks if fg[k] != fh)
+                          + 4 * sum(whits[k] - phits[k] for k in ks), 2)
+        now15 = list({p["fpl_id"]: p for p in far["people"] if p.get("is_current")}.values())
+        into = psq[i - 1] if i > 0 else (now15 or psq[i])
+        opt = _squad_option(psq[i], into)
+        o["out"], o["in"] = [card(x, o["gw"]) for x in opt["out"]], [card(x, o["gw"]) for x in opt["in"]]
+        o["squad"] = [card(x["id"], o["gw"], is_start=x["start"], is_captain=x["cap"]) for x in opt["squad"]]
+        return
     old, gws = path_res["no_wc"], path_res["sched_gws"]
     i = gws.index(o["gw"])
-    fh = path_res["sched"].get("Free Hit")
     weeks = [k for k in range(i, len(path_res["path"]))]
     o["gain"] = round(sum(_plan_val_at(path_res["all_squads"][k], xp, gws[k])["xi_cap"]
                           - _plan_val_at(old["all_squads"][k], xp, gws[k])["xi_cap"] for k in weeks if gws[k] != fh)
@@ -2381,7 +2408,7 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
         _restate_chips(chips, path_res["plan_squads"], path_res["hits_by_gw"], list(gws) + list(scan or []), len(gws),
                        xp_true, wc_base)
     if joint:
-        _apply_sched(chips, path_res, gws, xp_true, played)
+        _apply_sched(chips, path_res, gws, xp_true, played, far)
         chips["skipped"] = skip
         if skip:  # say it's the user's call, so a planned-later or kept chip doesn't read as the model changing its mind
             for c in chips["all"]:
