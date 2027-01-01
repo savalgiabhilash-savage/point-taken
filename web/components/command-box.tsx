@@ -53,8 +53,8 @@ export function CommandButton({ compact }: { compact?: boolean }) {
   return (
     <>
       {compact ? (
-        <button type="button" aria-label="Search the app" onClick={() => setOpen(true)} className="press flex size-10 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground">
-          <Search className="size-5" />
+        <button type="button" aria-label="Search the app" onClick={() => setOpen(true)} className="press flex size-9 items-center justify-center rounded-md border border-border bg-card text-muted-foreground">
+          <Search className="size-4" />
         </button>
       ) : (
         <button type="button" onClick={() => setOpen(true)} className="press flex h-10 w-full items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm text-muted-foreground hover:text-foreground">

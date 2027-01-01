@@ -154,10 +154,19 @@ export function MobileTop() {
   const path = usePathname();
   if (BARE.includes(path)) return null;
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border/70 bg-background/80 px-4 backdrop-blur-xl md:hidden">
-      <Logo />
-      <div className="flex min-w-0 items-center gap-1.5">
-        <ActiveModelChip compact />
+    <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-border/70 bg-background/80 px-3 backdrop-blur-xl md:hidden">
+      {/* Logo, with the planning model as a small line under the wordmark; the icons on the right never shrink, so the
+          account button always fits on a 360px screen. */}
+      <div className="flex min-w-0 items-center gap-2">
+        <Link href="/" aria-label="Point Taken home" className="shrink-0">
+          <LogoMark className="size-8 drop-shadow-[0_4px_12px_rgba(34,211,238,.35)]" />
+        </Link>
+        <div className="min-w-0">
+          <Link href="/" className="block truncate font-display text-lg leading-tight"><span className="text-grad">Point Taken</span></Link>
+          <ActiveModelChip compact />
+        </div>
+      </div>
+      <div className="flex shrink-0 items-center gap-1.5">
         <CommandButton compact />
         <NotificationBell placement="top" />
         <AccountMenu placement="top" />

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { FlaskConical } from "lucide-react";
+import { ChevronDown, FlaskConical } from "lucide-react";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 
 // The model the signed-in user plans with (their active Model Lab model, else Point Taken's), shown on every
@@ -49,8 +49,9 @@ export function ActiveModelChip({ compact = false }: { compact?: boolean }) {
   );
 }
 
-/** Phone top bar: "Default" or "My model" (model names run to 40 letters, so the bar never shows one cut off); a tap
- *  opens the full name and the way to change it. */
+/** Phone top bar, a small line under the wordmark: "Default model" or "My model" (model names run to 40 letters, so the
+ *  bar never shows one cut off); a tap opens the full name and the way to change it. It sat as a pill beside the icons
+ *  and pushed the account button off a 360px screen (2 Jan). */
 function CompactModel({ name, own }: { name: string; own: boolean }) {
   const [open, setOpen] = React.useState(false);
   const ref = React.useRef<HTMLDivElement>(null);
@@ -65,9 +66,10 @@ function CompactModel({ name, own }: { name: string; own: boolean }) {
   return (
     <div ref={ref}>
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`Model: ${name}`}
-        className={`press flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-xs font-semibold ${own ? "border-[#c084fc]/60 bg-[#c084fc]/10" : "border-border text-muted-foreground"}`}>
-        <FlaskConical className="size-3.5 shrink-0" style={{ color: "#c084fc" }} aria-hidden />
-        {own ? "My model" : "Default"}
+        className={`press -my-1 flex items-center gap-1 whitespace-nowrap py-1 text-[11px] font-semibold leading-none ${own ? "text-[#d8b4fe]" : "text-muted-foreground"}`}>
+        <FlaskConical className="size-3 shrink-0" style={{ color: "#c084fc" }} aria-hidden />
+        {own ? "My model" : "Default model"}
+        <ChevronDown className="size-3 shrink-0" aria-hidden />
       </button>
       {open ? (
         <div className="absolute inset-x-3 top-full mt-2 rounded-xl border border-border bg-card p-4 shadow-[0_12px_40px_-12px_rgba(0,0,0,.7)]">
