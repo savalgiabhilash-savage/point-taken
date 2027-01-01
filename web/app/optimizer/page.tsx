@@ -93,6 +93,8 @@ type Transfers = {
   planned_pts?: number;
   hold_pts?: number;
   based_on?: number[]; // the squad (element ids) this plan was computed against
+  confirmed?: { gw: number; in: { web_name: string }[]; out: { web_name: string }[]; hits: number } | null; // moves already made in FPL
+  sticky?: { gain: number; prev: string; new: string; kept: boolean; moved: { name: string; was: number; now: number }[] } | null; // last plan vs new best
   sell?: Record<string, number>; // selling price of each owned player (tenths of £m)
   fh_kept?: number | null; // Free Hit team kept from the last update: xPts a reshuffle would add
   risk?: { profile: string; dials?: unknown; cost_gw?: number; cost_plan?: number; balanced_captain?: string | null; used?: boolean;
@@ -446,6 +448,23 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
   const rationale: string[] = [
     `Planning over the next ${horizon} gameweek${horizon === 1 ? "" : "s"} — nearer gameweeks count for more (later ones are discounted as less certain).`,
   ];
+  const st = transfers?.sticky;
+  if (st) {
+    // Why this week's advice changed since the last update, or why it didn't (worker optimize._prev_week0).
+    const moved = st.moved.map((m) => `${m.name} ${m.was.toFixed(1)} → ${m.now.toFixed(1)} xPts`).join(", ");
+    rationale.unshift(
+      st.kept
+        ? `Plan held: the last plan (${st.prev}) is still within 1 pt of the newest best option (${st.new}, ${st.gain >= 0 ? "+" : ""}${st.gain.toFixed(1)}), so it wasn't changed for a near-tie.`
+        : `Plan changed from ${st.prev} to ${st.new}: worth +${st.gain.toFixed(1)} pts over the plan${moved ? `, because projections moved (${moved})` : ""}.`,
+    );
+  }
+  const done = transfers?.confirmed;
+  if (done?.in?.length) {
+    // The user said they made these in FPL (This week card): the plan starts from the squad after them.
+    rationale.unshift(
+      `Already made in FPL for GW${done.gw}: ${done.out.map((o, i) => `${o.web_name} → ${done.in[i]?.web_name ?? "?"}`).join(", ")}. This plan starts from your squad after ${done.in.length === 1 ? "that move" : "those moves"}, so "this week" below means anything extra.`,
+    );
+  }
   if (thisWeek && thisWeek.num > 0) {
     rationale.push(
       thisWeek.added != null && thisWeek.net != null

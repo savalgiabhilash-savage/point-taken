@@ -174,9 +174,13 @@ def _plan(sb, uid: str) -> str | None:
     t, squad = run[0].get("transfers") or {}, run[0].get("suggested_squad") or []
     step = (t.get("path") or [None])[0] or {}
     cap = next((p["web_name"] for p in squad if p.get("is_captain")), None)
+    done = t.get("confirmed") or {}
+    swaps = lambda s: ", ".join(f"{o['web_name']} → {i['web_name']}" for o, i in zip(s["out"], s["in"]))  # noqa: E731
     if step.get("num"):
-        text = ", ".join(f"{o['web_name']} → {i['web_name']}" for o, i in zip(step["out"], step["in"]))
+        text = ("Done: " + swaps(done) + " · then " if done.get("in") else "") + swaps(step)
         text += f" (−{step['hits'] * 4})" if step.get("hits") else ""
+    elif done.get("in"):
+        text = "Done: " + swaps(done) + " · no more transfers"
     else:
         text = "No transfer: roll it"
     if step.get("chip"):
@@ -253,11 +257,12 @@ def _plan_state(sb, uid: str) -> tuple[dict, dict[int, dict]] | None:
         return None
     t, squad = run[0].get("transfers") or {}, run[0].get("suggested_squad") or []
     step = (t.get("path") or [None])[0] or {}
+    done = t.get("confirmed") or {}  # moves already made in FPL this GW (optimize._confirmed): part of this GW's plan
     state = {
-        "own": sorted(t.get("based_on") or []),  # the squad the plan starts from
-        "in": sorted(p["fpl_id"] for p in step.get("in") or []),
-        "out": sorted(p["fpl_id"] for p in step.get("out") or []),
-        "hits": step.get("hits") or 0,
+        "own": sorted(t.get("based_on") or []),  # the squad as FPL shows it (before any confirmed moves)
+        "in": sorted(p["fpl_id"] for p in (done.get("in") or []) + (step.get("in") or [])),
+        "out": sorted(p["fpl_id"] for p in (done.get("out") or []) + (step.get("out") or [])),
+        "hits": (done.get("hits") or 0) + (step.get("hits") or 0),
         "chip": step.get("chip"),
         "cap": next((p["fpl_id"] for p in squad if p.get("is_captain")), None),
         "xi": sorted(p["fpl_id"] for p in squad if p.get("is_start")),
@@ -309,7 +314,22 @@ def _plan_change(sb, uid: str, gw: int) -> tuple[list[str], str] | None:
     ids = {i for s in (old, state) for k in ("in", "out", "sq") for i in s[k]} | {old["cap"], state["cap"]} - {None}
     names = {r["fpl_id"]: r["web_name"] for r in sb.table("players").select("fpl_id, web_name").in_("fpl_id", list(ids)).execute().data}
     lines = plan_diff(old, state, lambda i: names.get(i, "none"), {i: p.get("xpn") or 0 for i, p in players.items()})
+    if lines and (old["in"], old["out"]) != (state["in"], state["out"]):
+        why = _why(sb, uid)
+        if why:
+            lines.append(why)
     return (lines, ref) if lines else None
+
+
+def _why(sb, uid: str) -> str | None:
+    """Why this GW's transfers changed, from the plan's sticky record (optimize._prev_week0): whose projection moved
+    and what the new moves are worth over the old ones. A plan only changes by at least optimize.STICKY_MARGIN."""
+    run = sb.table("optimizer_runs").select("transfers").eq("user_id", uid).order("created_at", desc=True).limit(1).execute().data
+    st = ((run[0].get("transfers") or {}) if run else {}).get("sticky") or {}
+    if not st or st.get("kept"):
+        return None
+    moved = ", ".join(f"{m['name']} {m['was']:.1f} → {m['now']:.1f} xPts" for m in st.get("moved") or [])
+    return "Why: " + (moved + " since the last plan; " if moved else "") + f"worth +{st['gain']:.1f} pts over {st['prev']}"
 
 
 def plan_changes(sb, key: str, user: str | None = None) -> None:

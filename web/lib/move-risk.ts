@@ -186,7 +186,12 @@ export function captainLines(id: number, g: number, alt: number | null, info: Ma
   const risks = playerRisks(c, g, true);
   const d = c?.byGw.get(g);
   if (!vice && d?.pBlank != null && d.pBlank < 0.35) risks.push({ level: "Low", text: `Blanks ${pct(d.pBlank)} of the time; hauls (10+) ${pct(d.pHaul ?? 0)}` });
-  if (!vice && a && xAt(c, g) - xAt(a, g) < 0.5) risks.push({ level: "Med", text: `Close call: only ${(xAt(c, g) - xAt(a, g)).toFixed(1)} pts ahead of ${a.name}` });
+  // A play style (or a kept captain, worker CAP_STICKY) can pick a captain who projects a little less than the best
+  // other starter: say that plainly instead of "−0.2 pts ahead".
+  const gap = a ? xAt(c, g) - xAt(a, g) : null;
+  if (!vice && a && gap != null && gap < 0)
+    risks.push({ level: "Med", text: `${a.name} projects ${(-gap).toFixed(1)} pts more; ${c?.name ?? "this pick"} is preferred for your play style or to avoid switching for a near-tie` });
+  else if (!vice && a && gap != null && gap < 0.5) risks.push({ level: "Med", text: `Close call: only ${gap.toFixed(1)} pts ahead of ${a.name}` });
   return { why, risks: orBaseline(risks, c, g) };
 }
 

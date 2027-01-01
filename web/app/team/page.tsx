@@ -106,16 +106,33 @@ export default async function TeamPage() {
   }
 
   const els = picks.map((p) => p.element);
+  // Transfers the user said they've made in FPL for the next GW ("I've made these changes"; user_metadata.fpl_done =
+  // "gw|in|out|chip|captain"). FPL keeps them private until the deadline, so the synced picks still show the old
+  // squad; the pitch, deadline check and captain options use the squad after them (as the planner does, worker
+  // optimize._confirmed). Chip weeks aren't replayed. FPL's real picks take over once the deadline passes.
+  const done = String(authData.user.user_metadata?.fpl_done ?? "").split("|");
+  const idsOf = (x: string | undefined) => (x ?? "").split(",").filter(Boolean).map(Number);
+  let doneIn: number[] = [];
+  let doneOut: number[] = [];
+  if (done.length === 5 && Number(done[0]) === state.gw + 1 && !done[3]) {
+    const i = idsOf(done[1]);
+    const o = idsOf(done[2]);
+    if (i.length && i.length === o.length && o.every((x) => els.includes(x)) && !i.some((x) => els.includes(x))) {
+      doneIn = i;
+      doneOut = o;
+    }
+  }
+  const qIds = [...els, ...doneIn];
   const [playersRes, projRes, thisWeek, played] = await Promise.all([
     supabase
       .from("players")
       .select("fpl_id, web_name, position, now_cost, status, team:teams(short_name)")
-      .in("fpl_id", els),
+      .in("fpl_id", qIds),
     supabase
       .from("projections")
       .select("player_id, gw, x_pts, components")
       .eq("model_version", MODEL)
-      .in("player_id", els),
+      .in("player_id", qIds),
     loadThisWeek(supabase, userId, els),
     state.fpl_entry_id != null && state.gw > 0
       ? fplGet<{ active_chip: string | null }>(`entry/${state.fpl_entry_id}/event/${state.gw}/picks/`, 3600)
@@ -140,7 +157,22 @@ export default async function TeamPage() {
   }
   const pmap = new Map((playersRes.data ?? []).map((p) => [p.fpl_id, p as Record<string, unknown>]));
 
-  const squad = picks.map((pk) => {
+  // Each sold player's slot goes to a bought player of the same position; the captain is the one confirmed.
+  const left = [...doneIn];
+  const cap = Number(done[4]) || null;
+  const effPicks: Pick[] = !doneIn.length
+    ? picks
+    : picks.map((pk) => {
+        let element = pk.element;
+        if (doneOut.includes(pk.element)) {
+          const k = left.findIndex((i) => pmap.get(i)?.position === pmap.get(pk.element)?.position);
+          element = left.splice(k >= 0 ? k : 0, 1)[0];
+        }
+        return cap ? { ...pk, element, is_captain: element === cap, is_vice_captain: pk.is_vice_captain && element !== cap } : { ...pk, element };
+      });
+  const doneSwaps = picks.flatMap((pk, i) =>
+    pk.element !== effPicks[i].element ? [`${pmap.get(pk.element)?.web_name ?? "?"} → ${pmap.get(effPicks[i].element)?.web_name ?? "?"}`] : []);
+  const squad = effPicks.map((pk) => {
     const pl = pmap.get(pk.element);
     const team = pl?.team as { short_name?: string } | null | undefined;
     return {
@@ -228,7 +260,12 @@ export default async function TeamPage() {
       {thisWeek && <ThisWeekCard key={thisWeek.sig} w={thisWeek} fplDone={(authData.user.user_metadata?.fpl_done as string | null | undefined) ?? null} />}
 
       <div className="mt-4" data-tour="squad">
-        <SquadPitch gk={byPos("GK")} def={byPos("DEF")} mid={byPos("MID")} fwd={byPos("FWD")} bench={bench} opponents={opponents} liveGw={state.fpl_entry_id != null && !fhBack ? state.gw : undefined} gw={nextGw} chip={chip} />
+        <SquadPitch gk={byPos("GK")} def={byPos("DEF")} mid={byPos("MID")} fwd={byPos("FWD")} bench={bench} opponents={opponents} liveGw={state.fpl_entry_id != null && !fhBack && !doneSwaps.length ? state.gw : undefined} gw={nextGw} chip={chip} />
+        {doneSwaps.length ? (
+          <p className="mt-2 text-xs text-muted-foreground">
+            • Includes the transfer{doneSwaps.length === 1 ? "" : "s"} you made in FPL for GW{state.gw + 1}: {doneSwaps.join(", ")}. FPL shows {doneSwaps.length === 1 ? "it" : "them"} after the deadline; until then this is your squad as you told us.
+          </p>
+        ) : null}
         {chip === "freehit" || chip === "wildcard" ? (
           <p className="mt-2 text-xs text-muted-foreground">
             • {chip === "freehit" ? "Free Hit" : "Wildcard"} is on for GW{nextGw}: this is your squad from the last deadline. The team to enter, with its own total, is on{" "}

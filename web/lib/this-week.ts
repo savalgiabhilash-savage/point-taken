@@ -59,8 +59,15 @@ export async function loadThisWeek(sb: SupabaseClient, userId: string, currentId
     .limit(1);
   const run = runs?.[0];
   if (!run) return null;
-  const t = (run.transfers ?? {}) as { path?: Step[]; chips?: Chip[]; based_on?: number[]; chip_played?: string | null; model?: string | null };
-  const step = t.path?.[0] ?? null;
+  const t = (run.transfers ?? {}) as { path?: Step[]; chips?: Chip[]; based_on?: number[]; chip_played?: string | null; model?: string | null;
+    confirmed?: { in: Move[]; out: Move[]; hits: number } | null };
+  // Moves the user already made in FPL this GW (worker optimize._confirmed) count as part of this GW's plan, so the
+  // card, its signature and the reminders agree with what was confirmed.
+  const raw = t.path?.[0] ?? null;
+  const done = t.confirmed;
+  const step: Step | null = raw && done?.in?.length
+    ? { ...raw, in: [...done.in, ...raw.in], out: [...done.out, ...raw.out], num: raw.num + done.in.length, hits: raw.hits + (done.hits ?? 0) }
+    : raw;
   const gw = step?.gw ?? (run.gw as number);
   const squad = (run.suggested_squad ?? []) as SquadP[];
 

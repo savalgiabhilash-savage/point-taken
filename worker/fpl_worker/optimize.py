@@ -49,6 +49,13 @@ HIT_COST = 4
 # player is in the squad in every GW of the plan, a banned one in none (owned → sold this GW). Free Hit teams
 # respect bans but not locks (a one-week team).
 FORCE: dict[str, set[int]] = {"lock": set(), "ban": set()}
+# Sticky plan (2027-01-01): the squad the previous plan kept after this GW's moves, fixed in week 0 while the old plan
+# is valued on today's projections (_sticky). None = week 0 is free.
+FIX0: set[int] | None = None
+# A new plan replaces the previous one for the same GW only if it is worth this much more over the plan (the solver's
+# objective, discounted xPts). Near-ties otherwise flipped the advice every 2-hour refresh (GW19: four flips between
+# Dango -> Wirtz and Hill/Davis -> Mukiele in 16 hours, each one pushed to the user as "your plan changed").
+STICKY_MARGIN = 1.0
 FT_CAP = 5              # 2026/27: free transfers accumulate up to 5
 MIP_GAP = 0.01         # the path MILP stops once within this share of the best plan (1% ~ 3-4 pts over 8 GWs)
 DECAY = 0.9            # discount future GWs in the objective (uncertainty grows with distance)
@@ -444,6 +451,8 @@ def _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, ft_unlimited=
         if ids[i] in FORCE["lock"] or ids[i] in FORCE["ban"]:
             for g in range(H):
                 h.addConstr(own[i][g] == (1 if ids[i] in FORCE["lock"] else 0))
+        if FIX0 is not None:
+            h.addConstr(own[i][0] == (1 if ids[i] in FIX0 else 0))
     # Buy-backs: a player you own counts at his SELLING price only while you keep him. Once sold, buying him back
     # costs today's price (2026-12-26: plans sold a risen player and bought him back at his old selling price, so
     # later weeks overspent by £0.1-0.4m). kept[i][g] = still held since the start; own - kept = bought back.
@@ -821,6 +830,60 @@ def keep_free_hit(prev: list[dict], new: list[dict], xp: dict[int, float], meta:
     if sum(p["cost"] for p in team) > budget or max(clubs.count(t) for t in clubs) > 3:
         return None
     return team if fielded(new, xp) - fielded(team, xp) < FH_KEEP_MARGIN else None
+
+
+def _prev_week0(sb, user_id, gw: int, synced: list[int], done: tuple[list[int], list[int]] | None,
+                dials: dict) -> tuple[set[int], dict] | None:
+    """The previous plan's week-0 squad (after its moves) and its week-0 step, if it was made for this GW from the same
+    squad and the same choices (confirmed moves, play style, Lab model, locks and bans). A changed choice means the
+    plan is made afresh; only data changes are held to STICKY_MARGIN."""
+    rows = (sb.table("optimizer_runs").select("gw, transfers").eq("user_id", user_id)
+            .order("created_at", desc=True).limit(1).execute().data)
+    t = (rows[0]["transfers"] or {}) if rows else {}
+    step = (t.get("path") or [None])[0]
+    forced, conf = t.get("forced") or {}, t.get("confirmed") or {}
+    ids = lambda ms: {m["fpl_id"] for m in ms or []}  # noqa: E731
+    if not (rows and step and rows[0]["gw"] == gw and step.get("gw") == gw
+            and sorted(t.get("based_on") or []) == synced
+            and ids(conf.get("in")) == set(done[0] if done else []) and ids(conf.get("out")) == set(done[1] if done else [])
+            and t.get("model") == LAB.get("name") and (t.get("risk") or {}).get("dials") == dials
+            and set(forced.get("lock") or []) == FORCE["lock"] and set(forced.get("ban") or []) == FORCE["ban"]):
+        return None
+    base = (set(synced) - ids(conf.get("out"))) | ids(conf.get("in"))
+    return (base - ids(step.get("out"))) | ids(step.get("in")), step
+
+
+CAP_STICKY = 0.3  # projected points (this GW) a new captain must beat the user's / last plan's captain by
+
+
+def _ref_captain(sb, user_id, gw: int) -> int | None:
+    """The captain to hold unless clearly beaten: the one the user confirmed in FPL for this GW (fpl_done), else the
+    last plan's captain for this GW."""
+    if user_id == "me":
+        return None
+    try:
+        parts = str((sb.auth.admin.get_user_by_id(user_id).user.user_metadata or {}).get("fpl_done") or "").split("|")
+        if len(parts) == 5 and parts[0] == str(gw) and parts[4].isdigit():
+            return int(parts[4])
+    except Exception:  # noqa: BLE001 — no auth row (test user)
+        pass
+    rows = (sb.table("optimizer_runs").select("gw, suggested_squad").eq("user_id", user_id)
+            .order("created_at", desc=True).limit(1).execute().data)
+    if rows and rows[0]["gw"] == gw:
+        return next((p["fpl_id"] for p in rows[0]["suggested_squad"] or [] if p.get("is_captain")), None)
+    return None
+
+
+def _with_fix0(target: set[int], fn):
+    """fn() with week 0's squad fixed to `target` (FIX0); None if that squad can't be planned any more."""
+    global FIX0
+    FIX0 = target
+    try:
+        return fn()
+    except RuntimeError:
+        return None
+    finally:
+        FIX0 = None
 
 
 def _last_free_hit(sb, user_id, gw: int, dials: dict) -> list[dict] | None:
@@ -1451,6 +1514,30 @@ def _skipped_chip(sb, user_id, gw: int) -> str | None:
     return name if name and r.get("gw") == gw else None
 
 
+def _confirmed(sb, user_id, gw: int, owned: set[int]) -> tuple[list[int], list[int]] | None:
+    """The transfers the user said they've made in FPL for this GW ("I've made these changes"; web/app/api/fpl-done),
+    as (ids in, ids out). FPL keeps transfers private until the deadline, so the synced squad still shows the old
+    team; without this the next plan started from players the user had already sold and told them to undo or redo
+    their move (GW19, 1 Jan: Hill -> Mukiele confirmed, then the next run said O.Dango -> Wirtz). Kept in
+    user_metadata.fpl_done as "gw|in|out|chip|captain" (notify.plan_sig). Only plain transfer weeks: a chip week's
+    moves aren't a lasting squad change we can replay safely. None when there's nothing to apply (or it no longer
+    fits the synced squad, e.g. FPL already shows the new team after the deadline)."""
+    if user_id == "me":
+        return None
+    try:
+        meta = sb.auth.admin.get_user_by_id(user_id).user.user_metadata or {}
+    except Exception:  # noqa: BLE001 — no auth row (test user): nothing confirmed
+        return None
+    parts = str(meta.get("fpl_done") or "").split("|")
+    if len(parts) != 5 or parts[0] != str(gw) or parts[3]:
+        return None
+    ids = lambda s: [int(x) for x in s.split(",") if x.strip().isdigit()]  # noqa: E731
+    ins, outs = ids(parts[1]), ids(parts[2])
+    if not ins or len(ins) != len(outs) or not set(outs) <= owned or set(ins) & owned:
+        return None
+    return ins, outs
+
+
 def _style_forced(sb, user_id, gw: int) -> bool:
     """"Use my style this week" (Transfers' style panel; web/app/api/style-force): user_metadata.style_force = {"gw"}.
     Only this deadline: the points-first fallback is skipped for that GW, and the style's cost is shown."""
@@ -1985,6 +2072,13 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
     half_end = CHIP_HALF_END if gws[0] <= CHIP_HALF_END else LAST_GW
     scan = [g for g in all_gws if gws[-1] < g <= half_end] if CHIP_SCAN else None
 
+    # Transfers the user already made in FPL this GW: plan from the squad after them, not the one FPL still shows.
+    synced_ids = sorted(state["ids"])  # the squad as FPL / the upload shows it (based_on: the web's "stale" check)
+    confirmed = _confirmed(sb, user_id, gws[0], set(state["ids"]))
+    if confirmed:
+        state["ids"] = [i for i in state["ids"] if i not in confirmed[1]] + confirmed[0]
+        print(f"  confirmed in FPL for GW{gws[0]}: out {confirmed[1]}, in {confirmed[0]}: planning from the new squad")
+
     # Risk profile: plan on the profile's values (risk.py); xp_true keeps plain expected points for display,
     # the "holding" comparison and the profile's cost.
     dials = risk.dials_of(profile) if profile else _profile_of(sb, user_id)
@@ -2012,7 +2106,7 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
     if state["fpl_entry_id"] and state["free_transfers"] is not None:
         try:
             with FplClient() as client:
-                sell = selling_prices(client, state["fpl_entry_id"], list(current_ids))
+                sell = selling_prices(client, state["fpl_entry_id"], list(current_ids | set(confirmed[1] if confirmed else [])))
         except Exception as exc:  # noqa: BLE001 — fall back rather than skip the plan
             # The last plan's selling prices (still right unless prices moved since), then today's prices.
             prev = (sb.table("optimizer_runs").select("transfers").eq("user_id", user_id)
@@ -2022,6 +2116,20 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
     for c in current:
         c["buy_cost"] = c["cost"]  # today's price: what buying him back costs once he's been sold
         c["cost"] = sell.get(c["fpl_id"], c["cost"])
+    done_moves = None
+    if confirmed:
+        # The bank after the confirmed moves (sold at selling price, bought at today's price) and the free transfers
+        # they used; any move beyond the free ones was a hit already taken.
+        ins, outs = confirmed
+        out_rows = sb.table("players").select("fpl_id, web_name, position, team_id, now_cost").in_("fpl_id", outs).execute().data
+        gone = [_entry(p, short_by_id, xp5_by_id, xpn_by_id, is_current=False) for p in out_rows]
+        state["bank"] += sum(sell.get(g["fpl_id"], g["cost"]) for g in gone) - sum(c["buy_cost"] for c in current if c["fpl_id"] in ins)
+        ft_before = state["free_transfers"]
+        if ft_before is not None:
+            state["free_transfers"] = max(0, ft_before - len(ins))
+        move = lambda p: {k: p[k] for k in ("fpl_id", "web_name", "position", "team_short")}  # noqa: E731
+        done_moves = {"gw": gws[0], "in": [move(c) for c in current if c["fpl_id"] in ins], "out": [move(g) for g in gone],
+                      "hits": 0 if ft_before is None else max(0, len(ins) - ft_before)}
     owned = [{"fpl_id": c["fpl_id"], "web_name": c["web_name"], "position": c["position"],
               "team_short": c["team_short"]} for c in current]
     universe = _bounded_universe(current, pool, xp_by_gw, list(gws) + list(scan or []), RULES.get("capv"))
@@ -2080,6 +2188,34 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
             HIT_COST = 4
 
     path_res = solve(xp_by_gw, dials)
+    # Sticky plan: if the last plan for this GW (same squad and choices) asked for different moves this week, value it
+    # on today's projections with its week-0 squad fixed, and keep it unless the new plan beats it by STICKY_MARGIN.
+    # "sticky" records what happened so the web and the alert can say why the plan changed (or that it held).
+    sticky = None
+    prev = None if CAPTURE.get("on") or TEST.get("rival") else _prev_week0(sb, user_id, gws[0], synced_ids, confirmed, dials)
+    if prev:
+        target, pstep = prev
+        new0 = path_res["path"][0]
+        mv = lambda st: ({m["fpl_id"] for m in st.get("in") or []}, {m["fpl_id"] for m in st.get("out") or []})  # noqa: E731
+        if mv(new0) != mv(pstep) and (new0.get("chip") or None) == (pstep.get("chip") or None):
+            have = {u["fpl_id"] for u in universe}
+            universe += [p for p in pool if p["fpl_id"] in target - have]
+            if target <= {u["fpl_id"] for u in universe}:
+                old = _with_fix0(target, lambda: solve(xp_by_gw, dials))
+                if old is not None:
+                    gain = round(path_res["objective"] - old["objective"], 2)
+                    swaps = lambda st: ", ".join(f"{o['web_name']} → {i['web_name']}" for o, i in zip(st["out"], st["in"])) or "no transfer"  # noqa: E731
+                    # Whose projection moved since the last plan (the reason the advice changed), biggest first.
+                    moved = sorted(({"name": m["web_name"], "was": round(m.get("xp5") or 0, 1),
+                                     "now": round(xp5_by_id.get(m["fpl_id"], 0.0), 1)}
+                                    for m in (pstep.get("in") or []) + (pstep.get("out") or []) + (new0.get("in") or []) + (new0.get("out") or [])),
+                                   key=lambda d: -abs(d["now"] - d["was"]))
+                    moved = [d for i, d in enumerate(moved) if abs(d["now"] - d["was"]) >= 0.5 and d["name"] not in {x["name"] for x in moved[:i]}][:3]
+                    sticky = {"gain": gain, "prev": swaps(pstep), "new": swaps(new0), "kept": gain < STICKY_MARGIN, "moved": moved}
+                    if sticky["kept"]:
+                        path_res = old
+                    print(f"  sticky: last plan {sticky['prev']} vs new {sticky['new']}: new is {gain:+.2f} "
+                          f"-> {'kept the last plan' if sticky['kept'] else 'changed'}")
     profile = risk.label(dials)
     risk_info = {"profile": profile, "dials": dials}
     if not plain:
@@ -2148,6 +2284,17 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
     squad = path_res["gw0_squad"]
     path = path_res["path"]
     captain = next((p for p in squad if p["is_captain"]), None)
+    # Sticky captain: keep the captain the user set in FPL (their confirmation) or the last plan's, when he still starts
+    # and the new pick is within CAP_STICKY projected points; a near-tie must not flip the armband each refresh.
+    ref = None if CAPTURE.get("on") else _ref_captain(sb, user_id, gws[0])
+    alt = next((p for p in squad if p["fpl_id"] == ref and p["is_start"]), None) if captain and ref != captain["fpl_id"] else None
+    if alt and (captain.get("xpn") or 0) - (alt.get("xpn") or 0) < CAP_STICKY:
+        print(f"  sticky captain: kept {alt['web_name']} (new pick {captain['web_name']} only "
+              f"{(captain.get('xpn') or 0) - (alt.get('xpn') or 0):+.2f})")
+        if alt.get("is_vice"):
+            captain["is_vice"] = True
+        alt["is_vice"], alt["is_captain"], captain["is_captain"] = False, True, False
+        captain = alt
 
     # The plan's total in plain expected points, chips included (Bench Boost bench, Triple Captain's extra, the Free
     # Hit team on its week), the same way the week view adds it up (2026-12-26: it left chip points out).
@@ -2275,7 +2422,8 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
             "risk": {"profile": "balanced"},
             # Valued like the full plan (over all `gws`, squad then held), so it compares with holding and Pro.
             "planned_pts": round(hold_pts + free_gain, 1), "hold_pts": round(hold_pts, 1),
-            "based_on": sorted(current_ids),
+            "based_on": synced_ids,
+            "confirmed": done_moves,
             "forced": {"lock": [], "ban": [], "ignored": False},
             "sell": {str(k): v for k, v in sell.items()},
             "locked": {"horizon": len(gws), "plan_gain": gain, "free_gain": free_gain,
@@ -2314,7 +2462,13 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
         "hold_pts": round(hold_pts, 1),
         # The squad this plan was computed against, so the web can detect when the user's team has
         # changed since (upload/sync) and flag the plan as stale until the next optimize run.
-        "based_on": sorted(current_ids),
+        "based_on": synced_ids,
+        # Moves the user already made in FPL this GW (they said so; _confirmed): the plan starts after them, and the
+        # web / reminders show them with path[0] as this GW's moves.
+        "confirmed": done_moves,
+        # Sticky plan (_prev_week0): the last plan's moves vs the new best, the gain, whether the last plan was kept,
+        # and whose projections moved (the reason). None when nothing was compared.
+        "sticky": sticky,
         # Lock / ban applied to this plan (ignored = they made it impossible, so it was planned without them).
         "forced": {"lock": sorted(FORCE["lock"]), "ban": sorted(FORCE["ban"]), "ignored": bool(FORCE.get("ignored"))},
         # Selling price of each owned player (tenths of £m; purchase + half the rise), for the web Planner's

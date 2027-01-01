@@ -88,7 +88,8 @@ export function StyleRecommendation({ dials, compact, onSwitched }: { dials: Dia
   return (
     <div className={`mt-3 rounded-lg border p-3 text-xs ${onIt ? "border-emerald-500/30 bg-emerald-500/5" : "border-sky-400/30 bg-sky-400/5"}`}>
       <p className="text-sm">
-        Recommended: <b>{RISK[r.best].label}</b>
+        {/* A whole-season verdict from the replay, not this week's cost (audit 1 Jan: it read as contradicting "costs 0.0"). */}
+        Best over a full season: <b>{RISK[r.best].label}</b>
         {onIt ? <span className="text-muted-foreground"> (you&apos;re on it)</span> : null}
       </p>
       <Notes label="Why" className="mt-1"><ul>
