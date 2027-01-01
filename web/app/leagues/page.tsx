@@ -154,7 +154,7 @@ export default async function LeaguesPage({ searchParams }: { searchParams: Prom
                 <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{r.projRank == null ? "—" : <>{r.rank} → <b className={r.projRank < r.rank ? "text-emerald-300" : r.projRank > r.rank ? "text-rose-300" : ""}>{r.projRank}</b></>}</td>
                 <td className="px-3 py-2 text-right font-mono tabular-nums">{r.total}</td>
                 <td className={`px-3 py-2 text-right font-mono tabular-nums ${r.me ? "text-muted-foreground" : r.gap > 0 ? "text-rose-300" : "text-emerald-300"}`}>{r.me ? "—" : `${r.gap > 0 ? "+" : ""}${r.gap}`}</td>
-                <td className="px-3 py-2 text-right font-mono tabular-nums">{r.lastGw}</td>
+                <td className="px-3 py-2 text-right font-mono tabular-nums">{r.lastGw ?? "—"}</td>
                 <td className="px-3 py-2">{r.captain ?? "—"}{r.chipPlayed ? <span className="ml-1 rounded bg-amber-400/15 px-1 text-[10px] text-amber-800 dark:text-amber-200">{r.chipPlayed}</span> : null}</td>
                 <td className="px-3 py-2"><div className="flex gap-1">{r.chipsLeft.length ? r.chipsLeft.map((c) => <span key={c} className="rounded border border-border px-1 text-[10px]">{c}</span>) : <span className="text-xs text-muted-foreground">none</span>}</div></td>
                 {access ? <><td className="px-3 py-2 text-right font-mono tabular-nums">{r.beatPct == null ? "—" : `${Math.round(r.beatPct)}%`}</td><td className="px-3 py-2 text-right font-mono tabular-nums">{pct(r.winPct)}</td></> : null}

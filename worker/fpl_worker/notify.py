@@ -505,6 +505,14 @@ def injuries(sb, key: str) -> None:
 
 
 NEWS_DAYS = 3
+NEWS_PUSH_MIN_XPTS = 0.5  # an article is pushed only when it moved his next-GW projection by at least this much
+
+
+def _moved(r: dict) -> bool:
+    """True when this article's before/after next-GW projection differs by NEWS_PUSH_MIN_XPTS or more."""
+    if r.get("xp_before") is None or r.get("xp_after") is None:
+        return False
+    return abs(float(r["xp_after"]) - float(r["xp_before"])) >= NEWS_PUSH_MIN_XPTS
 
 
 def news(sb, key: str) -> None:
@@ -515,14 +523,18 @@ def news(sb, key: str) -> None:
         if not watch:
             continue
         # detail = the article's headline; items from before 2026-12-19 have none and were alerted at the time.
-        rows = sb.table("player_news").select("player_id, url, title, players(web_name)").eq("kind", "article") \
+        rows = sb.table("player_news").select("player_id, url, title, xp_before, xp_after, players(web_name)").eq("kind", "article") \
             .not_.is_("detail", "null").in_("player_id", list(watch)).gte("at", since).order("at", desc=True).execute().data
         refs = {f"news:{r['url']}": r for r in rows if r.get("url")}
         seen = _logged(sb, uid, "news")
         if not seen:
             _log(sb, uid, "news", list(refs) or ["start"], sent=False)
             continue
-        new = [r for ref, r in refs.items() if ref not in seen]
+        # Only articles that moved his next-GW projection: most change nothing ("4.6 -> 4.6") and pushing them
+        # taught users to ignore alerts. Availability changes are pushed by injuries() (kind 'flag').
+        # xp_after is filled by the next model run, so an article waits (unlogged) until then and is then
+        # pushed or skipped; one still waiting after NEWS_DAYS drops out of the window.
+        new = [r for ref, r in refs.items() if ref not in seen and _moved(r)]
         if not new:
             continue
         lines = [f"{(r.get('players') or {}).get('web_name', '')} ({watch[r['player_id']]}): {r['title']}" for r in new]

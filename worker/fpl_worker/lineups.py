@@ -127,6 +127,16 @@ def _fold(s: str) -> str:
     return " ".join("".join(c if c.isalnum() else " " for c in s).split())
 
 
+def _tiebreak(q: str, p: dict) -> tuple[bool, bool, float]:
+    """Rank namesakes for a folded XI name q: an exact web/full name first ("pickford" is Jordan's web_name,
+    "g pickford" George's), then an initial that agrees with the first name ("j pickford" is not George),
+    then plain similarity to the web_name."""
+    web, full = _fold(p["web_name"]), _fold(p.get("full_name") or "")
+    first = q.split()[0] if q else ""
+    initial_ok = len(first) != 1 or len(q.split()) == 1 or (full or web)[:1] == first
+    return (q in (web, full), initial_ok, fuzz.ratio(q, web))
+
+
 def _match(names: list[str], squad: list[dict]) -> dict[int, bool]:
     """{player_id: in predicted XI} for this club's squad. Players named in the XI are True. The rest are
     False only when the XI was matched almost in full (MIN_MATCHED of 11): if several names failed to match,
@@ -134,9 +144,14 @@ def _match(names: list[str], squad: list[dict]) -> dict[int, bool]:
     keys = [(p["fpl_id"], _fold(f"{p['web_name']} {p.get('full_name') or ''}")) for p in squad]
     listed: set[int] = set()
     for n in names:
-        hit = process.extractOne(_fold(n), [k for _, k in keys], scorer=fuzz.partial_ratio, score_cutoff=MATCH_THRESHOLD)
-        if hit:
-            listed.add(keys[hit[2]][0])
+        q = _fold(n)
+        hits = process.extract(q, [k for _, k in keys], scorer=fuzz.partial_ratio, score_cutoff=MATCH_THRESHOLD, limit=None)
+        if hits:
+            # Namesakes tie on partial_ratio ("Pickford" is 100 for both Jordan and George Pickford), and
+            # extractOne then took whichever came first in the squad list: the keeper flipped week to week.
+            top = max(h[1] for h in hits)
+            best = max((h for h in hits if h[1] == top), key=lambda h: _tiebreak(q, squad[h[2]]))
+            listed.add(keys[best[2]][0])
     if len(listed) >= min(MIN_MATCHED, len(names)) and len(names) >= 10:
         return {pid: pid in listed for pid, _ in keys}
     return {pid: True for pid in listed}

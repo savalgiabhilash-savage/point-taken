@@ -53,14 +53,14 @@ export async function pool<T, R>(items: T[], n: number, fn: (t: T) => Promise<R>
 }
 
 type Entry = { current_event: number | null; leagues: { classic: { id: number; name: string; league_type: string; rank_count: number | null; entry_rank: number | null }[] } };
-type Member = { entry: number; entry_name: string; player_name: string; rank: number; total: number };
+type Member = { entry: number; entry_name: string; player_name: string; rank: number; total: number; event_total: number };
 type History = { current: { event: number; points: number; total_points: number; event_transfers_cost: number }[]; chips: { name: string; event: number }[] };
 type Picks = { active_chip: string | null; picks: { element: number; multiplier: number; is_captain: boolean; position: number }[] };
 
 export type LeagueChoice = { id: number; name: string; members: number; rank: number | null };
 export type RivalRow = {
   entry: number; team: string; manager: string; me: boolean; rank: number; total: number; gap: number; beatPct: number | null; // beatPct: your chance to finish above them
-  lastGw: number; captain: string | null; chipsLeft: string[]; chipPlayed: string | null; winPct: number | null; // null: a history is missing
+  lastGw: number | null; captain: string | null; chipsLeft: string[]; chipPlayed: string | null; winPct: number | null; // null: a history is missing
   projNext: number | null; projGwRank: number | null; projRank: number | null; // next GW: points, rank that week, league rank after it
 };
 export type KeyPlayer = { id: number; name: string; team: string; eo: number; starts: number; caps: number; of: number; mine: number; xp: number; impact: number }; // starts / caps: how many of the `of` rivals start / captain him
@@ -175,10 +175,14 @@ export async function rivalView(sb: SupabaseClient, entryId: number, league: Lea
   const rows: RivalRow[] = members.map((m, i) => {
     const used = new Set((hist[i]?.chips ?? []).filter((c) => c.event >= half[0] && c.event <= half[1]).map((c) => c.name));
     const cap = picks[i]?.picks.find((k) => k.is_captain);
-    const last = hist[i]?.current.find((c) => c.event === lastPlayed);
+    // Points in GW`gw` (the column's label). Histories are cached for 30 min per manager and can be a copy from
+    // before the week was scored (0 points), so trust one only when its running total matches the standings
+    // (fetched in the same call as the totals shown); otherwise use the standings' own event_total for that week.
+    const h = hist[i]?.current.find((c) => c.event === gw);
+    const lastGw = h && h.total_points === m.total ? h.points - h.event_transfers_cost : typeof m.event_total === "number" ? m.event_total : null;
     return {
       entry: m.entry, team: m.entry_name, manager: m.player_name, me: m.entry === entryId, rank: m.rank, total: m.total,
-      gap: m.total - myTotal, beatPct: !known || meIdx < 0 || i === meIdx ? null : 100 * beat(i), lastGw: last ? last.points - last.event_transfers_cost : 0,
+      gap: m.total - myTotal, beatPct: !known || meIdx < 0 || i === meIdx ? null : 100 * beat(i), lastGw,
       captain: cap ? (info.get(cap.element)?.name ?? null) : null,
       chipsLeft: ALL_CHIPS.filter((c) => !used.has(c)).map((c) => CHIP_LABEL[c]),
       chipPlayed: picks[i]?.active_chip ? (CHIP_LABEL[picks[i]!.active_chip!] ?? picks[i]!.active_chip) : null,

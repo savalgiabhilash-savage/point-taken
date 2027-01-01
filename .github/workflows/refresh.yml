@@ -72,7 +72,7 @@ jobs:
       #    a changed plan for the coming GW (needs VAPID secrets; skips without).
       - name: Notify (injury + plan-change alerts)
         continue-on-error: true
-        run: uv run python -m fpl_worker.notify --injuries --plan-changes
+        run: uv run python -m fpl_worker.notify --injuries --plan-changes --news
 
       # 8) Follow the experts: once per GW after its deadline, the overall top 1,000's teams (~3,000 FPL calls);
       #    skips when that GW is saved already.
