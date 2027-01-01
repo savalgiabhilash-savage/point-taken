@@ -309,6 +309,10 @@ def _plan_change(sb, uid: str, gw: int) -> tuple[list[str], str] | None:
     if old is None or old["own"] != state["own"]:
         _log(sb, uid, "plan", [ref], sent=False)
         return None
+    if old != state and _done_sig(sb, uid) == plan_sig(gw, state):
+        # The plan now matches what the user confirmed in FPL: nothing new to tell them, only record it.
+        _log(sb, uid, "plan", [ref], sent=False)
+        return None
     if old == state:
         return None
     ids = {i for s in (old, state) for k in ("in", "out", "sq") for i in s[k]} | {old["cap"], state["cap"]} - {None}
@@ -319,6 +323,14 @@ def _plan_change(sb, uid: str, gw: int) -> tuple[list[str], str] | None:
         if why:
             lines.append(why)
     return (lines, ref) if lines else None
+
+
+def _done_sig(sb, uid: str) -> str:
+    """What the user confirmed they've done in FPL (user_metadata.fpl_done, a plan_sig), or ""."""
+    try:
+        return (sb.auth.admin.get_user_by_id(uid).user.user_metadata or {}).get("fpl_done") or ""
+    except Exception:  # noqa: BLE001 — no auth row (test user)
+        return ""
 
 
 def _why(sb, uid: str) -> str | None:
