@@ -88,3 +88,4 @@ Abhilash keeps a knowledge base of ~3,500 saved posts (Instagram, LinkedIn, YouT
 - For the specific topic you're working on, search: `py -3.12 "C:/Users/Abhilash/Desktop/Claude Workspace/Claude Code/Knowledgebase app/knowledge-app/scripts/kb.py" search "<topic>"` (add `--limit 15` for more, `post <id> --full` for a post's full text).
 - Use what genuinely applies and say which posts shaped a decision. Skip loosely related results; the posts are general advice, not facts about this codebase.
 - To show subject knowledge to users at runtime, use `web/lib/knowledge.ts` (server-side only; key in `KB_API_KEY`).
+- Production readiness: before a launch, and whenever you change auth, payments, data access, uploads or AI features, check the work against `docs/PRODUCTION_READINESS_FOR_VIBE_CODED_APPS.md` (security, legal, pre-launch, reliability, monitoring; compiled from the knowledge base). If asked for a full audit, follow the "How to use this" steps at its top.
