@@ -56,6 +56,14 @@ FIX0: set[int] | None = None
 # objective, discounted xPts). Near-ties otherwise flipped the advice every 2-hour refresh (GW19: four flips between
 # Dango -> Wirtz and Hill/Davis -> Mukiele in 16 hours, each one pushed to the user as "your plan changed").
 STICKY_MARGIN = 1.0
+# No churn (2027-01-01, the GW19 audit: GW18 sold Wirtz, GW19 bought him back, GW20's plan sold him again): a player
+# bought can't be sold within CHURN_GWS GWs of buying him, and one sold can't be bought back within CHURN_GWS, inside
+# the plan; RECENT_BUYS (player -> GWs since he was really bought, at week 0; 0 = bought for this GW) carries real
+# purchases across re-plans. Exempt: a player projecting under CHURN_FIT that week (injured, suspended, dropped) and
+# Wildcard / Free Hit weeks. None = off (replay-gated: optimizer_backtest --churn).
+CHURN_GWS: int | None = None
+CHURN_FIT = 1.0
+RECENT_BUYS: dict[int, int] = {}
 FT_CAP = 5              # 2026/27: free transfers accumulate up to 5
 MIP_GAP = 0.01         # the path MILP stops once within this share of the best plan (1% ~ 3-4 pts over 8 GWs)
 DECAY = 0.9            # discount future GWs in the objective (uncertainty grows with distance)
@@ -464,6 +472,22 @@ def _solve_path(universe, budget, current_ids, ft0, gws, xp_by_gw, ft_unlimited=
             h.addConstr(k[g] <= own[i][g])
             if g:
                 h.addConstr(k[g] <= k[g - 1])
+    if CHURN_GWS:
+        free_wk = {gi for gi, c in chip_at.items() if c in ("Wildcard", "Free Hit")}
+        for i in range(n):
+            a = RECENT_BUYS.get(ids[i])
+            for g in range(H):
+                if g in free_wk:
+                    continue
+                if xp[i][g] >= CHURN_FIT:  # he still plays: no selling a recent buy
+                    if a is not None and a + g < CHURN_GWS:
+                        h.addConstr(sell[i][g] == 0)
+                    for k in range(1, CHURN_GWS):
+                        if g - k >= 0 and (g - k) not in free_wk:
+                            h.addConstr(buy[i][g - k] + sell[i][g] <= 1)
+                for k in range(1, CHURN_GWS):  # no buying back a player sold in the last CHURN_GWS - 1 weeks
+                    if g - k >= 0 and (g - k) not in free_wk:
+                        h.addConstr(sell[i][g - k] + buy[i][g] <= 1)
     for g in range(H):
         h.addConstr(sum(own[i][g] for i in range(n)) == 15)
         h.addConstr(sum(cost[i] * own[i][g] for i in range(n))

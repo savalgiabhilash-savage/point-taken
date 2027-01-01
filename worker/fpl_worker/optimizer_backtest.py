@@ -157,6 +157,7 @@ def simulate(season: str, horizon: int = 5, verbose: bool = False, chips: bool =
     nfix = df.groupby(["element", "round"]).size().to_dict()  # fixtures per player-round (2 = double)
     squad: list[dict] = []
     buy_price: dict[int, int] = {}
+    bought_gw: dict[int, int] = {}  # GW each owned player was bought (optimize.RECENT_BUYS for --churn)
     bank, ft, total, hits_total, log = 1000, 15, 0.0, 0, []
     held: set[str] = set()
     played_chips: list[tuple[int, str, float]] = []
@@ -189,6 +190,7 @@ def simulate(season: str, horizon: int = 5, verbose: bool = False, chips: bool =
                     "team_short": str(r["team"])[:3], "cost": int(cost), "xp5": 0.0, "xpn": 0.0, "is_current": current}
 
         owned = {p["fpl_id"] for p in squad}
+        optimize.RECENT_BUYS = {e: g - bought_gw[e] for e in owned if e in bought_gw}
         sell = {}
         for e in owned:
             cur = int(price.get(e, buy_price[e]))
@@ -286,6 +288,8 @@ def simulate(season: str, horizon: int = 5, verbose: bool = False, chips: bool =
         for i in step["in"]:
             bank -= int(price[i["fpl_id"]])
             buy_price[i["fpl_id"]] = int(price[i["fpl_id"]])
+            if chip != "Free Hit":
+                bought_gw[i["fpl_id"]] = g
         if g != rounds[0] and chip not in ("Wildcard", "Free Hit") and step["in"]:
             moves.append((g, [o["fpl_id"] for o in step["out"]], [i["fpl_id"] for i in step["in"]]))
         squad = new
@@ -359,6 +363,7 @@ def main() -> None:
     parser.add_argument("--bb-club-max", type=int, help="optimize.BB_CHEAP_DEF_CLUB_MAX: cheap keepers/defenders per club in a Bench Boost week")
     parser.add_argument("--upside", type=float, help="risk.UPSIDE: weight on the ceiling (p90 - xp) for Bold / the rotation dial")
     parser.add_argument("--rebuy", action="store_true", help="price a bought-back player at today's price (live rule)")
+    parser.add_argument("--churn", type=int, help="optimize.CHURN_GWS: no selling a buy (or re-buying a sale) within N GWs")
     parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args()
     global TOP_SHRINK, CUBE
@@ -377,6 +382,8 @@ def main() -> None:
     optimize.POOL_EXACT = args.pool_exact
     optimize.BB_CHEAP_DEF_CLUB_MAX = args.bb_club_max
     REBUY = args.rebuy
+    if args.churn:
+        optimize.CHURN_GWS = args.churn
     if args.upside is not None:
         risk.UPSIDE = args.upside
     if args.gap is not None:
