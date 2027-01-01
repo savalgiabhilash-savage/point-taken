@@ -11,7 +11,13 @@ each later gameweek is a true forward test. Before each deadline (deadline.yml):
 After the gameweek, `score` compares ml-v1 with the live number and the core number (prediction_log) on the players the
 app projects: RMSE, top-20 average and captain points, per gameweek and in total.
 
+From its first deadline run a second candidate runs beside it, ml-live-start (live signals step 3, 2027-01-01): a small logistic model,
+frozen on 2026/27 GW6-18, turns ml-v1's start chance + the predicted line-up (named or not, confidence) + news + the
+FPL availability flag into a new start chance; the rules number is then scaled by (new / rules start chance)^0.5,
+ratio capped at 3. Forward test in step 3: RMSE 2.388 -> 2.359, better in 11/11 weeks, top-20 and captain unchanged.
+
     python -m fpl_worker.ml_shadow train reports/ml/train_<model>.pkl   # once: fit and save the frozen models
+    python -m fpl_worker.ml_shadow train-live reports/ml/live_<season>_<date>.pkl  # once: the live start model
     python -m fpl_worker.ml_shadow log [--dry-run]                      # before each deadline
     python -m fpl_worker.ml_shadow score                                # after a gameweek
 """
@@ -41,6 +47,9 @@ TREES = {"p_start": ("y_start", "p_start", "binary"), "p_60": ("y_60", "p_60", "
          "leftover": ("actual", "pred", "regression")}
 FPL = "https://fantasy.premierleague.com/api/"
 TOP_K = 20
+LIVE_VERSION = "ml-live-start"
+LIVE_COEF = BUNDLE / "live_start.json"
+LIVE_STRENGTH, LIVE_CAP = 0.5, 3.0  # points x (new / rules start chance)^0.5, ratio capped at 3 (step 3's winner)
 
 
 # --- train once ---------------------------------------------------------------------------------------------------
@@ -107,6 +116,53 @@ def predict(b: dict, t: pd.DataFrame) -> pd.DataFrame:
     return t
 
 
+def train_live(live_pkl: Path) -> None:
+    """Fit the live start-chance model once on this season's GW6 onwards and freeze its coefficients. The base it
+    learns from is the walk-forward start chance (ml_live_test's cache), so, as at the deadline, it never saw the week."""
+    from fpl_worker.ml_live_test import FIRST_LIVE, LIVE_X, REPORTS, SEASON, logit_fit, prep
+    live = pd.read_pickle(live_pkl)
+    base = pd.read_pickle(REPORTS / f"oos_start_{SEASON}.pkl")
+    df = prep(live.merge(base, on=["gw", "player_id"], how="inner"))
+    df = df[df["gw"] >= FIRST_LIVE]
+    coef = logit_fit(df[LIVE_X].to_numpy(float), df["y"].to_numpy(float))
+    meta = {"version": LIVE_VERSION, "trained": date.today().isoformat(), "rows": len(df),
+            "through": f"{SEASON} GW{int(df['gw'].max())}", "inputs": LIVE_X,
+            "coef": dict(zip(["intercept", *LIVE_X], np.round(coef, 5).tolist()))}
+    LIVE_COEF.write_text(json.dumps(meta, indent=1), encoding="utf-8")
+    print(f"Saved {LIVE_COEF} ({len(df):,} rows, through {meta['through']}): {meta['coef']}")
+
+
+def live_start(t: pd.DataFrame, g: int, team_of: dict[int, int]) -> pd.DataFrame:
+    """ml-live-start for GW g: the logged live signals (predicted line-ups, news, FPL flag) into the frozen logistic
+    model on top of ml-v1's start chance, then the rules number scaled by the start-chance ratio."""
+    from fpl_worker.ml_live_test import LIVE_X, logit_predict, prep
+    meta = json.loads(LIVE_COEF.read_text(encoding="utf-8"))
+    sb = db.get_client()
+    lu = pd.DataFrame(db.fetch_all(lambda: sb.table("predicted_lineups").select("player_id, team_id, predicted, confidence")
+                                   .eq("gw", g), "player_id"))
+    news = pd.DataFrame(db.fetch_all(lambda: sb.table("news_effect_log").select("player_id, fpl_avail, news_adj")
+                                     .eq("gw", g), "player_id"))
+    t = t.assign(player_id=t["element"].astype(int), y_starts=0)
+    known = set(lu["team_id"]) if len(lu) else set()
+    t["lineup_known"] = [team_of.get(p) in known for p in t["player_id"]]
+    if len(lu):
+        t = t.merge(lu[["player_id", "predicted", "confidence"]].rename(
+            columns={"predicted": "named", "confidence": "lineup_conf"}), on="player_id", how="left")
+    else:
+        t["named"], t["lineup_conf"] = np.nan, np.nan
+    t["named"] = t["named"].astype(object)
+    t.loc[t["lineup_known"] & t["named"].isna(), "named"] = False  # a known line-up that leaves him out
+    t = t.merge(news, on="player_id", how="left") if len(news) else t.assign(fpl_avail=np.nan, news_adj=np.nan)
+    t = prep(t)
+    c = meta["coef"]
+    t["live_p_start"] = logit_predict(np.array([c["intercept"], *(c[x] for x in LIVE_X)]), t[LIVE_X].to_numpy(float))
+    r = (t["live_p_start"] / t["p_start"].clip(lower=0.02)).clip(upper=LIVE_CAP)
+    t["pred_live"] = t["pred"] * r ** LIVE_STRENGTH
+    print(f"  {LIVE_VERSION}: {int(t['lineup_known'].sum())} players with a known line-up, "
+          f"{int(t['news_any'].sum())} news cases · mean {t['pred_live'].mean():.2f}")
+    return t
+
+
 # --- log before each deadline -------------------------------------------------------------------------------------
 
 def upcoming_rows(bs: dict, fixtures: list[dict]) -> pd.DataFrame:
@@ -163,12 +219,18 @@ def log(dry_run: bool = False) -> pd.DataFrame:
     for r in top.itertuples():
         print(f"    {r.element:>4} {r.pos:<3} rules {r.pred:5.2f}  {VERSION} {r.pred_v1:5.2f}  "
               f"start {r.p_start:.2f} -> {r.ml_p_start:.2f}")
+    lv = live_start(t, g, {e["id"]: e["team"] for e in bs["elements"]}) if LIVE_COEF.exists() else None
     if dry_run:
         print("  dry run: not stored")
         return t
     rows = [{"gw": g, "player_id": int(r.element), "model_version": VERSION, "rules_xp": round(float(r.pred), 3),
              "ml_xp": round(float(r.pred_v1), 3), "p_start": round(float(r.p_start), 3),
              "ml_p_start": round(float(r.ml_p_start), 3)} for r in t.itertuples()]
+    if lv is not None:
+        rows += [{"gw": g, "player_id": int(r.player_id), "model_version": LIVE_VERSION,
+                  "rules_xp": round(float(r.pred), 3), "ml_xp": round(float(r.pred_live), 3),
+                  "p_start": round(float(r.p_start), 3), "ml_p_start": round(float(r.live_p_start), 3)}
+                 for r in lv.itertuples()]
     db.upsert(db.get_client(), "ml_shadow", rows, on_conflict="gw,player_id,model_version")
     print(f"  stored {len(rows)} rows in ml_shadow")
     return t
@@ -183,15 +245,18 @@ def _measures(rows: list[dict], key) -> dict:
             "top20": round(sum(r["actual"] for r in top[:TOP_K]) / TOP_K, 2), "captain": top[0]["actual"]}
 
 
-NUMBERS = (("live", "live"), ("core", "core"), ("rules", "rules"), (VERSION, "ml"))
+NUMBERS = (("live", "live"), ("core", "core"), ("rules", "rules"), (VERSION, "ml"), (LIVE_VERSION, "ml_live"))
 
 
 def score() -> dict:
-    """ml-v1 against the live, core and replay-rules numbers on the players the app projected, on actual points."""
+    """ml-v1 and ml-live-start against the live, core and replay-rules numbers on the players the app projected, on
+    actual points. Weeks before ml-live-start began are scored on the other four only."""
     sb = db.get_client()
     shadow = db.fetch_all(lambda: sb.table("ml_shadow").select("gw, player_id, rules_xp, ml_xp")
                           .eq("model_version", VERSION), "gw", "player_id")
     by = {(r["gw"], r["player_id"]): r for r in shadow}
+    lv = {(r["gw"], r["player_id"]): float(r["ml_xp"]) for r in db.fetch_all(
+        lambda: sb.table("ml_shadow").select("gw, player_id, ml_xp").eq("model_version", LIVE_VERSION), "gw", "player_id")}
     weeks = {}
     for g in sorted({r["gw"] for r in shadow}):
         logs = db.fetch_all(lambda: sb.table("prediction_log").select("gw, player_id, predicted_xp, actual_pts, lab")
@@ -204,22 +269,27 @@ def score() -> dict:
                 continue
             rows.append({"player_id": r["player_id"], "actual": float(r["actual_pts"]),
                          "live": float(r["predicted_xp"] or 0), "core": float(core),
-                         "rules": float(s["rules_xp"]), "ml": float(s["ml_xp"])})
+                         "rules": float(s["rules_xp"]), "ml": float(s["ml_xp"]),
+                         "ml_live": lv.get((g, r["player_id"]))})
         if rows:
-            weeks[g] = {"n": len(rows), **{name: _measures(rows, lambda r, k=k: r[k]) for name, k in NUMBERS}}
+            has_live = all(r["ml_live"] is not None for r in rows)
+            weeks[g] = {"n": len(rows), **{name: _measures(rows, lambda r, k=k: r[k]) for name, k in NUMBERS
+                                           if k != "ml_live" or has_live}}
     if not weeks:
         print("No scored shadow gameweeks yet")
         return {}
-    tot = {name: {m: round(sum(w[name][m] for w in weeks.values()) / len(weeks), 3) for m in ("rmse", "top20", "captain")}
-           for name, _ in NUMBERS}
+    tot = {name: {m: round(sum(w[name][m] for w in weeks.values() if name in w) / sum(name in w for w in weeks.values()), 3)
+                  for m in ("rmse", "top20", "captain")}
+           for name, _ in NUMBERS if any(name in w for w in weeks.values())}
     L = [f"# {VERSION} shadow test ({len(weeks)} gameweek{'s' * (len(weeks) != 1)})", "",
          "Frozen models trained through 2026-27 GW18; each later gameweek is out of sample. Players the app projected, "
          "scored on actual points. live = what users saw; core = live without news, line-ups and set pieces; "
-         "rules = the season replay's number that ml-v1 starts from.", "",
-         "| GW | n | RMSE live / core / rules / ml-v1 | Top-20 live / core / rules / ml-v1 | Captain live / core / rules / ml-v1 |",
+         "rules = the season replay's number that ml-v1 starts from; ml-live-start = rules scaled by the live "
+         "start-chance model (from its first deadline run; '–' before it, and its mean covers only its own weeks).", "",
+         "| GW | n | RMSE live / core / rules / ml-v1 / ml-live-start | Top-20 (same order) | Captain (same order) |",
          "|---|---|---|---|---|"]
     for g, w in list(weeks.items()) + [("mean", {"n": "", **tot})]:
-        L.append(f"| {g} | {w['n']} | " + " | ".join(" / ".join(str(w[name][m]) for name, _ in NUMBERS)
+        L.append(f"| {g} | {w['n']} | " + " | ".join(" / ".join(str(w[name][m]) if name in w else "–" for name, _ in NUMBERS)
                                                   for m in ("rmse", "top20", "captain")) + " |")
     md = "\n".join(L) + "\n"
     print(md)
@@ -234,12 +304,16 @@ def main() -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
     tr = sub.add_parser("train")
     tr.add_argument("table", type=Path)
+    tl = sub.add_parser("train-live")
+    tl.add_argument("live_pkl", type=Path)
     lg = sub.add_parser("log")
     lg.add_argument("--dry-run", action="store_true")
     sub.add_parser("score")
     args = ap.parse_args()
     if args.cmd == "train":
         train(args.table)
+    elif args.cmd == "train-live":
+        train_live(args.live_pkl)
     elif args.cmd == "log":
         log(args.dry_run)
     else:

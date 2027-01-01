@@ -1,0 +1,25 @@
+{
+ "version": "ml-live-start",
+ "trained": "2027-01-01",
+ "rows": 8806,
+ "through": "2026-27 GW18",
+ "inputs": [
+  "lb",
+  "named_yes",
+  "named_no",
+  "lineup_conf",
+  "news_adj",
+  "news_any",
+  "fpl_avail_x"
+ ],
+ "coef": {
+  "intercept": -2.95921,
+  "lb": 0.84066,
+  "named_yes": 0.32509,
+  "named_no": -0.75337,
+  "lineup_conf": 0.32221,
+  "news_adj": 0.16623,
+  "news_any": -0.06322,
+  "fpl_avail_x": 3.01924
+ }
+}
