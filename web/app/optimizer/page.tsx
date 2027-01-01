@@ -703,15 +703,20 @@ export default async function OptimizerPage({ searchParams }: { searchParams: Pr
           <div className="mb-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
             {free ? "This week" : "Transfer path"}
           </div>
+          {path && path.length > 1 ? (
+            <p className="mb-2 text-xs text-muted-foreground">Only GW{path[0].gw} is advice to act on now. Later weeks are provisional: they show where the plan is heading and can change as news and projections move.</p>
+          ) : null}
           {path && path.length > 0 ? (
             <ol className="space-y-2">
-              {path.map((step) => (
+              {path.map((step, si) => (
                 <li
                   key={step.gw}
-                  className="flex flex-col gap-1.5 rounded-lg border border-border/50 bg-card px-3 py-2"
+                  className={`flex flex-col gap-1.5 rounded-lg border bg-card px-3 py-2 ${si > 0 ? "border-dashed border-border/50" : "border-border/50"}`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold">GW{step.gw}</span>
+                    {/* Later weeks are provisional: they're re-planned every refresh as projections move. A no-churn rule
+                        (optimize.CHURN_GWS) was tested instead and lost 103 pts over three replayed seasons, so it's off. */}
+                    <span className="text-sm font-semibold">GW{step.gw}{si > 0 ? <span className="ml-1.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">provisional</span> : null}</span>
                     <span className="text-xs text-muted-foreground">
                       {step.num === 0
                         ? step.chip ? step.chip : `roll · ${Math.min(5, step.free + 1)} FT next GW`
