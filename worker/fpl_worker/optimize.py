@@ -56,6 +56,14 @@ FIX0: set[int] | None = None
 # objective, discounted xPts). Near-ties otherwise flipped the advice every 2-hour refresh (GW19: four flips between
 # Dango -> Wirtz and Hill/Davis -> Mukiele in 16 hours, each one pushed to the user as "your plan changed").
 STICKY_MARGIN = 1.0
+# A Wildcard week rebuilds the squad, so many near-equal squads exist: the new one must win by more (GW20, 2 Jan: the
+# Wildcard squad swapped 3 players for +1.15 over 5 GWs on one refresh).
+STICKY_MARGIN_WC = 3.0
+# Sticky chip (2027-01-02): the chip the previous plan played this GW ("" = none), set by run_plan for the main solve
+# only. A plan with a different chip this GW must beat it by STICKY_MARGIN too: GW20's plan flipped between "Triple
+# Captain + 1 transfer" and "Wildcard now" on six refreshes in a row, each pushed as "your plan changed", because the
+# move-level sticky check above skips any plan whose chip differs. None = no previous plan to hold to.
+PREV_CHIP0: str | None = None
 # No churn (2027-01-01, the GW19 audit: GW18 sold Wirtz, GW19 bought him back, GW20's plan sold him again): a player
 # bought can't be sold within CHURN_GWS GWs of buying him, and one sold can't be bought back within CHURN_GWS, inside
 # the plan; RECENT_BUYS (player -> GWs since he was really bought, at week 0; 0 = bought for this GW) carries real
@@ -726,7 +734,10 @@ def _plan_chips(universe, fh_pool, budget, current_ids, ft0, gws, xp_by_gw, held
                     raise
                 cache[key] = None
         r = cache[key]
-        return r, (float("-inf") if r is None else r["objective"] - sum(allowed[c][1] for c in sched))
+        # Sticky chip: the previous plan's choice for this GW gets STICKY_MARGIN in the comparison only (never in the
+        # objective reported), so a near-tie keeps the advice instead of flipping it.
+        hold = STICKY_MARGIN if PREV_CHIP0 is not None and next((c for c, gi in sched.items() if gi == 0), "") == PREV_CHIP0 else 0.0
+        return r, (float("-inf") if r is None else r["objective"] - sum(allowed[c][1] for c in sched) + hold)
 
     base_s, fh_pick = ({played: 0} if played else {}), None
     if played == "Free Hit":
@@ -2246,12 +2257,20 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
         finally:
             HIT_COST = 4
 
-    path_res = solve(xp_by_gw, dials)
+    prev = None if CAPTURE.get("on") or TEST.get("rival") else _prev_week0(sb, user_id, gws[0], synced_ids, confirmed, dials)
+    global PREV_CHIP0
+    PREV_CHIP0 = (prev[1].get("chip") or "") if prev else None
+    try:
+        path_res = solve(xp_by_gw, dials)
+    finally:
+        PREV_CHIP0 = None
+    if prev and (path_res["path"][0].get("chip") or "") != (prev[1].get("chip") or ""):
+        print(f"  sticky chip: GW{gws[0]} {prev[1].get('chip') or 'no chip'} -> {path_res['path'][0].get('chip') or 'no chip'} "
+              f"(beat the last plan by more than {STICKY_MARGIN})")
     # Sticky plan: if the last plan for this GW (same squad and choices) asked for different moves this week, value it
     # on today's projections with its week-0 squad fixed, and keep it unless the new plan beats it by STICKY_MARGIN.
     # "sticky" records what happened so the web and the alert can say why the plan changed (or that it held).
     sticky = None
-    prev = None if CAPTURE.get("on") or TEST.get("rival") else _prev_week0(sb, user_id, gws[0], synced_ids, confirmed, dials)
     if prev:
         target, pstep = prev
         new0 = path_res["path"][0]
@@ -2270,7 +2289,7 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
                                     for m in (pstep.get("in") or []) + (pstep.get("out") or []) + (new0.get("in") or []) + (new0.get("out") or [])),
                                    key=lambda d: -abs(d["now"] - d["was"]))
                     moved = [d for i, d in enumerate(moved) if abs(d["now"] - d["was"]) >= 0.5 and d["name"] not in {x["name"] for x in moved[:i]}][:3]
-                    sticky = {"gain": gain, "prev": swaps(pstep), "new": swaps(new0), "kept": gain < STICKY_MARGIN, "moved": moved}
+                    sticky = {"gain": gain, "prev": swaps(pstep), "new": swaps(new0), "kept": gain < (STICKY_MARGIN_WC if new0.get("chip") == "Wildcard" else STICKY_MARGIN), "moved": moved}
                     if sticky["kept"]:
                         path_res = old
                     print(f"  sticky: last plan {sticky['prev']} vs new {sticky['new']}: new is {gain:+.2f} "

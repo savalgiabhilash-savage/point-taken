@@ -69,13 +69,15 @@ export function NotificationBell({ placement = "side" }: { placement?: "side" | 
       </button>
       {open && (
         <div
-          className={`absolute z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-border bg-card shadow-xl ${placement === "top" ? "right-0" : "left-0"}`}
+          // Phone top bar: pinned under the header across the screen (anchored to the bell it ran off the left edge, as
+          // the account button sits to its right); sidebar: beside the bell as before.
+          className={`z-50 flex flex-col overflow-hidden rounded-lg border border-border bg-card shadow-xl ${placement === "top" ? "fixed inset-x-3 top-16 max-h-[calc(100dvh-10rem)]" : "absolute left-0 mt-2 w-80 max-w-[calc(100vw-2rem)]"}`}
         >
           <p className="border-b border-border px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Notifications</p>
           {rows.length === 0 ? (
             <p className="px-3 py-4 text-sm text-muted-foreground">No notifications yet. Plan changes, deadlines and player news for your squad will show here.</p>
           ) : (
-            <ul className="divide-y divide-border">
+            <ul className="min-h-0 divide-y divide-border overflow-y-auto">
               {rows.map((n) => (
                 <li key={n.id}>
                   <Link href={`/notifications/${n.id}`} onClick={() => setOpen(false)} className="block px-3 py-2.5 hover:bg-muted/50">
@@ -87,7 +89,7 @@ export function NotificationBell({ placement = "side" }: { placement?: "side" | 
                       {!n.read_at && <span aria-label="unread" className="mr-1.5 inline-block size-2 rounded-full bg-sky-500 align-middle" />}
                       {n.title}
                     </span>
-                    <span className="mt-0.5 line-clamp-2 block text-xs text-muted-foreground">{summary(n)}</span>
+                    <span className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{summary(n)}</span>
                   </Link>
                 </li>
               ))}

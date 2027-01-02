@@ -382,6 +382,12 @@ def _plan_change(sb, uid: str, gw: int) -> tuple[list[str], str] | None:
         return None
     if old == state:
         return None
+    if old.get("chip") == state.get("chip") == "Wildcard" and not STAGE["min"]:
+        # Same Wildcard, a few players different: shown in the app, not pushed (GW20, 2 Jan: five "plan changed" alerts
+        # in a morning, each listing 8 moves). The final-hour checks still report it.
+        _log(sb, uid, "plan", [ref], sent=False)
+        _baseline(sb, uid, gw, state, players)
+        return None
     ids = {i for s in (old, state) for k in ("in", "out", "sq") for i in s[k]} | {old["cap"], state["cap"]} - {None}
     names = {r["fpl_id"]: r["web_name"] for r in sb.table("players").select("fpl_id, web_name").in_("fpl_id", list(ids)).execute().data}
     lines = plan_diff(old, state, lambda i: names.get(i, "none"), {i: p.get("xpn") or 0 for i, p in players.items()})
@@ -475,7 +481,11 @@ def _reasons(old: dict, new: dict, now: dict[int, dict], before: dict, h: int, s
     if moves_changed:
         val = lambda st: sum(now.get(i, {}).get("xph", 0) for i in st["in"]) - sum(now.get(i, {}).get("xph", 0) for i in st["out"])  # noqa: E731
         sw = lambda st: ", ".join(f"{nm(o)} → {nm(i)}" for o, i in zip(st["out"], st["in"])) or "no transfer"  # noqa: E731
-        if sticky and not sticky.get("kept"):
+        if old.get("chip") != new.get("chip"):
+            # A chip change re-plans the whole week: player-by-player sums leave the chip's own value out (GW20, 2 Jan:
+            # "Davis → Mfuni is worth -12.2 pts" for a switch to the Wildcard). Say what changed instead.
+            why.append(f"Chip this GW: {new.get('chip') or 'none'} instead of {old.get('chip') or 'none'}; the plan with it scores more over the plan's weeks")
+        elif sticky and not sticky.get("kept"):
             why.append(f"The new plan scores {sticky['gain']:+.1f} pts more than the old one ({sticky['prev']}) over the plan")
         else:
             d = val(new) - val(old)
