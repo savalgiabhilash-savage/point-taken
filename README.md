@@ -2,7 +2,7 @@
 
 A personal Fantasy Premier League decision tool: FPL + Understat data → a transparent rules-based xPts
 model → a HiGHS MILP optimizer for transfers, captain and chips on your real team, plus news sentiment
-and a grounded Claude assistant. Live at https://pointtakenfpl.com (the app is called Point Taken; the old fpl-selector.vercel.app and point-taken-fpl.vercel.app addresses forward there).
+and a grounded Claude assistant. The app (Point Taken) is at https://app.pointtakenfpl.com; the landing, pricing and legal pages stay on https://pointtakenfpl.com (app pages there, and the old fpl-selector.vercel.app and point-taken-fpl.vercel.app addresses, forward automatically).
 
 **Full reference:** `web/content/architecture.html` (the "Blueprint": architecture, pipeline, every
 formula and parameter, known issues). It is the owner-only Docs tab in the app and a Claude artifact;
@@ -11,8 +11,8 @@ keep it updated with every change (see `CLAUDE.md`).
 ## Stack
 - **web/** — Next.js 16 (App Router) + TypeScript + Tailwind v4 + shadcn/ui + TanStack Table
 - **worker/** — Python (managed by `uv`): ETL, xPts model, predictions/calibration, optimizer, team sync, news
-- **supabase/** — Postgres schema + RLS (`migrations/0001`–`0007`, run in order in the SQL editor)
-- **mobile/** — Expo app (Players + My Team)
+- **supabase/** — Postgres schema + RLS (`migrations/0001`–`0055`, run in order in the SQL editor)
+- **mobile/** — Expo app (iPhone / Android)
 
 ## Setup
 
@@ -45,9 +45,15 @@ npm install
 npm run dev                        # http://localhost:3000/players
 ```
 
+## Model checks
+- Season replay (the gate for any model change): `uv run --directory worker python -m fpl_worker.backtest`
+- ML layer (shadow test only, never shown to users): `uv run --directory worker --group ml python -m fpl_worker.ml_shadow log|score`;
+  candidates ml-v1, ml-live-start and ml-v2 (every factor, incl. club Elo from `fpl_worker/elo.py`), frozen in `worker/models/`.
+
 ## Scheduled refresh
-`.github/workflows/refresh.yml` runs the data pipeline every 2 h (`news.yml` twice a day; `optimize.yml` on
-demand from the web app). It activates once the repo is on GitHub with
+`.github/workflows/refresh.yml` runs the data pipeline every 2 h, started by Supabase pg_cron (it also saves the
+top-1,000 and top-10,000 ownership once per GW); `deadline.yml` runs before each deadline (with the ML shadow log);
+`news.yml` twice a day; `optimize.yml` on demand from the web app. It activates once the repo is on GitHub with
 `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` set as Actions secrets.
 
 ## Notes
