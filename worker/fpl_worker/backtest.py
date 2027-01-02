@@ -133,6 +133,9 @@ def predict_gw(df: pd.DataFrame, g: int, season: str, team_list: list[dict], pro
                   "mprof": model.minutes_profile([h for h in hist if h["age"] < model.MINUTES_WINDOW],
                                                  last["minutes"] if last else None,
                                                  form_model.prior_start(pri, price) if not last else None)}
+        back = model.back_ramp(hist)  # as model.py: back-from-injury floor on the start rate
+        if back:
+            player["mprof"]["start_rate"] = max(player["mprof"]["start_rate"], back["floor"])
         opp = id_to_name[int(r.opponent_team)]
         h, a = (r.team, opp) if r.was_home else (opp, r.team)
         lam_h, lam_a = team_model.blend(context_model.motivation(*team_model.model_goals(strengths, h, a),
@@ -374,7 +377,16 @@ def main() -> None:
     parser.add_argument("--refresh-current", action="store_true",
                         help="rebuild the last season's files from the FPL API first (the vaastav repo lags)")
     parser.add_argument("--tag", help="add to the report name, so a test run doesn't overwrite the day's baseline")
+    parser.add_argument("--set", nargs="*", default=[], metavar="MODULE.NAME=VALUE",
+                        help="override a setting for this run, e.g. model.RETURN_BACK_GAMES=4 team_model.FORM_WEIGHT=0.3")
     args = parser.parse_args()
+    mods = {"model": model, "team_model": team_model, "form_model": form_model, "context_model": context_model}
+    for kv in args.set:
+        k, v = kv.split("=", 1)
+        mod, name = k.split(".", 1)
+        assert hasattr(mods[mod], name), k
+        setattr(mods[mod], name, json.loads(v))
+        print(f"  set {k} = {v}")
     if args.refresh_current:
         fpl_history.build_current_season(args.seasons[-1])
 

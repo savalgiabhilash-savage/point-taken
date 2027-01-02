@@ -38,6 +38,11 @@ FIT_ITERATIONS = 40
 # one 5-xG game can't define a team's attack for months. None = off.
 XG_CAP: float | None = 3.0   # tuned on 2023-24 (2.0-3.0 tested; RMSE unchanged, 3.0 best top-20 / captain)
 XG_OVER = 0.5
+# Hot / cold run (2027-01-02, Chelsea GW13-18 +19% over projections vs the league's +3%): strengths are a blend of the
+# usual fit and one with a short half-life, so a run of form moves a team faster while the long fit still anchors it.
+# 0 = off (the usual fit only).
+FORM_WEIGHT = 0.0
+FORM_HALF_LIFE_DAYS = 30.0
 
 # football-data.co.uk names that differ from FPL's; others match exactly or as a prefix
 # ("Coventry" -> "Coventry City"), which FPL uses for some seasons' promoted clubs but not others.
@@ -54,6 +59,18 @@ def _damp(x: float) -> float:
 
 
 def fit(matches: list[dict], ref: datetime, teams: list[str], promoted: set[str] | None = None) -> dict:
+    """The strengths from _fit, blended with a short-half-life fit by FORM_WEIGHT (hot / cold runs)."""
+    s = _fit(matches, ref, teams, promoted, HALF_LIFE_DAYS)
+    if not FORM_WEIGHT:
+        return s
+    f = _fit(matches, ref, teams, promoted, FORM_HALF_LIFE_DAYS)
+    w = FORM_WEIGHT
+    return {"mu": s["mu"], "home": s["home"],
+            "att": {t: (1 - w) * s["att"][t] + w * f["att"][t] for t in s["att"]},
+            "def": {t: (1 - w) * s["def"][t] + w * f["def"][t] for t in s["def"]}}
+
+
+def _fit(matches: list[dict], ref: datetime, teams: list[str], promoted: set[str] | None, half_life: float) -> dict:
     """matches: {home, away, hxg, axg, date (datetime)}; returns {mu, home, att: {team}, def: {team}}.
 
     Fitted by alternating closed-form updates (each team's attack = its weighted xG created divided by
@@ -65,7 +82,7 @@ def fit(matches: list[dict], ref: datetime, teams: list[str], promoted: set[str]
     for m in matches:
         age = max(0.0, (ref - m["date"]).total_seconds() / 86400.0)
         hx, ax = _damp(float(m["hxg"])), _damp(float(m["axg"]))
-        rows.append((m["home"], m["away"], hx, ax, 0.5 ** (age / HALF_LIFE_DAYS)))
+        rows.append((m["home"], m["away"], hx, ax, 0.5 ** (age / half_life)))
 
     att = {t: prior[t]["att"] for t in teams}
     dfn = {t: prior[t]["def"] for t in teams}

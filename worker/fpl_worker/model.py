@@ -108,6 +108,15 @@ FK_XG90 = 0.02           # extra xG per 90 for the main direct free-kick taker
 RETURN_RAMP = 0.7        # first games back: this share of his pre-absence start rate
 RETURN_MIN_ABSENT = 2    # consecutive club games missed to count as an absence
 RETURN_PRE_RATE = 0.6    # ...by a player who was starting at least this often before it
+# Back from injury (2027-01-02, João Pedro GW16-18): RETURN_RAMP above only applies while he is still out (FPL flag
+# clear, no minutes yet) and is live-only. Once he has played again, his recent absence still drags the recency-weighted
+# start rate down (João Pedro: 1 start in 5 games -> 23% to start in GW20 after starting GW1-7). For his first
+# RETURN_BACK_GAMES club games back, a regular starter (RETURN_PRE_RATE+ before the absence) who played in the latest
+# game keeps at least RETURN_BACK_START of his pre-absence start rate, rising RETURN_BACK_STEP per game back.
+# Backtestable (needs only minutes). 0 = off.
+RETURN_BACK_GAMES = 0
+RETURN_BACK_START = 0.6
+RETURN_BACK_STEP = 0.1
 LINEUP_TARGET = {True: 0.92, False: 0.10}  # start chance when named / left out of a predicted XI
 # "lineup" = named in a predicted XI, "lineup_out" = left out (R5a, 2026-12-31): one shared weight over-penalised likely
 # starters left out (likely starters left out, GW6-17: start chance 0.49, 0.62 actually started) while it under-used being
@@ -588,6 +597,30 @@ def return_ramp(hist: list[dict], player: dict) -> dict | None:
     return {"base": round(base, 3), "ramp": round(pre * RETURN_RAMP, 3), "absent": absent}
 
 
+def back_ramp(hist: list[dict]) -> dict | None:
+    """RETURN_BACK_*: {pre, back, floor} for a regular starter in his first club games back from an absence, else None."""
+    if not RETURN_BACK_GAMES:
+        return None
+    games = sorted((h for h in hist if h["games"]), key=lambda h: h["age"])
+    if not games or games[0]["minutes"] <= 0:
+        return None  # not in the latest game: still out (RETURN_RAMP's case) or dropped
+    k = next((i for i in range(len(games)) if all(g["minutes"] == 0 for g in games[i:i + RETURN_MIN_ABSENT])
+              and len(games[i:i + RETURN_MIN_ABSENT]) == RETURN_MIN_ABSENT), None)
+    if k is None or k > RETURN_BACK_GAMES:
+        return None
+    absent = k
+    while absent < len(games) and games[absent]["minutes"] == 0:
+        absent += 1
+    shift = games[absent]["age"] if absent < len(games) else None
+    if shift is None:
+        return None
+    before = [dict(h, age=h["age"] - shift) for h in games[absent:] if h["age"] - shift < MINUTES_WINDOW]
+    pre = minutes_profile(before, None)["start_rate"] if before else 0.0
+    if pre < RETURN_PRE_RATE:
+        return None
+    return {"pre": round(pre, 3), "back": k, "floor": round(pre * min(1.0, RETURN_BACK_START + RETURN_BACK_STEP * (k - 1)), 3)}
+
+
 def _load_form(sb) -> dict[int, float]:
     """Preseason (World Cup) form multipliers by fpl_id (form.py). Empty (=> no change) if the table
     isn't there yet. A small, bounded nudge to attacking output until the domestic season starts."""
@@ -832,6 +865,9 @@ def run(sb, horizon: int = 5, dry_run: bool = False) -> None:
         ret = return_ramp(hist, p)
         if ret:
             p["mprof"]["start_rate"] += FACTOR_WEIGHTS["return"] * (ret["ramp"] - ret["base"])
+        back = back_ramp(hist)
+        if back:
+            p["mprof"]["start_rate"] = max(p["mprof"]["start_rate"], back["floor"])
         e = elem.get(p["fpl_id"], {})
         extras = {"pen": e.get("penalties_order") == 1, "corner": e.get("corners_and_indirect_freekicks_order") == 1,
                   "fk": e.get("direct_freekicks_order") == 1, "lam_avg": lam_avg}
@@ -852,7 +888,7 @@ def run(sb, horizon: int = 5, dry_run: bool = False) -> None:
             "xg_share": round(prof["xg_share"], 3), "xa_share": round(prof["xa_share"], 3),
             "bonus90": round(prof["bonus90"], 3), "dc90": round(prof["dc90"], 2),
             "own": round(own, 3), "net": round(net, 4),
-            "return": ret, "manager_reset": ra is not None,
+            "return": ret, "back": back, "manager_reset": ra is not None,
             # Last-game signal (LAST_GAME_SHIFT) and his minutes in it: the web's benching-risk chip names the reason.
             "last_game": p["mprof"]["last_game"],
             "last_mins": next((h["minutes"] for h in recent_hist if h["age"] == 0), None),
