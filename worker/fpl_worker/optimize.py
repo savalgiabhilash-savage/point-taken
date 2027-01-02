@@ -2258,42 +2258,51 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
             HIT_COST = 4
 
     prev = None if CAPTURE.get("on") or TEST.get("rival") else _prev_week0(sb, user_id, gws[0], synced_ids, confirmed, dials)
-    global PREV_CHIP0
-    PREV_CHIP0 = (prev[1].get("chip") or "") if prev else None
-    try:
-        path_res = solve(xp_by_gw, dials)
-    finally:
-        PREV_CHIP0 = None
-    if prev and (path_res["path"][0].get("chip") or "") != (prev[1].get("chip") or ""):
-        print(f"  sticky chip: GW{gws[0]} {prev[1].get('chip') or 'no chip'} -> {path_res['path'][0].get('chip') or 'no chip'} "
-              f"(beat the last plan by more than {STICKY_MARGIN})")
-    # Sticky plan: if the last plan for this GW (same squad and choices) asked for different moves this week, value it
-    # on today's projections with its week-0 squad fixed, and keep it unless the new plan beats it by STICKY_MARGIN.
-    # "sticky" records what happened so the web and the alert can say why the plan changed (or that it held).
-    sticky = None
-    if prev:
-        target, pstep = prev
-        new0 = path_res["path"][0]
-        mv = lambda st: ({m["fpl_id"] for m in st.get("in") or []}, {m["fpl_id"] for m in st.get("out") or []})  # noqa: E731
-        if mv(new0) != mv(pstep) and (new0.get("chip") or None) == (pstep.get("chip") or None):
-            have = {u["fpl_id"] for u in universe}
-            universe += [p for p in pool if p["fpl_id"] in target - have]
-            if target <= {u["fpl_id"] for u in universe}:
-                old = _with_fix0(target, lambda: solve(xp_by_gw, dials))
-                if old is not None:
-                    gain = round(path_res["objective"] - old["objective"], 2)
-                    swaps = lambda st: ", ".join(f"{o['web_name']} → {i['web_name']}" for o, i in zip(st["out"], st["in"])) or "no transfer"  # noqa: E731
-                    # Whose projection moved since the last plan (the reason the advice changed), biggest first.
-                    moved = sorted(({"name": m["web_name"], "was": round(m.get("xp5") or 0, 1),
-                                     "now": round(xp5_by_id.get(m["fpl_id"], 0.0), 1)}
-                                    for m in (pstep.get("in") or []) + (pstep.get("out") or []) + (new0.get("in") or []) + (new0.get("out") or [])),
-                                   key=lambda d: -abs(d["now"] - d["was"]))
-                    moved = [d for i, d in enumerate(moved) if abs(d["now"] - d["was"]) >= 0.5 and d["name"] not in {x["name"] for x in moved[:i]}][:3]
-                    sticky = {"gain": gain, "prev": swaps(pstep), "new": swaps(new0), "kept": gain < (STICKY_MARGIN_WC if new0.get("chip") == "Wildcard" else STICKY_MARGIN), "moved": moved}
-                    if sticky["kept"]:
-                        path_res = old
-                    print(f"  sticky: last plan {sticky['prev']} vs new {sticky['new']}: new is {gain:+.2f} "
-                          f"-> {'kept the last plan' if sticky['kept'] else 'changed'}")
+
+    def sticky_solve(values: dict, style_dials: dict) -> tuple[dict, dict | None]:
+        """solve() held to the last plan for this GW: its chip (PREV_CHIP0) and its week-0 squad (FIX0) stay unless the
+        new plan beats them by the sticky margins. Used for the style's plan and for the Balanced plan, since either can
+        be the one shown (2 Jan: a style that cost more than STYLE_MARGIN fell back to a Balanced plan solved without
+        holding, so the Wildcard squad still reshuffled every refresh)."""
+        global PREV_CHIP0
+        PREV_CHIP0 = (prev[1].get("chip") or "") if prev else None
+        try:
+            res = solve(values, style_dials)
+        finally:
+            PREV_CHIP0 = None
+        if prev and (res["path"][0].get("chip") or "") != (prev[1].get("chip") or ""):
+            print(f"  sticky chip: GW{gws[0]} {prev[1].get('chip') or 'no chip'} -> {res['path'][0].get('chip') or 'no chip'} "
+                  f"(beat the last plan by more than {STICKY_MARGIN})")
+        # Sticky plan: if the last plan for this GW (same squad and choices) asked for different moves this week, value
+        # it on today's projections with its week-0 squad fixed, and keep it unless the new plan beats it by
+        # STICKY_MARGIN. "sticky" records what happened so the web and the alert can say why the plan changed (or held).
+        sticky = None
+        if prev:
+            target, pstep = prev
+            new0 = res["path"][0]
+            mv = lambda st: ({m["fpl_id"] for m in st.get("in") or []}, {m["fpl_id"] for m in st.get("out") or []})  # noqa: E731
+            if mv(new0) != mv(pstep) and (new0.get("chip") or None) == (pstep.get("chip") or None):
+                have = {u["fpl_id"] for u in universe}
+                universe.extend(p for p in pool if p["fpl_id"] in target - have)
+                if target <= {u["fpl_id"] for u in universe}:
+                    old = _with_fix0(target, lambda: solve(values, style_dials))
+                    if old is not None:
+                        gain = round(res["objective"] - old["objective"], 2)
+                        swaps = lambda st: ", ".join(f"{o['web_name']} → {i['web_name']}" for o, i in zip(st["out"], st["in"])) or "no transfer"  # noqa: E731
+                        # Whose projection moved since the last plan (the reason the advice changed), biggest first.
+                        moved = sorted(({"name": m["web_name"], "was": round(m.get("xp5") or 0, 1),
+                                         "now": round(xp5_by_id.get(m["fpl_id"], 0.0), 1)}
+                                        for m in (pstep.get("in") or []) + (pstep.get("out") or []) + (new0.get("in") or []) + (new0.get("out") or [])),
+                                       key=lambda d: -abs(d["now"] - d["was"]))
+                        moved = [d for i, d in enumerate(moved) if abs(d["now"] - d["was"]) >= 0.5 and d["name"] not in {x["name"] for x in moved[:i]}][:3]
+                        sticky = {"gain": gain, "prev": swaps(pstep), "new": swaps(new0), "kept": gain < (STICKY_MARGIN_WC if new0.get("chip") == "Wildcard" else STICKY_MARGIN), "moved": moved}
+                        if sticky["kept"]:
+                            res = old
+                        print(f"  sticky: last plan {sticky['prev']} vs new {sticky['new']}: new is {gain:+.2f} "
+                              f"-> {'kept the last plan' if sticky['kept'] else 'changed'}")
+        return res, sticky
+
+    path_res, sticky = sticky_solve(xp_by_gw, dials)
     profile = risk.label(dials)
     risk_info = {"profile": profile, "dials": dials}
     if not plain:
@@ -2303,7 +2312,7 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
         if RULES.get("captain"):  # a Lab captain rule is not part of the style: keep it for Balanced too
             RULES["capv"] = style_capv
         try:
-            bal = solve(xp_true, risk.dials_of("balanced"))
+            bal, bal_sticky = sticky_solve(xp_true, risk.dials_of("balanced"))
         finally:
             RULES["capv"] = style_capv
             if style_capv is None:
@@ -2326,7 +2335,7 @@ def _run_plan(sb, user_id="me", horizon=None, profile=None) -> None:
             # Points first: the style would give up clear points, so the Balanced plan is the plan (its chips, Free
             # Hit team and XI), and everything after this works in plain expected points.
             print(f"  {profile} profile gives up more than {STYLE_MARGIN} xPts a GW: using the Balanced plan")
-            path_res, xp_by_gw, plain = bal, xp_true, True
+            path_res, xp_by_gw, plain, sticky = bal, xp_true, True, bal_sticky
             if not RULES.get("captain"):
                 RULES.pop("capv", None)
     # Chase a rival (chase.py): on top of the plan above, when the user has chosen a rival to pass.
