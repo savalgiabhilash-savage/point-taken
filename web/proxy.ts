@@ -17,9 +17,7 @@ export async function proxy(request: NextRequest) {
   if (OLD_HOSTS.includes(host)) to = isMarketing(path) ? MAIN_HOST : APP_HOST;
   else if (!onBoth(path) && host === MAIN_HOST && !isMarketing(path) && !native) to = APP_HOST;
   else if (!onBoth(path) && host === APP_HOST && isMarketing(path) && path !== "/") to = MAIN_HOST;
-  // The app host's front door when signed out (no Supabase session cookie): the landing page. Signed in, app/page.tsx
-  // sends it to /team.
-  else if (host === APP_HOST && path === "/" && !request.cookies.getAll().some((c) => c.name.startsWith("sb-") && c.name.includes("auth-token"))) to = MAIN_HOST;
+  // app.pointtakenfpl.com/ stays on the app host: app/page.tsx sends it to My Team (signed in) or sign-in.
   if (to) {
     const url = request.nextUrl.clone();
     url.host = to;

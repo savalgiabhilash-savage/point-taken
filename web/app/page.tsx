@@ -59,13 +59,18 @@ export const JSON_LD = {
   ],
 };
 
-// Signed-in users go straight to the app; visitors (and search engines) get the landing page.
+// pointtakenfpl.com/ is always the landing page, signed in or not. app.pointtakenfpl.com/ is the app's front door:
+// signed in → My Team, signed out → sign-in (lib/hosts.ts). Phone app builds from before the move (user agent
+// PointTakenApp/...) still load pointtakenfpl.com, so they keep going straight to My Team when signed in.
 export default async function Home() {
-  const sb = await createServerSupabase();
-  const { data } = await sb.auth.getUser();
-  if (data.user) redirect("/team");
-  // The app host's front door: signed out → the landing page on pointtakenfpl.com (lib/hosts.ts).
-  if ((await headers()).get("host") === APP_HOST) redirect(MAIN_SITE);
+  const h = await headers();
+  const onApp = h.get("host") === APP_HOST;
+  if (onApp || /PointTakenApp\//.test(h.get("user-agent") ?? "")) {
+    const sb = await createServerSupabase();
+    const { data } = await sb.auth.getUser();
+    if (data.user) redirect("/team");
+    if (onApp) redirect("/login");
+  }
   const showcase = await loadShowcase();
   return (
     <>
