@@ -80,6 +80,12 @@ jobs:
         continue-on-error: true
         run: uv run python -m fpl_worker.experts --top
 
+      # 8b) Top 10,000 ownership (migration 0055): picks only, once per GW after its deadline; skips when saved.
+      - name: Top 10,000 ownership
+        continue-on-error: true
+        timeout-minutes: 30
+        run: uv run python -m fpl_worker.experts --top10k
+
       # 9) Team-name search index (migration 0049): once a day, the overall top 10,000 and users' mini-leagues.
       - name: Team-name index
         continue-on-error: true

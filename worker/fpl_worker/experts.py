@@ -9,6 +9,11 @@
           points            = per GW, the average points net of hits of these same managers (Scoreboard)
         Skips a GW already saved (--force redoes it). About 3,000 FPL calls, 6 at a time, a few minutes.
 
+--top10k  Once per gameweek, after its deadline: the picks (only) of FPL's overall top 10,000 (pages 1-200), saved to
+        top_ownership (migration 0055) as counts plus effective ownership (eo = average multiplier: captain 2, triple
+        captain 3, bench 0), for template / differential analysis and later as a model input. No individual team is
+        stored. About 10,200 FPL calls, 6 at a time; skips a GW already saved.
+
 --tips  Twice a day (news workflow): each curated creator's YouTube feed (web/lib/influencers.json, channel IDs).
         New videos from the last 10 days: Claude Haiku reads the title and description and returns the picks it states
         (buy, sell, captain, chip, hold, avoid; players only discussed as options are 'consider'). Player names are matched to FPL ids. Only the title, link, picks and a
@@ -122,6 +127,51 @@ def build_top(sb, force: bool = False, pages: int = TOP_PAGES, dry_run: bool = F
         return
     sb.table("top_crowd").upsert(row, on_conflict="gw").execute()
     print(f"top: saved GW{gw} from {n} managers, {len(keep)} players")
+
+
+def build_top10k(sb, force: bool = False, pages: int = 200, dry_run: bool = False) -> None:
+    with httpx.Client(base_url=FPL, headers={"User-Agent": UA, "Accept": "application/json"}, timeout=20) as c:
+        gw = current_gw(c)
+        if not gw:
+            print("top10k: no current GW (pre-season)")
+            return
+        if not force and not dry_run and sb.table("top_ownership").select("gw").eq("gw", gw).execute().data:
+            print(f"top10k: GW{gw} already saved")
+            return
+        entries: list[int] = []
+        for page in range(1, pages + 1):
+            s = _get(c, f"leagues-classic/{TOP_LEAGUE}/standings/?page_standings={page}")
+            entries += [r["entry"] for r in ((s or {}).get("standings") or {}).get("results", [])]
+        print(f"top10k: GW{gw}, {len(entries)} managers")
+        with ThreadPoolExecutor(WORKERS) as ex:
+            got = list(ex.map(lambda e: _get(c, f"entry/{e}/event/{gw}/picks/"), entries))
+    picks: dict[int, dict] = {}
+    chips: dict[str, int] = {}
+    n = 0
+    for pk in got:
+        if not pk:
+            continue
+        n += 1
+        for k in pk.get("picks", []):
+            r = picks.setdefault(k["element"], {"id": k["element"], "own": 0, "start": 0, "cap": 0, "mult": 0})
+            m = k.get("multiplier", 0)
+            r["own"] += 1
+            r["start"] += 1 if m > 0 else 0
+            r["cap"] += 1 if k.get("is_captain") else 0
+            r["mult"] += m
+        if pk.get("active_chip"):
+            chips[pk["active_chip"]] = chips.get(pk["active_chip"], 0) + 1
+    if n < len(entries) * 0.8:
+        print(f"top10k: only {n} of {len(entries)} managers answered; not saved")
+        return
+    keep = sorted(({**{k: v for k, v in p.items() if k != "mult"}, "eo": round(p["mult"] / n, 4)} for p in picks.values()),
+                  key=lambda p: -p["own"])
+    row = {"gw": gw, "sample": n, "picks": keep, "chips": chips}
+    if dry_run:
+        print(json.dumps({**row, "picks": keep[:8]})[:1500])
+        return
+    sb.table("top_ownership").upsert(row, on_conflict="gw").execute()
+    print(f"top10k: saved GW{gw} from {n} managers, {len(keep)} players")
 
 
 # -- creators' tips ------------------------------------------------------------
@@ -279,6 +329,7 @@ def build_tips(sb, dry_run: bool = False) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description="Follow the experts: top-1,000 snapshot and creators' tips.")
     ap.add_argument("--top", action="store_true")
+    ap.add_argument("--top10k", action="store_true")
     ap.add_argument("--tips", action="store_true")
     ap.add_argument("--force", action="store_true", help="--top: redo this GW")
     ap.add_argument("--dry-run", action="store_true", help="read and print, don't save")
@@ -288,6 +339,8 @@ def main() -> None:
     sb = get_client()
     if a.top:
         build_top(sb, force=a.force, pages=a.pages, dry_run=a.dry_run)
+    if a.top10k:
+        build_top10k(sb, force=a.force, dry_run=a.dry_run)
     if a.tips:
         build_tips(sb, dry_run=a.dry_run)
 

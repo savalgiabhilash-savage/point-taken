@@ -53,6 +53,9 @@ COLUMNS = ("flag_chance", "flag_injured", "flag_doubt", "flag_susp", "flag_away"
            "back_flagged", "yellows_season", "one_from_ban", "derby", "opp_big_six", "team_big_six",
            "tournament_window", "table_pos", "table_pts", "pts_from_4th", "pts_from_drop", "opp_table_pos",
            "opp_table_pts", "opp_pts_from_4th", "opp_pts_from_drop", "ref_cards", "w_temp", "w_rain", "w_wind")
+# Added 2027-01-02 (data-source council): club Elo from results (elo.py) and away travel.
+NEW_COLUMNS = ("elo", "opp_elo", "elo_diff", "elo_win_p", "travel_km", "opp_travel_km")
+COLUMNS = COLUMNS + NEW_COLUMNS
 
 
 def _team_names(season: str) -> dict[int, str]:
@@ -253,6 +256,21 @@ def weather_features(season: str, tf: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(out, columns=["fixture", "w_temp", "w_rain", "w_wind"])
 
 
+def elo_travel_features(season: str, tf: pd.DataFrame) -> pd.DataFrame:
+    """Per team per round: Elo before the deadline, and km travelled to the (first) fixture by each side."""
+    from fpl_worker import elo
+    names = _team_names(season)
+    e = elo.features(season, tf, names)
+    first = tf.dropna(subset=["kickoff"]).sort_values("kickoff").groupby(["team_id", "round"], as_index=False).first()
+    rows = []
+    for x in first.itertuples():
+        me, opp = STADIUMS.get(names.get(int(x.team_id))), STADIUMS.get(names.get(int(x.opp)))
+        km = elo.travel_km(me, opp) if me and opp else float("nan")
+        rows.append((int(x.team_id), int(x.round), 0.0 if x.was_home else km, km if x.was_home else 0.0))
+    t = pd.DataFrame(rows, columns=["team_id", "round", "travel_km", "opp_travel_km"])
+    return t.merge(e, on=["team_id", "round"], how="left")
+
+
 def extra_features(season: str, pg: pd.DataFrame, tf: pd.DataFrame) -> pd.DataFrame:
     names = _team_names(season)
     base = pg[["element", "round", "team_id", "opponent_team", "kickoff"]].copy()
@@ -279,4 +297,5 @@ def extra_features(season: str, pg: pd.DataFrame, tf: pd.DataFrame) -> pd.DataFr
         fx = tf[["fixture", "team_id", "round", "kickoff"]].sort_values("kickoff").groupby(["team_id", "round"], as_index=False).first()
         fx = fx.merge(wf, on="fixture", how="left")[["team_id", "round", "w_temp", "w_rain", "w_wind"]]
         f = f.merge(fx, on=["team_id", "round"], how="left")
+    f = f.merge(elo_travel_features(season, tf), on=["team_id", "round"], how="left")
     return f.drop(columns=["team_id", "opponent_team"])
