@@ -56,6 +56,9 @@ type Why = {
   net?: number;
   price?: { net: number; pressure: number; p_rise: number; p_fall: number };
   return?: { base: number; ramp: number; absent: number } | null;
+  // Notes only (model.py back_ramp / _team_runs): never part of the projection.
+  back?: { pre: number; back: number; floor: number } | null;
+  team_run?: { ratio: number; league: number; gws: number; from: number; to: number } | null;
   manager_reset?: boolean;
   setpieces?: { pen: boolean; corner: boolean; fk: boolean };
   xg90?: number; // older projections (before the role-share model)
@@ -194,6 +197,8 @@ export async function buildInsight(playerId: number): Promise<Insight | null> {
         `Started ${why.recent_starts} of his club's last ${why.recent_games} games (${why.recent_minutes} min)`,
       );
     mins.push(`Start rate from recent games: ${pct(why.start_rate)} (recent games count most)`);
+    if (why.back)
+      mins.push(`Note: ${why.back.back} game${why.back.back === 1 ? "" : "s"} back from an absence; he started ${pct(why.back.pre)} of games before it. The start chance above still counts the missed games, so it may be understated (a fix for this lost points on our season replay, so it's a note, not a change)`);
     if (why.return)
       mins.push(`Back from a ${why.return.absent}-game absence: start rate eased back to ${pct(why.return.ramp)} (was ${pct(why.return.base)} from the missed games)`);
     if (c.lineup)
@@ -382,6 +387,12 @@ function keyFacts(pos: string, rows: ProjRow[], next: ProjRow | null, c: Comp, r
       else add(0.45, "watch", `Started ${st} of his club's last ${g} games`);
     }
     if (why.return) add(0.7, "watch", `Back from a ${why.return.absent}-game absence: may be eased in`);
+    if (why.back)
+      add(0.75, "info", `Note: ${why.back.back} game${why.back.back === 1 ? "" : "s"} back from injury; started ${pct(why.back.pre)} before it, so his start chance may be understated`);
+    if (why.team_run) {
+      const d = Math.round((why.team_run.ratio - why.team_run.league) * 100);
+      add(0.6, "info", `Note: his club's players scored ${Math.abs(d)}% ${d > 0 ? "above" : "below"} our projections in GW${why.team_run.from}-${why.team_run.to} (league: ${Math.round((why.team_run.league - 1) * 100)}%). Short runs like this haven't predicted the next games in our replay, so the projection doesn't move`);
+    }
     if (why.manager_reset) add(0.5, "watch", "New manager: his place in the team may change");
     if (why.xg_share != null) {
       if (why.xg_share >= 0.2) add(Math.min(1, why.xg_share * 3), "good", `His team's main goal threat: takes ${pct(why.xg_share)} of their chances`);

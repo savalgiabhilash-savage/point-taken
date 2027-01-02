@@ -117,6 +117,13 @@ RETURN_PRE_RATE = 0.6    # ...by a player who was starting at least this often b
 RETURN_BACK_GAMES = 0
 RETURN_BACK_START = 0.6
 RETURN_BACK_STEP = 0.1
+# Player page notes (advisory; never change a projection). BACK_NOTE_GAMES: how long after a return back_ramp is reported
+# as "start chance may be understated". TEAM_RUN_*: a club whose players beat / missed our projections over the last
+# TEAM_RUN_GWS scored GWs by TEAM_RUN_GAP more than the league did (H6: not predictive enough to model, worth showing).
+BACK_NOTE_GAMES = 4
+TEAM_RUN_GWS = 6
+TEAM_RUN_MIN_GWS = 4
+TEAM_RUN_GAP = 0.2
 LINEUP_TARGET = {True: 0.92, False: 0.10}  # start chance when named / left out of a predicted XI
 # "lineup" = named in a predicted XI, "lineup_out" = left out (R5a, 2026-12-31): one shared weight over-penalised likely
 # starters left out (likely starters left out, GW6-17: start chance 0.49, 0.62 actually started) while it under-used being
@@ -597,16 +604,18 @@ def return_ramp(hist: list[dict], player: dict) -> dict | None:
     return {"base": round(base, 3), "ramp": round(pre * RETURN_RAMP, 3), "absent": absent}
 
 
-def back_ramp(hist: list[dict]) -> dict | None:
-    """RETURN_BACK_*: {pre, back, floor} for a regular starter in his first club games back from an absence, else None."""
-    if not RETURN_BACK_GAMES:
+def back_ramp(hist: list[dict], within: int | None = None) -> dict | None:
+    """RETURN_BACK_*: {pre, back, floor} for a regular starter in his first `within` (default RETURN_BACK_GAMES) club
+    games back from an absence, else None."""
+    within = RETURN_BACK_GAMES if within is None else within
+    if not within:
         return None
     games = sorted((h for h in hist if h["games"]), key=lambda h: h["age"])
     if not games or games[0]["minutes"] <= 0:
         return None  # not in the latest game: still out (RETURN_RAMP's case) or dropped
     k = next((i for i in range(len(games)) if all(g["minutes"] == 0 for g in games[i:i + RETURN_MIN_ABSENT])
               and len(games[i:i + RETURN_MIN_ABSENT]) == RETURN_MIN_ABSENT), None)
-    if k is None or k > RETURN_BACK_GAMES:
+    if k is None or k > within:
         return None
     absent = k
     while absent < len(games) and games[absent]["minutes"] == 0:
@@ -619,6 +628,37 @@ def back_ramp(hist: list[dict]) -> dict | None:
     if pre < RETURN_PRE_RATE:
         return None
     return {"pre": round(pre, 3), "back": k, "floor": round(pre * min(1.0, RETURN_BACK_START + RETURN_BACK_STEP * (k - 1)), 3)}
+
+
+def _team_runs(sb, players: list[dict], next_gw: int) -> dict[int, dict]:
+    """{team_id: {ratio, league, gws}} for clubs whose players scored TEAM_RUN_GAP+ more (or less) against our own
+    predictions (prediction_log) than the league did over the last TEAM_RUN_GWS scored GWs. Player page note only."""
+    try:
+        rows = db.fetch_all(lambda: sb.table("prediction_log").select("gw, player_id, predicted_xp, actual_pts")
+                            .eq("scored", True).gte("gw", next_gw - TEAM_RUN_GWS), "gw")
+    except Exception:  # noqa: BLE001
+        return {}
+    team_of = {p["fpl_id"]: p["team_id"] for p in players}
+    tot: dict = {}
+    gws: dict = {}
+    for r in rows:
+        t = team_of.get(r["player_id"])
+        if t is None:
+            continue
+        a = tot.setdefault(t, [0.0, 0.0])
+        a[0] += float(r["predicted_xp"] or 0)
+        a[1] += float(r["actual_pts"] or 0)
+        gws.setdefault(t, set()).add(r["gw"])
+    pred, act = sum(v[0] for v in tot.values()), sum(v[1] for v in tot.values())
+    if not pred:
+        return {}
+    league = act / pred
+    out = {}
+    for t, (pr, ac) in tot.items():
+        if pr and len(gws[t]) >= TEAM_RUN_MIN_GWS and abs(ac / pr - league) >= TEAM_RUN_GAP:
+            out[t] = {"ratio": round(ac / pr, 2), "league": round(league, 2), "gws": len(gws[t]),
+                      "from": min(gws[t]), "to": max(gws[t])}
+    return out
 
 
 def _load_form(sb) -> dict[int, float]:
@@ -839,6 +879,7 @@ def run(sb, horizon: int = 5, dry_run: bool = False) -> None:
     lineup = {r["player_id"]: (bool(r["predicted"]), float(r["confidence"] or 0)) for r in lineup_rows}
     reset_age = _manager_reset_ages(_load_table(sb, "team_context", "team_id, manager_changed_at"), fixtures)
     lam_avg = sum(base_for.values()) / len(base_for)
+    team_run = _team_runs(sb, players, next_gw)
     news = _load_news(sb)
     now = datetime.now(timezone.utc)
 
@@ -865,8 +906,8 @@ def run(sb, horizon: int = 5, dry_run: bool = False) -> None:
         ret = return_ramp(hist, p)
         if ret:
             p["mprof"]["start_rate"] += FACTOR_WEIGHTS["return"] * (ret["ramp"] - ret["base"])
-        back = back_ramp(hist)
-        if back:
+        back = back_ramp(hist, max(RETURN_BACK_GAMES, BACK_NOTE_GAMES))  # also the player page note
+        if back and RETURN_BACK_GAMES and back["back"] <= RETURN_BACK_GAMES:
             p["mprof"]["start_rate"] = max(p["mprof"]["start_rate"], back["floor"])
         e = elem.get(p["fpl_id"], {})
         extras = {"pen": e.get("penalties_order") == 1, "corner": e.get("corners_and_indirect_freekicks_order") == 1,
@@ -888,7 +929,7 @@ def run(sb, horizon: int = 5, dry_run: bool = False) -> None:
             "xg_share": round(prof["xg_share"], 3), "xa_share": round(prof["xa_share"], 3),
             "bonus90": round(prof["bonus90"], 3), "dc90": round(prof["dc90"], 2),
             "own": round(own, 3), "net": round(net, 4),
-            "return": ret, "back": back, "manager_reset": ra is not None,
+            "return": ret, "back": back, "team_run": team_run.get(p["team_id"]), "manager_reset": ra is not None,
             # Last-game signal (LAST_GAME_SHIFT) and his minutes in it: the web's benching-risk chip names the reason.
             "last_game": p["mprof"]["last_game"],
             "last_mins": next((h["minutes"] for h in recent_hist if h["age"] == 0), None),
