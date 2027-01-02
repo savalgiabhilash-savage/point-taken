@@ -17,7 +17,7 @@ All are point-in-time (known before the gameweek's deadline) and computed per (e
 from __future__ import annotations
 
 import json
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import httpx
@@ -213,6 +213,23 @@ def _weather(team: str, start: date, end: date) -> pd.DataFrame | None:
     return d
 
 
+def _forecast(team: str) -> pd.DataFrame | None:
+    """Open-Meteo forecast (last 5 days + next 16) for fixtures the archive doesn't have yet (live shadow log)."""
+    if team not in STADIUMS:
+        return None
+    lat, lon = STADIUMS[team]
+    try:
+        r = httpx.get("https://api.open-meteo.com/v1/forecast",
+                      params={"latitude": lat, "longitude": lon, "past_days": 5, "forecast_days": 16,
+                              "hourly": "temperature_2m,precipitation,wind_speed_10m", "timezone": "UTC"}, timeout=60)
+        r.raise_for_status()
+        h = r.json()["hourly"]
+    except Exception:  # noqa: BLE001 — weather is optional
+        return None
+    return pd.DataFrame({"t": pd.to_datetime(h["time"], utc=True), "temp": h["temperature_2m"],
+                         "rain": h["precipitation"], "wind": h["wind_speed_10m"]})
+
+
 def weather_features(season: str, tf: pd.DataFrame) -> pd.DataFrame:
     names = _team_names(season)
     home = tf[tf["was_home"]].dropna(subset=["kickoff"])
@@ -220,13 +237,14 @@ def weather_features(season: str, tf: pd.DataFrame) -> pd.DataFrame:
     out = []
     for tid, g in home.groupby("team_id"):
         start = g["kickoff"].min().date()
-        end = min(g["kickoff"].max().date(), today)
-        if end < start:
+        end = min(g["kickoff"].max().date(), today - timedelta(days=6))  # the archive lags ~5 days
+        parts = [_weather(names.get(int(tid)), start, end)] if end >= start else []
+        if g["kickoff"].max().date() > end:
+            parts.append(_forecast(names.get(int(tid))))
+        parts = [x for x in parts if x is not None]
+        if not parts:
             continue
-        w = _weather(names.get(int(tid)), start, end)
-        if w is None:
-            continue
-        w = w.set_index("t")
+        w = pd.concat(parts).drop_duplicates("t", keep="first").set_index("t")
         for x in g.itertuples(index=False):
             k = x.kickoff.floor("h")
             if k in w.index:

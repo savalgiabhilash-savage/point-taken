@@ -11,12 +11,18 @@ each later gameweek is a true forward test. Before each deadline (deadline.yml):
 After the gameweek, `score` compares ml-v1 with the live number and the core number (prediction_log) on the players the
 app projects: RMSE, top-20 average and captain points, per gameweek and in total.
 
+ml-v2 (2027-01-02) runs beside them: the same recipe trained on the replay that sees FPL flags, set-piece duty and
+manager changes (history_extra) with every factor input (ml_extra: referee, weather, table, yellow-card risk ...),
+frozen through 2026-27 GW19. At the deadline its base is that replay, with the upcoming round's flags and duties from
+bootstrap-static, manager changes from team_context and the Open-Meteo forecast.
+
 From its first deadline run a second candidate runs beside it, ml-live-start (live signals step 3, 2027-01-01): a small logistic model,
 frozen on 2026/27 GW6-18, turns ml-v1's start chance + the predicted line-up (named or not, confidence) + news + the
 FPL availability flag into a new start chance; the rules number is then scaled by (new / rules start chance)^0.5,
 ratio capped at 3. Forward test in step 3: RMSE 2.388 -> 2.359, better in 11/11 weeks, top-20 and captain unchanged.
 
     python -m fpl_worker.ml_shadow train reports/ml/train_<model>.pkl   # once: fit and save the frozen models
+    python -m fpl_worker.ml_shadow train reports/ml/train_<model>.pkl --version ml-v2   # once: ml-v2 (all factors)
     python -m fpl_worker.ml_shadow train-live reports/ml/live_<season>_<date>.pkl  # once: the live start model
     python -m fpl_worker.ml_shadow log [--dry-run]                      # before each deadline
     python -m fpl_worker.ml_shadow score                                # after a gameweek
@@ -36,7 +42,7 @@ import lightgbm as lgb
 import numpy as np
 import pandas as pd
 
-from fpl_worker import backtest, db, fpl_history, ml_features, model, team_model
+from fpl_worker import backtest, db, fpl_history, history_extra, ml_features, model, team_model
 
 ml_features.EXTRA = False  # the frozen ml-v1 uses only its saved inputs; skip the ml_extra downloads (weather, flags)
 # ml-v1 was frozen on the replay base without the history inputs (history_extra): keep that base for a fair shadow test.
@@ -45,7 +51,9 @@ from fpl_worker.ml_train import (COMPONENTS, EPS, add_bases, apply, apply_mlp, f
                                  v1_points)
 
 VERSION = "ml-v1"
-BUNDLE = Path(__file__).resolve().parent.parent / "models" / VERSION
+V2 = "ml-v2"
+MODELS = Path(__file__).resolve().parent.parent / "models"
+BUNDLE = MODELS / VERSION
 TREES = {"p_start": ("y_start", "p_start", "binary"), "p_60": ("y_60", "p_60", "binary"),
          **{name: (y, "_b", "poisson") for name, y, _ in COMPONENTS},
          "leftover": ("actual", "pred", "regression")}
@@ -58,14 +66,19 @@ LIVE_STRENGTH, LIVE_CAP = 0.5, 3.0  # points x (new / rules start chance)^0.5, r
 
 # --- train once ---------------------------------------------------------------------------------------------------
 
-def train(table: Path) -> None:
-    """Fit every ml-v1 part on the whole training table (all seasons up to the last finished gameweek) and save it."""
+def train(table: Path, version: str = VERSION) -> None:
+    """Fit every part of `version` on the whole training table (all seasons up to the last finished gameweek) and save
+    it. ml-v1 drops the ml_extra inputs (its recipe); ml-v2 keeps them."""
     t = pd.read_pickle(table)
+    if version == VERSION:
+        from fpl_worker import ml_extra
+        t = t.drop(columns=[c for c in ml_extra.COLUMNS if c in t.columns])
+    bundle = MODELS / version
     t["y_start"] = (t["y_starts"] > 0).astype(int)
     t["y_60"] = (t["y_minutes"] >= 60).astype(int)
     add_bases(t)
     feats = features(t)
-    BUNDLE.mkdir(parents=True, exist_ok=True)
+    bundle.mkdir(parents=True, exist_ok=True)
     for name, (y, base, objective) in TREES.items():
         tr = t
         if base == "_b":
@@ -74,24 +87,25 @@ def train(table: Path) -> None:
             if name == "cs":
                 tr = tr[tr["pos"] != "FWD"]
         m = fit(tr, feats, y, base, objective)
-        m.save_model(str(BUNDLE / f"{name}.txt"), num_iteration=m.best_iteration)
+        m.save_model(str(bundle / f"{name}.txt"), num_iteration=m.best_iteration)
         print(f"  {name}: {m.best_iteration} trees")
-    joblib.dump(fit_mlp(t, feats), BUNDLE / "mlp.joblib", compress=3)
+    joblib.dump(fit_mlp(t, feats), bundle / "mlp.joblib", compress=3)
     last = t[t["season"] == t["season"].max()]["round"].max()
-    meta = {"version": VERSION, "base_model": model.MODEL_VERSION, "trained": date.today().isoformat(),
+    meta = {"version": version, "base_model": model.MODEL_VERSION, "trained": date.today().isoformat(),
             "rows": len(t), "seasons": sorted(t["season"].unique()), "through": f"{t['season'].max()} GW{int(last)}",
             "features": feats}
-    (BUNDLE / "meta.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
-    print(f"Saved {BUNDLE} ({len(t):,} rows, {len(feats)} features, through {meta['through']})")
+    (bundle / "meta.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
+    print(f"Saved {bundle} ({len(t):,} rows, {len(feats)} features, through {meta['through']})")
 
 
-def load_bundle() -> dict:
-    meta = json.loads((BUNDLE / "meta.json").read_text(encoding="utf-8"))
-    b = {name: lgb.Booster(model_file=str(BUNDLE / f"{name}.txt")) for name in TREES}
-    b["mlp"] = joblib.load(BUNDLE / "mlp.joblib")
+def load_bundle(version: str = VERSION) -> dict:
+    bundle = MODELS / version
+    meta = json.loads((bundle / "meta.json").read_text(encoding="utf-8"))
+    b = {name: lgb.Booster(model_file=str(bundle / f"{name}.txt")) for name in TREES}
+    b["mlp"] = joblib.load(bundle / "mlp.joblib")
     b["meta"] = meta
     if meta["base_model"] != model.MODEL_VERSION:
-        print(f"  WARNING: {VERSION} was trained on {meta['base_model']}'s numbers, the model is now "
+        print(f"  WARNING: {version} was trained on {meta['base_model']}'s numbers, the model is now "
               f"{model.MODEL_VERSION}: retrain before trusting the shadow scores")
     return b
 
@@ -224,6 +238,7 @@ def log(dry_run: bool = False) -> pd.DataFrame:
         print(f"    {r.element:>4} {r.pos:<3} rules {r.pred:5.2f}  {VERSION} {r.pred_v1:5.2f}  "
               f"start {r.p_start:.2f} -> {r.ml_p_start:.2f}")
     lv = live_start(t, g, {e["id"]: e["team"] for e in bs["elements"]}) if LIVE_COEF.exists() else None
+    t2 = _log_v2(bs, fixtures, season, g) if (MODELS / V2 / "meta.json").exists() else None
     if dry_run:
         print("  dry run: not stored")
         return t
@@ -235,9 +250,52 @@ def log(dry_run: bool = False) -> pd.DataFrame:
                   "rules_xp": round(float(r.pred), 3), "ml_xp": round(float(r.pred_live), 3),
                   "p_start": round(float(r.p_start), 3), "ml_p_start": round(float(r.live_p_start), 3)}
                  for r in lv.itertuples()]
+    if t2 is not None:
+        rows += [{"gw": g, "player_id": int(r.element), "model_version": V2, "rules_xp": round(float(r.pred), 3),
+                  "ml_xp": round(float(r.pred_v1), 3), "p_start": round(float(r.p_start), 3),
+                  "ml_p_start": round(float(r.ml_p_start), 3)} for r in t2.itertuples()]
     db.upsert(db.get_client(), "ml_shadow", rows, on_conflict="gw,player_id,model_version")
     print(f"  stored {len(rows)} rows in ml_shadow")
     return t
+
+
+def _log_v2(bs: dict, fixtures: list[dict], season: str, g: int) -> pd.DataFrame | None:
+    """ml-v2 for GW g: the replay with the history inputs on (the upcoming round's flags and duties from bootstrap,
+    manager changes from team_context too), every factor input, then the frozen ml-v2 models. Never blocks ml-v1."""
+    try:
+        b2 = load_bundle(V2)
+        history_extra.LIVE_FLAGS[season] = history_extra.live_flag_rows(bs["elements"], g)
+        names = {t["id"]: t["name"] for t in bs["teams"]}
+        ctx = db.get_client().table("team_context").select("team_id, manager_changed_at").execute().data or []
+        history_extra.LIVE_CHANGES[season] = [(names.get(c["team_id"]), c["manager_changed_at"], 0)
+                                              for c in ctx if c.get("manager_changed_at")]
+        saved = (backtest.HIST_FLAGS, backtest.HIST_SETPIECES, backtest.HIST_MANAGER, ml_features.EXTRA,
+                 dict(model.FACTOR_WEIGHTS))
+        backtest.HIST_FLAGS = backtest.HIST_SETPIECES = backtest.HIST_MANAGER = ml_features.EXTRA = True
+        model.FACTOR_WEIGHTS.update(backtest.REPLAY_FACTOR_WEIGHTS)  # the replay ml-v2 was trained on
+        fpl_history.EXTRA_ROWS[season] = upcoming_rows(bs, fixtures)
+        try:
+            df, team_list, profiles, base, tm = backtest.season_setup(season)
+            tm["odds"].update(team_model.upcoming_odds([t["name"] for t in team_list]))
+            res = backtest.predict_gw(df, g, season, team_list, profiles, base, tm)
+            res["season"] = season
+            f = ml_features.season_features(season)
+        finally:
+            (backtest.HIST_FLAGS, backtest.HIST_SETPIECES, backtest.HIST_MANAGER, ml_features.EXTRA, fw) = saved
+            model.FACTOR_WEIGHTS.clear()
+            model.FACTOR_WEIGHTS.update(fw)
+            fpl_history.EXTRA_ROWS.pop(season, None)
+            history_extra.LIVE_FLAGS.pop(season, None)
+            history_extra.LIVE_CHANGES.pop(season, None)
+        t2 = predict(b2, res.merge(f[f["round"] == g], on=["season", "element", "round"], how="left"))
+        print(f"  {V2} (trained through {b2['meta']['through']}): {len(t2)} players · mean rules {t2['pred'].mean():.2f}"
+              f" · mean {V2} {t2['pred_v1'].mean():.2f}")
+        for r in t2.sort_values("pred_v1", ascending=False).head(10).itertuples():
+            print(f"    {r.element:>4} {r.pos:<3} rules {r.pred:5.2f}  {V2} {r.pred_v1:5.2f}  start {r.p_start:.2f} -> {r.ml_p_start:.2f}")
+        return t2
+    except Exception as exc:  # noqa: BLE001 — a candidate must never break the ml-v1 log
+        print(f"  {V2} skipped: {exc!r}")
+        return None
 
 
 # --- score after each gameweek ------------------------------------------------------------------------------------
@@ -249,7 +307,8 @@ def _measures(rows: list[dict], key) -> dict:
             "top20": round(sum(r["actual"] for r in top[:TOP_K]) / TOP_K, 2), "captain": top[0]["actual"]}
 
 
-NUMBERS = (("live", "live"), ("core", "core"), ("rules", "rules"), (VERSION, "ml"), (LIVE_VERSION, "ml_live"))
+NUMBERS = (("live", "live"), ("core", "core"), ("rules", "rules"), (VERSION, "ml"), (LIVE_VERSION, "ml_live"),
+           (V2, "ml_v2"))
 
 
 def score() -> dict:
@@ -261,6 +320,8 @@ def score() -> dict:
     by = {(r["gw"], r["player_id"]): r for r in shadow}
     lv = {(r["gw"], r["player_id"]): float(r["ml_xp"]) for r in db.fetch_all(
         lambda: sb.table("ml_shadow").select("gw, player_id, ml_xp").eq("model_version", LIVE_VERSION), "gw", "player_id")}
+    v2 = {(r["gw"], r["player_id"]): float(r["ml_xp"]) for r in db.fetch_all(
+        lambda: sb.table("ml_shadow").select("gw, player_id, ml_xp").eq("model_version", V2), "gw", "player_id")}
     weeks = {}
     for g in sorted({r["gw"] for r in shadow}):
         logs = db.fetch_all(lambda: sb.table("prediction_log").select("gw, player_id, predicted_xp, actual_pts, lab")
@@ -274,11 +335,11 @@ def score() -> dict:
             rows.append({"player_id": r["player_id"], "actual": float(r["actual_pts"]),
                          "live": float(r["predicted_xp"] or 0), "core": float(core),
                          "rules": float(s["rules_xp"]), "ml": float(s["ml_xp"]),
-                         "ml_live": lv.get((g, r["player_id"]))})
+                         "ml_live": lv.get((g, r["player_id"])), "ml_v2": v2.get((g, r["player_id"]))})
         if rows:
-            has_live = all(r["ml_live"] is not None for r in rows)
+            has = {k: all(r[k] is not None for r in rows) for k in ("ml_live", "ml_v2")}
             weeks[g] = {"n": len(rows), **{name: _measures(rows, lambda r, k=k: r[k]) for name, k in NUMBERS
-                                           if k != "ml_live" or has_live}}
+                                           if has.get(k, True)}}
     if not weeks:
         print("No scored shadow gameweeks yet")
         return {}
@@ -289,8 +350,9 @@ def score() -> dict:
          "Frozen models trained through 2026-27 GW18; each later gameweek is out of sample. Players the app projected, "
          "scored on actual points. live = what users saw; core = live without news, line-ups and set pieces; "
          "rules = the season replay's number that ml-v1 starts from; ml-live-start = rules scaled by the live "
-         "start-chance model (from its first deadline run; '–' before it, and its mean covers only its own weeks).", "",
-         "| GW | n | RMSE live / core / rules / ml-v1 / ml-live-start | Top-20 (same order) | Captain (same order) |",
+         "start-chance model; ml-v2 = every factor, on the replay with FPL flags (both from their first deadline run; '–' "
+         "before it, and their means cover only their own weeks).", "",
+         "| GW | n | RMSE live / core / rules / ml-v1 / ml-live-start / ml-v2 | Top-20 (same order) | Captain (same order) |",
          "|---|---|---|---|---|"]
     for g, w in list(weeks.items()) + [("mean", {"n": "", **tot})]:
         L.append(f"| {g} | {w['n']} | " + " | ".join(" / ".join(str(w[name][m]) if name in w else "–" for name, _ in NUMBERS)
@@ -308,6 +370,7 @@ def main() -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
     tr = sub.add_parser("train")
     tr.add_argument("table", type=Path)
+    tr.add_argument("--version", default=VERSION, choices=[VERSION, V2])
     tl = sub.add_parser("train-live")
     tl.add_argument("live_pkl", type=Path)
     lg = sub.add_parser("log")
@@ -315,7 +378,7 @@ def main() -> None:
     sub.add_parser("score")
     args = ap.parse_args()
     if args.cmd == "train":
-        train(args.table)
+        train(args.table, args.version)
     elif args.cmd == "train-live":
         train_live(args.live_pkl)
     elif args.cmd == "log":

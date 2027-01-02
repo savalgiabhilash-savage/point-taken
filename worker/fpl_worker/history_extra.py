@@ -25,6 +25,22 @@ CACHE = Path(".cache") / "olbauday"
 OLB = "https://raw.githubusercontent.com/olbauday/FPL-Core-Insights/main/data/{s}/playerstats.csv"
 FLAGS_FROM = "2024-25"
 MANAGERS = Path(__file__).resolve().parents[1] / "data" / "manager_changes.csv"
+# Live use (ml_shadow log): the upcoming round's flags straight from bootstrap-static ({season: DataFrame in flags()'
+# shape}), and manager changes from team_context that the CSV doesn't have yet ({season: [(team, date, caretaker)]}).
+LIVE_FLAGS: dict[str, pd.DataFrame] = {}
+LIVE_CHANGES: dict[str, list[tuple]] = {}
+
+
+def live_flag_rows(elements: list[dict], rnd: int) -> pd.DataFrame:
+    """flags()-shaped rows for round `rnd` from bootstrap-static elements (the state at the deadline)."""
+    rows = []
+    for e in elements:
+        st = e.get("status") or "a"
+        ch = e.get("chance_of_playing_next_round")
+        rows.append({"element": e["id"], "round": rnd, "status": st, "chance": None if st == "a" or ch is None else float(ch),
+                     "pen": e.get("penalties_order") == 1, "corner": e.get("corners_and_indirect_freekicks_order") == 1,
+                     "fk": e.get("direct_freekicks_order") == 1})
+    return pd.DataFrame(rows)
 
 
 def _long(season: str) -> str:
@@ -64,7 +80,11 @@ def flags(season: str, refresh: bool = False) -> pd.DataFrame | None:
     for c, k in (("penalties_order", "pen"), ("corners_and_indirect_freekicks_order", "corner"),
                  ("direct_freekicks_order", "fk")):
         o[k] = pd.to_numeric(o.get(c), errors="coerce") == 1
-    return o[["element", "round", "status", "chance", "pen", "corner", "fk"]].drop_duplicates(["element", "round"])
+    o = o[["element", "round", "status", "chance", "pen", "corner", "fk"]]
+    live = LIVE_FLAGS.get(season)
+    if live is not None and len(live):
+        o = pd.concat([o[~o["round"].isin(live["round"].unique())], live], ignore_index=True)
+    return o.drop_duplicates(["element", "round"], keep="last")
 
 
 def flag_lookup(season: str) -> dict[tuple[int, int], dict]:
@@ -80,6 +100,12 @@ def manager_changes(season: str) -> pd.DataFrame:
     m = pd.read_csv(MANAGERS)
     m = m[m["season"] == season].copy()
     m["appointed"] = pd.to_datetime(m["appointed"]).dt.date
+    for team, d, care in LIVE_CHANGES.get(season, []):
+        d = pd.to_datetime(d).date()
+        near = m[(m["team"] == team) & (m["appointed"].map(lambda x: abs((x - d).days) <= 7))]
+        if near.empty:
+            m = pd.concat([m, pd.DataFrame([{"season": season, "team": team, "incoming": "?", "appointed": d,
+                                             "caretaker": care}])], ignore_index=True)
     return m
 
 
