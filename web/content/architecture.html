@@ -151,7 +151,7 @@ ul.lede{font-size:16px;color:var(--muted);max-width:66ch;padding-left:20px}
     <li>It describes what the code does today, including where that differs from what it was meant to do</li>
   </ul>
   <div class="meta">
-    <span>doc rev 204</span>
+    <span>doc rev 205</span>
     <span>updated 2027-01-02</span>
     <span>code @ all known issues fixed</span>
     <span>model rules-v10</span>
@@ -1222,7 +1222,7 @@ blend:   xG = 0.75·odds + 0.25·fitted where odds are published, else fitted</c
     <li>The plan therefore starts by measuring</li>
   </ul>
 
-  <h3>Machine-learning layer (ml-v1, built and tested, in a shadow test, not live)</h3>
+  <h3>Machine-learning layer (ml-v1, ml-live-start and ml-v2: built and tested, in a shadow test, not live; ml-v2&apos;s 39 extra inputs and results are under &quot;ml-v2: every factor as an ML input&quot; and &quot;Club Elo and travel&quot; below)</h3>
   <ul>
     <li><b>Design</b> (LLM council, 2026-12-31): the rules model stays the base; ML learns only its <i>leftover</i> error. Every tree starts from the rules number (LightGBM <code>init_score</code>), so with nothing to learn it returns the rules number. Code: <code>ml_features.py</code> (training table + leak check), <code>ml_train.py</code> (P1–P3 and ml-v1). Libraries live in the uv dependency group <code>ml</code> (<code>uv run --group ml</code>), so the 2-hourly refresh doesn't install them.</li>
     <li><b>Data</b>: 121,978 player-GWs (2022/23 to now) &times; 153 point-in-time features (rolling form over 1/3/5/10 GWs and the season, minutes pattern, xG/xA share, price and crowd, last season per 90, team and opponent xG and goals, rest days before and after) + the rules prediction and its 8 parts. The leak check rebuilds 12 sampled GWs per season with everything after the deadline blanked and requires identical features.</li>
@@ -1584,6 +1584,7 @@ blend:   xG = 0.75·odds + 0.25·fitted where odds are published, else fitted</c
   <span class="sec-num">18</span>
   <h2>History</h2>
   <ul class="timeline">
+    <li><span class="d">2027-01-02</span><br>Rev 205: the explainer&apos;s ML inputs list covers ml-v2 (189 inputs, the 39 extra as their own group); this section&apos;s ML heading names all three shadow candidates.</li>
     <li><span class="d">2027-01-02</span><br>Rev 204: Control room costs list and this section now include the new model data jobs (top-10,000 ownership, club Elo, ml-v2 shadow log); the visual explainer&apos;s machine-learning part covers ml-v2.</li>
     <li><span class="d">2027-01-02</span><br>Rev 203: club Elo (computed from Premier League + Championship results; ClubElo&apos;s API didn&apos;t answer) and away travel added as inputs; ml-v2 refrozen with them before its first shadow log and is the first version to beat the rules model on error, top-20 and captain. Top-10,000 ownership logged each GW (migration 0055). A linear factor-weights + calibration layer was tested and rejected (captain points &minus;1.4). Understat shot data waits: the site is down.</li>
     <li><span class="d">2027-01-02</span><br>Rev 202: ml-v2 joins the shadow test from GW20 beside ml-v1 and ml-live-start (frozen through GW18; live flags, duties, manager changes and weather forecast at the deadline). Free-source review (LLM council) queued ClubElo, Understat shot data, top-10k ownership, the Transfermarkt dataset and travel distance; FBref, X, Reddit, premierinjuries and others ruled out (access banned, paid or bot-protected).</li>
