@@ -28,7 +28,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from fpl_worker import fpl_history
+from fpl_worker import fpl_history, ml_extra
+
+EXTRA = True  # add every factor from the 2027-01-02 factor list (ml_extra.py)
 
 REPORTS = Path("reports") / "ml"
 
@@ -185,6 +187,8 @@ def season_features(season: str, cutoff: int | None = None) -> pd.DataFrame:
     f = f.merge(tfe, on=["team_id", "round"], how="left")
     opp = tfe.rename(columns={"team_id": "opponent_team", **{c: "opp_" + c[5:] for c in tfe.columns if c.startswith("team_") and c != "team_id"}})
     f = f.merge(opp, on=["opponent_team", "round"], how="left")
+    if EXTRA:
+        f = f.merge(ml_extra.extra_features(season, pg, tf), on=["element", "round"], how="left")
     f["season"] = season
     return f
 

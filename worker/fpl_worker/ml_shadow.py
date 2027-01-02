@@ -37,6 +37,10 @@ import numpy as np
 import pandas as pd
 
 from fpl_worker import backtest, db, fpl_history, ml_features, model, team_model
+
+ml_features.EXTRA = False  # the frozen ml-v1 uses only its saved inputs; skip the ml_extra downloads (weather, flags)
+# ml-v1 was frozen on the replay base without the history inputs (history_extra): keep that base for a fair shadow test.
+backtest.HIST_FLAGS = backtest.HIST_SETPIECES = backtest.HIST_MANAGER = False
 from fpl_worker.ml_train import (COMPONENTS, EPS, add_bases, apply, apply_mlp, features, fit, fit_mlp, p2_points,
                                  v1_points)
 

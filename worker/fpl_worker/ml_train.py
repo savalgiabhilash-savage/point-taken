@@ -27,7 +27,7 @@ import lightgbm as lgb
 import numpy as np
 import pandas as pd
 
-from fpl_worker import decisions, model
+from fpl_worker import decisions, ml_extra, model
 
 REPORTS = Path("reports") / "ml"
 # Columns that are identifiers, outcomes or the rules model's own outputs: never features.
@@ -81,7 +81,7 @@ def fit_mlp(train: pd.DataFrame, feats: list[str]) -> dict:
     """P3: a small neural net (2 hidden layers, 64 and 32 units) on the same leftover: actual minus the rules number.
     Features are median-filled and standardised on the training seasons only; early stopping on a held-out tenth."""
     from sklearn.neural_network import MLPRegressor
-    med = train[feats].median()
+    med = train[feats].median().fillna(0.0)  # a column with no values in training (flags before 2024/25): 0
     xtr = train[feats].fillna(med)
     mu, sd = xtr.mean(), xtr.std().replace(0, 1.0)
     net = MLPRegressor(hidden_layer_sizes=(64, 32), alpha=1e-2, learning_rate_init=1e-3, batch_size=512,
@@ -229,11 +229,15 @@ def report(scores: dict, top: dict) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description="P1/P2 trees on the rules model's leftover error")
     ap.add_argument("table", type=Path)
+    ap.add_argument("--base-only", action="store_true", help="drop the ml_extra inputs (ml-v1's inputs)")
+    ap.add_argument("--tag", default="")
     args = ap.parse_args()
     t = pd.read_pickle(args.table)
+    if args.base_only:
+        t = t.drop(columns=[c for c in ml_extra.COLUMNS if c in t.columns])
     res, scores, top = run(t)
     REPORTS.mkdir(parents=True, exist_ok=True)
-    stem = REPORTS / f"ml_p1p2_{date.today().isoformat()}"
+    stem = REPORTS / f"ml_p1p2{'_' + args.tag if args.tag else ''}_{date.today().isoformat()}"
     md = report(scores, top)
     print("\n" + md)
     stem.with_suffix(".md").write_text(md, encoding="utf-8")

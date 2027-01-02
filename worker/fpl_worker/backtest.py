@@ -14,9 +14,10 @@ Data: the public vaastav/Fantasy-Premier-League dataset (per-player, per-fixture
 own xG/xA/xGC, minutes, starts, points and xP), downloaded once and cached under .cache/vaastav.
 
 Known differences from live running (read the results with these in mind):
-  * No injury/suspension flags exist in the dataset, so every player is treated as available.
-    FPL's xP does know about injuries — so the "played" subset (minutes > 0) is also reported,
-    which compares the two on points given that the player appeared.
+  * Injury/suspension flags and set-piece orders come from history_extra (FPL snapshots, 2024/25 on; the state
+    before each deadline). Earlier seasons have none, so there every player is treated as available and nobody
+    as a set-piece taker. The "played" subset (minutes > 0) is also reported.
+  * Manager changes come from data/manager_changes.csv (2022/23 on), applied as the live model does.
   * "Last season" comes from the same FPL dataset the live model now reads (fpl_history).
   * Odds are football-data.co.uk's market averages, collected shortly before each round — about the
     same time the live pipeline reads the upcoming round's odds.
@@ -51,7 +52,7 @@ import pandas as pd
 from datetime import datetime
 
 from . import context_model, form_model, fpl_history, model, outcomes, schedules, team_model
-from . import decisions
+from . import decisions, history_extra
 
 CACHE = fpl_history.CACHE
 REPORTS = Path(__file__).resolve().parent.parent / "reports"
@@ -64,7 +65,16 @@ DEFCON_FROM_SEASON = "2025-26"
 TOP_K = 20
 SIM_N = 1000     # simulated games per player-gameweek in --ranges (the live model uses outcomes.N = 2000)
 GE_MAX = 20      # "chance of k+ points" is checked for k = 1..GE_MAX
-XP_VALID_RATIO = 0.6  # a season's mean xP must be at least 60% of mean actual points to be a usable benchmark
+XP_VALID_RATIO = 0.6
+# Live-only inputs replayed from history (history_extra, 2027-01-02). Each can be switched off with --set to measure it.
+HIST_FLAGS = True          # FPL status / chance of playing before the deadline (2024/25 on)
+HIST_SETPIECES = True      # penalty / corner / free-kick duty (2024/25 on); its weight is model.FACTOR_WEIGHTS
+HIST_MANAGER = True        # manager changes (model.py's reset: minutes and form judged on the new manager's games)
+MANAGER_PRESEASON = False  # also count summer appointments (live team_context holds in-season changes only)
+BACK_INJURED_ONLY = False  # back-from-injury floor only when FPL flagged the absence (injured/doubtful/suspended)
+# The live model's learned weights for the duties the replay can now see (model_params, 2027-01-02); the code defaults are 0
+# (shadow mode until learned). --set model.FACTOR_WEIGHTS=... overrides.
+REPLAY_FACTOR_WEIGHTS = {"penalty": 0.464, "setpiece": 0.371}  # a season's mean xP must be at least 60% of mean actual points to be a usable benchmark
 
 # Data loading lives in fpl_history (shared with the live model); these aliases keep older callers working.
 load_season = fpl_history.load_season
@@ -119,6 +129,12 @@ def predict_gw(df: pd.DataFrame, g: int, season: str, team_list: list[dict], pro
     # from the deadline round `asof`, as live: projecting ahead must not see later rounds' transfers.
     crowd_rows = deadline_rows.groupby("element")[["selected", "transfers_balance"]].first()         if {"selected", "transfers_balance"} <= set(deadline_rows.columns) else None
     top = float(deadline_rows["selected"].max()) if crowd_rows is not None and deadline_rows["selected"].notna().any() else 0.0
+    # As model.run: manager-change reset ages per club, and the league-average team goals for set-piece duty.
+    reset = ({t["name"]: history_extra.reset_age(season, t["name"], tm["league_dates"].get(t["name"], []), asof,
+                                                 tm["round_of_date"], tm["season_start"], MANAGER_PRESEASON)
+              for t in team_list} if HIST_MANAGER else {})
+    lam_avg = float(np.mean([team_model.average_goals_for(strengths, t["name"]) for t in team_list]))
+    fl = tm.get("flags", {})
     out = []
     draws: dict[int, np.ndarray] = {}  # --ranges: simulated GW totals per player (a double adds both fixtures)
     for r in now.itertuples(index=False):
@@ -127,15 +143,31 @@ def predict_gw(df: pd.DataFrame, g: int, season: str, team_list: list[dict], pro
         hist = history.get(e, [])
         price = float(r.value) if pd.notna(getattr(r, "value", None)) else None
         pri = tm["price_priors"].get(r.pos)
-        prof = form_model.form_profile(hist, last, form_model.prior_base(base[r.pos], pri, price, last is not None))
+        ra = reset.get(r.team)
+        prof = form_model.form_profile(hist, last, form_model.prior_base(base[r.pos], pri, price, last is not None),
+                                       reset_age=ra)
         prof["dc90"] = dc90.get(e, 0.0)
-        player = {"position": r.pos, "status": "a", "chance_of_playing_next_round": None,
-                  "mprof": model.minutes_profile([h for h in hist if h["age"] < model.MINUTES_WINDOW],
-                                                 last["minutes"] if last else None,
+        f = fl.get((e, asof), {}) if g == asof else {}  # FPL's flag is for the next round only (as live)
+        # As model.run: after a manager change, judge minutes on the new manager's games once there are enough.
+        recent_all = [h for h in hist if h["age"] < model.MINUTES_WINDOW]
+        recent_hist = [h for h in recent_all if ra is None or h["age"] < ra]
+        reset_minutes = ra is not None and sum(h["games"] for h in recent_hist) >= model.RESET_MIN_GAMES
+        player = {"position": r.pos, "status": f.get("status", "a") if HIST_FLAGS else "a",
+                  "chance_of_playing_next_round": f.get("chance") if HIST_FLAGS else None,
+                  "mprof": model.minutes_profile(recent_hist if reset_minutes else recent_all,
+                                                 last["minutes"] if last and not reset_minutes else None,
                                                  form_model.prior_start(pri, price) if not last else None)}
+        ret = model.return_ramp(hist, player)  # factor 5 (needs the flag: fit again after an absence)
+        if ret:
+            player["mprof"]["start_rate"] += model.FACTOR_WEIGHTS["return"] * (ret["ramp"] - ret["base"])
         back = model.back_ramp(hist)  # as model.py: back-from-injury floor on the start rate
+        if back and BACK_INJURED_ONLY:
+            gone = range(asof - back["back"] - 8, asof - back["back"] + 1)  # rounds around the absence
+            back = back if history_extra.flagged_absence(fl, e, gone) else None
         if back:
             player["mprof"]["start_rate"] = max(player["mprof"]["start_rate"], back["floor"])
+        extras = ({"pen": f.get("pen", False), "corner": f.get("corner", False), "fk": f.get("fk", False),
+                   "lam_avg": lam_avg} if HIST_SETPIECES else None)
         opp = id_to_name[int(r.opponent_team)]
         h, a = (r.team, opp) if r.was_home else (opp, r.team)
         lam_h, lam_a = team_model.blend(context_model.motivation(*team_model.model_goals(strengths, h, a),
@@ -146,7 +178,7 @@ def predict_gw(df: pd.DataFrame, g: int, season: str, team_list: list[dict], pro
         comp = model.project_fixture(player, prof, lam_for, lam_against,
                                      team_model.average_goals_for(strengths, r.team),
                                      team_model.average_goals_against(strengths, r.team), bool(r.was_home),
-                                     rotation=rot)
+                                     rotation=rot, extras=extras)
         if model.CROWD and (model.CROWD_GWS == "all" or g == asof) and crowd_rows is not None and e in crowd_rows.index:
             own = float(crowd_rows.at[e, "selected"] or 0) / top if top else 0.0
             net = float(crowd_rows.at[e, "transfers_balance"] or 0) / top if top else 0.0
@@ -214,6 +246,12 @@ def season_setup(season: str) -> tuple:
     # All-competition match dates.
     start, end = context_model.season_window(str(df["kickoff_time"].min()), str(df["kickoff_time"].max()))
     league = list(df[["team", "kickoff_time"]].drop_duplicates().itertuples(index=False, name=None))
+    tm["flags"] = history_extra.flag_lookup(season) if HIST_FLAGS or HIST_SETPIECES or BACK_INJURED_ONLY else {}
+    kick = pd.to_datetime(df["kickoff_time"], utc=True)
+    tm["round_of_date"] = dict(zip(kick.dt.date, df["round"]))
+    tm["league_dates"] = {t: sorted(set(kick[df["team"] == t].dt.date)) for t in names}
+    tm["season_start"] = kick.min().date()
+    tm["season"] = season
     tm["dates"] = schedules.team_dates(schedules.season_matches(season, start, end),
                                        [(t, str(k)) for t, k in league], names)
     return df, team_list, profiles, base, tm
@@ -380,7 +418,10 @@ def main() -> None:
     parser.add_argument("--set", nargs="*", default=[], metavar="MODULE.NAME=VALUE",
                         help="override a setting for this run, e.g. model.RETURN_BACK_GAMES=4 team_model.FORM_WEIGHT=0.3")
     args = parser.parse_args()
-    mods = {"model": model, "team_model": team_model, "form_model": form_model, "context_model": context_model}
+    import sys
+    mods = {"model": model, "team_model": team_model, "form_model": form_model, "context_model": context_model,
+            "backtest": sys.modules[__name__]}
+    model.FACTOR_WEIGHTS.update(REPLAY_FACTOR_WEIGHTS)
     for kv in args.set:
         k, v = kv.split("=", 1)
         mod, name = k.split(".", 1)
